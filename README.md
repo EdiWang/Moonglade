@@ -6,6 +6,10 @@ Moonglade is a self-hosted personal blog built with ASP.NET Core Razor Pages on 
 - Manage comments, themes, menus, widgets, and images from a desktop browser at 1440 CSS pixels or wider.
 - Offer RSS and Atom feeds, Webmentions, and six interface languages.
 
+### Markdown post colors
+
+Use `::important text::{.post-red}` to color an inline phrase without embedding HTML, or `[link](https://example.com){.post-blue}` to color a link. The text palette is `.post-red`, `.post-orange`, `.post-gold`, `.post-green`, and `.post-blue`, plus `.post-muted` for secondary text. Use `.post-highlight` or `.post-highlight-red` for a background. These extensions are available in posts, post preview, and full feeds, but not in comments or standard Markdown readers.
+
 ## Quick Start with Docker
 
 Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, and start Compose from the repository root. [Environment template](.env.example)

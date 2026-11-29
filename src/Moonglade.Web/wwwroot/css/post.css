@@ -109,6 +109,14 @@ h1.post-title,
     margin-bottom: 5px;
 }
 
+[data-bs-theme=dark] .post-content :is(.post-markdown-foreground, .post-markdown-background) {
+    color: var(--post-markdown-dark-color) !important;
+}
+
+[data-bs-theme=dark] .post-content .post-markdown-background {
+    background-color: var(--post-markdown-dark-background) !important;
+}
+
 .post-publish-info {
     font-size: 0.75rem;
 }

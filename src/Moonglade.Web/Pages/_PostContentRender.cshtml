@@ -10,7 +10,7 @@
         : Model.ContentType;
 
     var content = effectiveType == "markdown"
-        ? ContentProcessor.MarkdownToContent(Model.Content, ContentProcessor.MarkdownConvertType.Html, false)
+        ? ContentProcessor.MarkdownToPostHtml(Model.Content)
         : Model.Content;
 
     if (snapshot.ImageSettings.EnableCDNRedirect)

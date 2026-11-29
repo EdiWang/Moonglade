@@ -157,6 +157,17 @@ public static class ContentProcessor
         return document.ToHtml(pipeline);
     }
 
+    public static string MarkdownToPostHtml(string markdown)
+    {
+        var pipeline = CreateMarkdownPipeline();
+        if (markdown.Contains("{.post-", StringComparison.Ordinal))
+        {
+            pipeline.UseCustomContainers();
+            pipeline.Extensions.Add(new PostMarkdownPalette());
+        }
+        return Markdown.ToHtml(markdown, pipeline.Build());
+    }
+
     private static MarkdownPipelineBuilder CreateMarkdownPipeline()
     {
         var pipeline = new MarkdownPipelineBuilder()
