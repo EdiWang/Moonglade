@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Moonglade.Data.DTO;
+using Moonglade.Features.Page;
 using System.Globalization;
 using System.Xml;
 
@@ -69,7 +70,7 @@ public class SiteMapMapHandler
 
             // Pages
             var pages = await db.BlogPage.AsNoTracking()
-                .Where(p => p.IsPublished)
+                .PublishedPages()
                 .Select(p => new SiteMapInfo
                 {
                     Slug = p.Slug,

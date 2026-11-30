@@ -8,7 +8,6 @@ namespace Moonglade.Web.Controllers;
 
 [Route("api/post")]
 public class RecycleBinController(
-    ICacheAside cache,
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
     ILogger<RecycleBinController> logger) : ContentControllerBase(commandMediator, logger)
@@ -54,14 +53,12 @@ public class RecycleBinController(
     }
 
     [HttpPost("page/{pageId:guid}/restore")]
-    [TypeFilter(typeof(ClearBlogCache), Arguments = [BlogCacheType.SiteMap])]
     public async Task<IActionResult> RestorePage([NotEmpty] Guid pageId)
     {
         var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId));
         if (page == null) return NotFound();
 
         await CommandMediator.SendAsync(new RestorePageCommand(pageId));
-        cache.Remove(BlogCachePartition.Page.ToString(), page.Slug.ToLower());
 
         await LogActivityAsync(
             ActivityEvents.PageRestored,
@@ -76,14 +73,12 @@ public class RecycleBinController(
 
     [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
     [HttpDelete("page/{pageId:guid}/destroy")]
-    [TypeFilter(typeof(ClearBlogCache), Arguments = [BlogCacheType.SiteMap])]
     public async Task<IActionResult> DeletePage([NotEmpty] Guid pageId)
     {
         var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId));
         if (page == null) return NotFound();
 
         await CommandMediator.SendAsync(new DeletePageCommand(pageId));
-        cache.Remove(BlogCachePartition.Page.ToString(), page.Slug.ToLower());
 
         await LogActivityAsync(
             ActivityEvents.PagePermanentlyDeleted,
@@ -98,15 +93,9 @@ public class RecycleBinController(
 
     [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
     [HttpDelete("page/recyclebin")]
-    [TypeFilter(typeof(ClearBlogCache), Arguments = [BlogCacheType.SiteMap])]
     public async Task<IActionResult> ClearPages()
     {
         var slugs = await CommandMediator.SendAsync(new EmptyPageRecycleBinCommand());
-
-        foreach (var slug in slugs)
-        {
-            cache.Remove(BlogCachePartition.Page.ToString(), slug.ToLower());
-        }
 
         await LogActivityAsync(
             ActivityEvents.PageRecycleBinCleared,

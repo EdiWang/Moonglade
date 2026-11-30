@@ -1,5 +1,4 @@
-using LiteBus.Commands.Abstractions;
-using LiteBus.Messaging.Abstractions;
+using LiteBus.Events.Abstractions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Moonglade.Data;
@@ -21,11 +20,10 @@ public class PageCommandTests
     }
 
     [Fact]
-    public async Task CreatePageCommand_WithoutCss_DoesNotSendSaveStyleSheetCommand()
+    public async Task CreatePageCommand_WithoutCss_DoesNotCreateStyleSheet()
     {
         using var db = CreateDbContext();
-        var mediator = new RecordingCommandMediator();
-        var handler = new CreatePageCommandHandler(db, mediator, Mock.Of<ILogger<CreatePageCommandHandler>>());
+        var handler = new CreatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<CreatePageCommandHandler>>());
         var request = CreateEditPageRequest();
         request.CssContent = string.Empty;
         var before = DateTime.UtcNow;
@@ -33,36 +31,31 @@ public class PageCommandTests
         var pageId = await handler.HandleAsync(new CreatePageCommand(request), TestContext.Current.CancellationToken);
 
         var after = DateTime.UtcNow;
-        Assert.Empty(mediator.Commands);
         var page = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
         Assert.Equal("test-page", page.Slug);
         Assert.Equal("Test Page", page.Title);
         Assert.Equal(string.Empty, page.CssId);
+        Assert.Empty(await db.StyleSheet.ToListAsync(TestContext.Current.CancellationToken));
         Assert.InRange(page.CreateTimeUtc, before, after);
         Assert.InRange(page.UpdateTimeUtc!.Value, before, after);
     }
 
     [Fact]
-    public async Task CreatePageCommand_WithCss_SendsSaveStyleSheetCommandAndStoresCssId()
+    public async Task CreatePageCommand_WithCss_StoresPageAndStyleSheet()
     {
         using var db = CreateDbContext();
-        var cssId = Guid.NewGuid();
-        var mediator = new RecordingCommandMediator();
-        mediator.SetResult<SaveStyleSheetCommand, Guid>(cssId);
-        var handler = new CreatePageCommandHandler(db, mediator, Mock.Of<ILogger<CreatePageCommandHandler>>());
+        var handler = new CreatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<CreatePageCommandHandler>>());
         var request = CreateEditPageRequest();
         request.Slug = "  Mixed-Slug  ";
         request.CssContent = "body { color: red; }";
 
         var pageId = await handler.HandleAsync(new CreatePageCommand(request), TestContext.Current.CancellationToken);
 
-        var command = mediator.Single<SaveStyleSheetCommand>();
-        Assert.Equal("mixed-slug", command.Slug);
-        Assert.Equal(request.CssContent, command.CssContent);
-
         var page = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
+        var styleSheet = await db.StyleSheet.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal("mixed-slug", page.Slug);
-        Assert.Equal(cssId.ToString(), page.CssId);
+        Assert.Equal(styleSheet.Id.ToString(), page.CssId);
+        Assert.Equal("body { color: red; }", styleSheet.CssContent);
     }
 
     [Fact]
@@ -70,11 +63,12 @@ public class PageCommandTests
     {
         using var db = CreateDbContext();
         var pageId = Guid.NewGuid();
-        db.BlogPage.Add(CreatePageEntity(pageId));
+        var page = CreatePageEntity(pageId);
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var mediator = new RecordingCommandMediator();
-        var handler = new UpdatePageCommandHandler(db, mediator, Mock.Of<ILogger<UpdatePageCommandHandler>>());
+        var handler = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
         var request = CreateEditPageRequest();
         request.Title = " Updated Page ";
         request.Slug = "  Updated-Slug  ";
@@ -85,49 +79,47 @@ public class PageCommandTests
 
         var after = DateTime.UtcNow;
         Assert.Equal(pageId, result);
-        Assert.Empty(mediator.Commands);
-        var page = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
-        Assert.Equal("Updated Page", page.Title);
-        Assert.Equal("updated-slug", page.Slug);
-        Assert.Equal(request.MetaDescription, page.MetaDescription);
-        Assert.Equal(request.RawHtmlContent, page.HtmlContent);
-        Assert.Equal(request.HideSidebar, page.HideSidebar);
-        Assert.Equal(request.IsPublished, page.IsPublished);
-        Assert.Equal(string.Empty, page.CssId);
-        Assert.InRange(page.UpdateTimeUtc!.Value, before, after);
+        var saved = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
+        Assert.Empty(await db.StyleSheet.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Updated Page", saved.Title);
+        Assert.Equal("updated-slug", saved.Slug);
+        Assert.Equal(request.MetaDescription, saved.MetaDescription);
+        Assert.Equal(request.RawHtmlContent, saved.HtmlContent);
+        Assert.Equal(request.HideSidebar, saved.HideSidebar);
+        Assert.Equal(request.IsPublished, saved.IsPublished);
+        Assert.Equal(string.Empty, saved.CssId);
+        Assert.InRange(saved.UpdateTimeUtc!.Value, before, after);
     }
 
     [Fact]
-    public async Task UpdatePageCommand_WithCss_SendsSaveStyleSheetCommand()
+    public async Task UpdatePageCommand_WithCss_ReusesLegacyStyleSheetId()
     {
         using var db = CreateDbContext();
         var pageId = Guid.NewGuid();
-        db.BlogPage.Add(CreatePageEntity(pageId));
+        var page = CreatePageEntity(pageId);
+        var legacyCssId = Guid.Parse(page.CssId);
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var cssId = Guid.NewGuid();
-        var mediator = new RecordingCommandMediator();
-        mediator.SetResult<SaveStyleSheetCommand, Guid>(cssId);
-        var handler = new UpdatePageCommandHandler(db, mediator, Mock.Of<ILogger<UpdatePageCommandHandler>>());
+        var handler = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
         var request = CreateEditPageRequest();
         request.CssContent = "body { color: blue; }";
 
         await handler.HandleAsync(new UpdatePageCommand(pageId, request), TestContext.Current.CancellationToken);
 
-        var command = mediator.Single<SaveStyleSheetCommand>();
-        Assert.Equal(pageId, command.Id);
-        Assert.Equal("test-page", command.Slug);
-        Assert.Equal(request.CssContent, command.CssContent);
-
-        var page = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
-        Assert.Equal(cssId.ToString(), page.CssId);
+        var saved = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
+        var styleSheet = await db.StyleSheet.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(legacyCssId, styleSheet.Id);
+        Assert.Equal(legacyCssId.ToString(), saved.CssId);
+        Assert.Equal(request.CssContent, styleSheet.CssContent);
     }
 
     [Fact]
     public async Task UpdatePageCommand_PageDoesNotExist_ThrowsInvalidOperationException()
     {
         using var db = CreateDbContext();
-        var handler = new UpdatePageCommandHandler(db, new RecordingCommandMediator(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
+        var handler = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
         var pageId = Guid.NewGuid();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -141,16 +133,18 @@ public class PageCommandTests
     {
         using var db = CreateDbContext();
         var pageId = Guid.NewGuid();
-        db.BlogPage.Add(CreatePageEntity(pageId));
+        var page = CreatePageEntity(pageId);
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new DeletePageCommandHandler(db, new RecordingCommandMediator(), Mock.Of<ILogger<DeletePageCommandHandler>>());
+        var handler = new DeletePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<DeletePageCommandHandler>>());
 
         var result = await handler.HandleAsync(new DeletePageCommand(pageId, SoftDelete: true), TestContext.Current.CancellationToken);
 
         Assert.Equal(OperationCode.Done, result);
-        var page = await db.BlogPage.SingleAsync(p => p.Id == pageId, TestContext.Current.CancellationToken);
-        Assert.True(page.IsDeleted);
+        Assert.True((await db.BlogPage.SingleAsync(TestContext.Current.CancellationToken)).IsDeleted);
+        Assert.NotNull(await db.StyleSheet.FindAsync([Guid.Parse(page.CssId)], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -160,17 +154,16 @@ public class PageCommandTests
         var pageId = Guid.NewGuid();
         var page = CreatePageEntity(pageId);
         db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var mediator = new RecordingCommandMediator();
-        var handler = new DeletePageCommandHandler(db, mediator, Mock.Of<ILogger<DeletePageCommandHandler>>());
+        var handler = new DeletePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<DeletePageCommandHandler>>());
 
         var result = await handler.HandleAsync(new DeletePageCommand(pageId), TestContext.Current.CancellationToken);
 
         Assert.Equal(OperationCode.Done, result);
         Assert.Empty(await db.BlogPage.ToListAsync(TestContext.Current.CancellationToken));
-        var command = mediator.Single<DeleteStyleSheetCommand>();
-        Assert.Equal(Guid.Parse(page.CssId), command.Id);
+        Assert.Empty(await db.StyleSheet.ToListAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -183,7 +176,7 @@ public class PageCommandTests
         db.BlogPage.Add(page);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new RestorePageCommandHandler(db, Mock.Of<ILogger<RestorePageCommandHandler>>());
+        var handler = new RestorePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<RestorePageCommandHandler>>());
 
         await handler.HandleAsync(new RestorePageCommand(pageId), TestContext.Current.CancellationToken);
 
@@ -207,19 +200,74 @@ public class PageCommandTests
         var activePage = CreatePageEntity(Guid.NewGuid());
         activePage.Slug = "active-page";
         db.BlogPage.AddRange(deletedPage, activePage);
+        db.StyleSheet.AddRange(CreateStyleSheet(deletedPage), CreateStyleSheet(activePage));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var mediator = new RecordingCommandMediator();
-        var handler = new EmptyPageRecycleBinCommandHandler(db, mediator, Mock.Of<ILogger<EmptyPageRecycleBinCommandHandler>>());
+        var handler = new EmptyPageRecycleBinCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<EmptyPageRecycleBinCommandHandler>>());
 
         var result = await handler.HandleAsync(new EmptyPageRecycleBinCommand(), TestContext.Current.CancellationToken);
 
         Assert.Equal(["deleted-page"], result);
         var remainingPage = await db.BlogPage.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(activePage.Id, remainingPage.Id);
-        var command = mediator.Single<DeleteStyleSheetCommand>();
-        Assert.Equal(Guid.Parse(deletedPage.CssId), command.Id);
+        var remainingStyleSheet = await db.StyleSheet.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(Guid.Parse(activePage.CssId), remainingStyleSheet.Id);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PageWriteFailure_PreservesPageAndStyleSheet(bool emptyRecycleBin)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var options = new DbContextOptionsBuilder<BlogDbContext>().UseSqlite(connection).Options;
+        await using var db = new BlogDbContext(options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var page = CreatePageEntity(Guid.NewGuid());
+        page.IsDeleted = emptyRecycleBin;
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_page_update BEFORE UPDATE ON BlogPage
+            BEGIN SELECT RAISE(ABORT, 'Rejected page update'); END;
+            CREATE TRIGGER reject_page_delete BEFORE DELETE ON BlogPage
+            BEGIN SELECT RAISE(ABORT, 'Rejected page delete'); END;
+            """, ct);
+        var events = new Mock<IEventMediator>(MockBehavior.Strict);
+
+        if (emptyRecycleBin)
+        {
+            var handler = new EmptyPageRecycleBinCommandHandler(db, events.Object, Mock.Of<ILogger<EmptyPageRecycleBinCommandHandler>>());
+            await Assert.ThrowsAsync<DbUpdateException>(() => handler.HandleAsync(new EmptyPageRecycleBinCommand(), ct));
+        }
+        else
+        {
+            var handler = new UpdatePageCommandHandler(db, events.Object, Mock.Of<ILogger<UpdatePageCommandHandler>>());
+            var request = CreateEditPageRequest();
+            request.CssContent = "body { color: blue; }";
+            await Assert.ThrowsAsync<DbUpdateException>(() => handler.HandleAsync(new UpdatePageCommand(page.Id, request), ct));
+        }
+
+        db.ChangeTracker.Clear();
+        var persistedPage = await db.BlogPage.SingleAsync(ct);
+        var persistedStyle = await db.StyleSheet.SingleAsync(ct);
+        Assert.Equal(page.Title, persistedPage.Title);
+        Assert.Equal(page.CssId, persistedPage.CssId);
+        Assert.Equal(Guid.Parse(page.CssId), persistedStyle.Id);
+        Assert.Equal("body { color: black; }", persistedStyle.CssContent);
+    }
+
+    private static StyleSheetEntity CreateStyleSheet(PageEntity page) => new()
+    {
+        Id = Guid.Parse(page.CssId),
+        FriendlyName = "page_" + page.Slug,
+        CssContent = "body { color: black; }",
+        LastModifiedTimeUtc = page.CreateTimeUtc
+    };
 
     private static EditPageRequest CreateEditPageRequest()
     {
@@ -250,46 +298,5 @@ public class PageCommandTests
             CreateTimeUtc = DateTime.UtcNow.AddDays(-2),
             UpdateTimeUtc = DateTime.UtcNow.AddDays(-1)
         };
-    }
-
-    private sealed class RecordingCommandMediator : ICommandMediator
-    {
-        private readonly Dictionary<Type, object> _results = [];
-
-        public List<ICommand> Commands { get; } = [];
-
-        public Task<MediationResult> TrySendAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task<MediationResult<TCommandResult>> TrySendAsync<TCommandResult>(ICommand<TCommandResult> command, CommandMediationSettings? settings, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task<MediationDecision> EvaluateAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task SendAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken)
-        {
-            Commands.Add(command);
-            return Task.CompletedTask;
-        }
-
-        public Task<TCommandResult> SendAsync<TCommandResult>(
-            ICommand<TCommandResult> command,
-            CommandMediationSettings? settings,
-            CancellationToken cancellationToken)
-        {
-            Commands.Add(command);
-            return Task.FromResult((TCommandResult)_results[command.GetType()]);
-        }
-
-        public void SetResult<TCommand, TResult>(TResult result) where TCommand : ICommand<TResult>
-        {
-            _results[typeof(TCommand)] = result!;
-        }
-
-        public TCommand Single<TCommand>() where TCommand : ICommand
-        {
-            return Commands.OfType<TCommand>().Single();
-        }
     }
 }

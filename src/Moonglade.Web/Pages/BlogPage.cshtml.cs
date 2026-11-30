@@ -5,7 +5,11 @@ using Moonglade.Features.Page;
 
 namespace Moonglade.Web.Pages;
 
-public class BlogPageModel(IQueryMediator queryMediator, ICacheAside cache, IConfiguration configuration) : PageModel
+public class BlogPageModel(
+    IQueryMediator queryMediator,
+    ICacheAside cache,
+    PageCacheInvalidator invalidator,
+    IConfiguration configuration) : PageModel
 {
     public PageEntity BlogPage { get; set; }
 
@@ -13,13 +17,13 @@ public class BlogPageModel(IQueryMediator queryMediator, ICacheAside cache, ICon
     {
         if (string.IsNullOrWhiteSpace(slug)) return BadRequest();
 
-        var page = await cache.GetOrCreateAsync(BlogCachePartition.Page.ToString(), slug.ToLower(), async () =>
-        {
-            var p = await queryMediator.QueryAsync(new GetPageBySlugQuery(slug));
-            return p;
-        }, TimeSpan.FromMinutes(int.Parse(configuration["PagesCacheMinutes"]!)));
+        var page = await cache.GetOrCreateAsync(
+            BlogCachePartition.Page.ToString(),
+            invalidator.GetCacheKey(slug.ToLower()),
+            async () => await queryMediator.QueryAsync(new GetPageBySlugQuery(slug), HttpContext.RequestAborted),
+            TimeSpan.FromMinutes(int.Parse(configuration["PagesCacheMinutes"]!)));
 
-        if (page is null || !page.IsPublished) return NotFound();
+        if (page is null) return NotFound();
 
         BlogPage = page;
 

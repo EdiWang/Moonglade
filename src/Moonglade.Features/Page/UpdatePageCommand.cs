@@ -1,4 +1,5 @@
 using LiteBus.Commands.Abstractions;
+using LiteBus.Events.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Page;
@@ -7,31 +8,28 @@ public record UpdatePageCommand(Guid Id, EditPageRequest Payload) : ICommand<Gui
 
 public class UpdatePageCommandHandler(
     BlogDbContext db,
-    ICommandMediator commandMediator,
+    IEventMediator events,
     ILogger<UpdatePageCommandHandler> logger) : ICommandHandler<UpdatePageCommand, Guid>
 {
     public async Task<Guid> HandleAsync(UpdatePageCommand request, CancellationToken ct)
     {
         var (guid, payload) = request;
         var page = await db.BlogPage.FindAsync([guid], ct) ?? throw new InvalidOperationException($"PageEntity with Id '{guid}' not found.");
-        var slug = request.Payload.Slug.ToLower().Trim();
-
-        Guid? cssId = null;
-        if (!string.IsNullOrWhiteSpace(request.Payload.CssContent))
-        {
-            cssId = await commandMediator.SendAsync(new SaveStyleSheetCommand(page.Id, slug, request.Payload.CssContent), ct);
-        }
+        var utcNow = DateTime.UtcNow;
 
         page.Title = payload.Title.Trim();
-        page.Slug = slug;
+        page.Slug = payload.Slug.ToLower().Trim();
         page.MetaDescription = payload.MetaDescription;
         page.HtmlContent = payload.RawHtmlContent;
         page.HideSidebar = payload.HideSidebar;
-        page.UpdateTimeUtc = DateTime.UtcNow;
+        page.UpdateTimeUtc = utcNow;
         page.IsPublished = payload.IsPublished;
-        page.CssId = cssId.ToString();
 
-        await db.SaveChangesAsync(ct);
+        await PageStyleSheet.ApplyAsync(db, page, payload.CssContent, utcNow, ct);
+        if (await db.SaveChangesAsync(ct) > 0)
+        {
+            await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
+        }
 
         logger.LogInformation("Page updated: {PageId}", page.Id);
         return page.Id;

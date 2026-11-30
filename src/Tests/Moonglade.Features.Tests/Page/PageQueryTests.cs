@@ -16,7 +16,7 @@ public class PageQueryTests
     }
 
     [Fact]
-    public async Task GetPageBySlugQuery_ReturnsOnlyNotDeletedPage()
+    public async Task GetPageBySlugQuery_ReturnsOnlyPublishedNonDeletedPage()
     {
         using var db = CreateDbContext();
         db.BlogPage.AddRange(
@@ -24,6 +24,8 @@ public class PageQueryTests
             CreatePageEntity(Guid.NewGuid(), "deleted-page", isDeleted: true));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
+        db.BlogPage.Add(CreatePageEntity(Guid.NewGuid(), "draft-page", isPublished: false));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var handler = new GetPageBySlugQueryHandler(db);
 
         var active = await handler.HandleAsync(new GetPageBySlugQuery("active-page"), TestContext.Current.CancellationToken);
@@ -32,6 +34,7 @@ public class PageQueryTests
         Assert.NotNull(active);
         Assert.Equal("active-page", active.Slug);
         Assert.Null(deleted);
+        Assert.Null(await handler.HandleAsync(new GetPageBySlugQuery("draft-page"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,7 +73,7 @@ public class PageQueryTests
         Assert.True(result[0].IsDeleted);
     }
 
-    private static PageEntity CreatePageEntity(Guid id, string slug, bool isDeleted = false)
+    private static PageEntity CreatePageEntity(Guid id, string slug, bool isDeleted = false, bool isPublished = true)
     {
         return new PageEntity
         {
@@ -81,7 +84,7 @@ public class PageQueryTests
             HtmlContent = "<p>Hello</p>",
             CssId = string.Empty,
             HideSidebar = false,
-            IsPublished = true,
+            IsPublished = isPublished,
             IsDeleted = isDeleted,
             CreateTimeUtc = DateTime.UtcNow.AddDays(-1),
             UpdateTimeUtc = DateTime.UtcNow.AddDays(-1)
