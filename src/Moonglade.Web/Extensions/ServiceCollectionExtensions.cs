@@ -9,10 +9,13 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
+using Moonglade.Data.Exporting;
 using Moonglade.Data.PostgreSql;
 using Moonglade.Data.SqlServer;
 using Moonglade.Email;
+using Moonglade.Features.Post;
 using Moonglade.IndexNow.Client;
 using Moonglade.Moderation;
 using Moonglade.Setup;
@@ -94,8 +97,19 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddMoongladeLiteBus(this IServiceCollection services)
     {
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-        assemblies = [.. assemblies.Where(x => x.FullName!.StartsWith("Moonglade"))];
+        var assemblies = new[]
+        {
+            typeof(ListActivityLogsQuery).Assembly,
+            typeof(ListConfigurationsQuery).Assembly,
+            typeof(ExportPageDataCommand).Assembly,
+            typeof(CommentEvent).Assembly,
+            typeof(CreatePostCommand).Assembly,
+            typeof(GetRssStringQuery).Assembly,
+            typeof(GetSiteThemeStyleSheetQuery).Assembly,
+            typeof(Program).Assembly,
+            typeof(ListMentionsQuery).Assembly,
+            typeof(ListWidgetsQuery).Assembly
+        };
 
         services.AddLiteBus(liteBus =>
         {

@@ -9,7 +9,6 @@ public class Program
 {
     public static async Task Main(string[] args)
     {
-        LoadAssemblies();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
         var cultures = GetSupportedCultures();
@@ -37,29 +36,6 @@ public class Program
         app.MapMoongladeEndpoints();
 
         await app.RunAsync();
-    }
-
-    private static void LoadAssemblies()
-    {
-        var assemblies = new[]
-        {
-            "Moonglade.Webmention",
-            "Moonglade.Auth",
-            "Moonglade.Features",
-            "Moonglade.Email",
-            "Moonglade.IndexNow.Client",
-            "Moonglade.Syndication",
-            "Moonglade.Theme",
-            "Moonglade.Data",
-            "Moonglade.Configuration",
-            "Moonglade.Widgets",
-            "Moonglade.ActivityLog"
-        };
-
-        foreach (var assembly in assemblies)
-        {
-            AppDomain.CurrentDomain.Load(assembly);
-        }
     }
 
     private static List<CultureInfo> GetSupportedCultures()

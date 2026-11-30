@@ -21,7 +21,7 @@ This reference describes implementation contracts by task. Follow [AGENTS.md](..
 ### Web Entry Point
 
 - Put reusable DI registrations in the owning project's extensions. Web composes them in `Extensions/ServiceCollectionExtensions.cs` and sets up the pipeline and endpoints in `Extensions/WebApplicationExtensions.cs`.
-- LiteBus commands mutate state, queries read it, and events notify subscribers. Keep handlers near their commands, queries, or events. Check `Program.LoadAssemblies()` when adding a handler assembly.
+- LiteBus commands mutate state, queries read it, and events notify subscribers. Keep handlers near their commands, queries, or events. When adding a project that contains handlers, add a representative type from that project to the assembly list in `AddMoongladeLiteBus`.
 
 ## EF Core
 
