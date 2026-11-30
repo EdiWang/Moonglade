@@ -1,121 +1,142 @@
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
-using Moq;
-using System.Collections.Concurrent;
-using System.Reflection;
 
 namespace Moonglade.Features.Tests.Post;
 
 public class PostViewCommandTests
 {
-    private static BlogDbContext CreateDbContext()
+    private static readonly DateTimeOffset Now = new(2026, 11, 30, 0, 15, 0, TimeSpan.Zero);
+    private static readonly TimeProvider Clock = new FixedClock(Now);
+    private static readonly DateOnly TodayUtc = DateOnly.FromDateTime(Now.UtcDateTime);
+
+    [Fact]
+    public async Task RequestAndViewCounts_SerializeFirstWriteAndPreserveAllConcurrentIncrements()
     {
-        var options = new DbContextOptionsBuilder<BlogDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+        var ct = TestContext.Current.CancellationToken;
+        var options = CreateOptions();
+        await using var anchor = new BlogDbContext(options);
+        await anchor.Database.OpenConnectionAsync(ct);
+        await anchor.Database.EnsureCreatedAsync(ct);
+        var postId = Guid.NewGuid();
+        var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstRequestOptions = new DbContextOptionsBuilder<BlogDbContext>(options)
+            .AddInterceptors(new SaveProbe(async token =>
+            {
+                saving.SetResult();
+                await resume.Task.WaitAsync(token);
+            }))
+            .Options;
+        await using var firstDb = new BlogDbContext(firstRequestOptions);
+        var firstRequest = RequestHandler(firstDb).HandleAsync(new AddRequestCountCommand(postId), ct);
+        await Task.WhenAny(saving.Task, firstRequest).WaitAsync(ct);
+        Assert.True(saving.Task.IsCompletedSuccessfully);
+
+        await using var firstViewDb = new BlogDbContext(options);
+        var firstView = ViewHandler(firstViewDb).HandleAsync(new AddViewCountCommand(postId), ct);
+        var viewCompletedBeforeRequest = firstView.IsCompleted;
+        resume.SetResult();
+
+        var firstCounts = await Task.WhenAll(firstRequest, firstView);
+        Assert.Equal([1, 1], firstCounts);
+        Assert.False(viewCompletedBeforeRequest);
+
+        const int concurrentWrites = 24;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = Enumerable.Range(0, concurrentWrites).Select(async _ =>
+        {
+            await start.Task;
+            await using var db = new BlogDbContext(options);
+            return await RequestHandler(db, new FixedClock(Now.AddMinutes(15)))
+                .HandleAsync(new AddRequestCountCommand(postId), ct);
+        }).ToArray();
+        var views = Enumerable.Range(0, concurrentWrites).Select(async _ =>
+        {
+            await start.Task;
+            await using var db = new BlogDbContext(options);
+            return await ViewHandler(db).HandleAsync(new AddViewCountCommand(postId), ct);
+        }).ToArray();
+
+        start.SetResult();
+        await Task.WhenAll(requests.Concat(views));
+        Assert.Equal(Enumerable.Range(2, concurrentWrites), (await Task.WhenAll(requests)).Order());
+        Assert.Equal(Enumerable.Range(2, concurrentWrites), (await Task.WhenAll(views)).Order());
+
+        var counter = await anchor.PostView.SingleAsync(ct);
+        Assert.Equal((concurrentWrites + 1, concurrentWrites + 1), (counter.RequestCount, counter.ViewCount));
+        Assert.Equal(Now.UtcDateTime, counter.BeginTimeUtc);
+        var daily = await anchor.PostViewDaily.SingleAsync(ct);
+        Assert.Equal((postId, TodayUtc, concurrentWrites + 1), (daily.PostId, daily.ViewDateUtc, daily.ViewCount));
+    }
+
+    [Fact]
+    public async Task ViewCount_WhenDailyInsertFailsRollsBackTotalAndReleasesLock()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var options = CreateOptions();
+        await using var anchor = new BlogDbContext(options);
+        await anchor.Database.OpenConnectionAsync(ct);
+        await anchor.Database.EnsureCreatedAsync(ct);
+        var postId = Guid.NewGuid();
+        await RequestHandler(anchor).HandleAsync(new AddRequestCountCommand(postId), ct);
+        anchor.ChangeTracker.Clear();
+
+        var writeOptions = new DbContextOptionsBuilder<BlogDbContext>(options)
+            .AddInterceptors(new SaveProbe(async token =>
+            {
+                await using var writer = new BlogDbContext(options);
+                writer.PostViewDaily.Add(new PostViewDailyEntity { PostId = postId, ViewDateUtc = TodayUtc, ViewCount = 1 });
+                await writer.SaveChangesAsync(token);
+            }))
+            .Options;
+        await using var db = new BlogDbContext(writeOptions);
+        Assert.Equal(-1, await ViewHandler(db).HandleAsync(new AddViewCountCommand(postId), ct));
+        Assert.Equal(0, (await anchor.PostView.AsNoTracking().SingleAsync(ct)).ViewCount);
+        Assert.Equal(1, (await anchor.PostViewDaily.AsNoTracking().SingleAsync(ct)).ViewCount);
+
+        Assert.Equal(1, await ViewHandler(anchor).HandleAsync(new AddViewCountCommand(postId), ct));
+        Assert.Equal(2, (await anchor.PostViewDaily.SingleAsync(ct)).ViewCount);
+    }
+
+    [Fact]
+    public async Task ViewCount_WithoutRequestRowReturnsZero()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var options = CreateOptions();
+        await using var db = new BlogDbContext(options);
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+
+        Assert.Equal(0, await ViewHandler(db).HandleAsync(new AddViewCountCommand(Guid.NewGuid()), ct));
+        Assert.Empty(await db.PostViewDaily.ToListAsync(ct));
+    }
+
+    private static AddRequestCountCommandHandler RequestHandler(BlogDbContext db, TimeProvider? clock = null) =>
+        new(db, clock ?? Clock, NullLogger<AddRequestCountCommandHandler>.Instance);
+
+    private static AddViewCountCommandHandler ViewHandler(BlogDbContext db) =>
+        new(db, Clock, NullLogger<AddViewCountCommandHandler>.Instance);
+
+    private static DbContextOptions<BlogDbContext> CreateOptions() =>
+        new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite($"Data Source=post-view-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False")
             .Options;
 
-        return new BlogDbContext(options);
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
-    [Fact]
-    public async Task AddViewCountCommand_IncrementsPostViewAndDailyView()
+    private sealed class SaveProbe(Func<CancellationToken, Task> beforeSave) : SaveChangesInterceptor
     {
-        using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-        db.PostView.Add(new PostViewEntity
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            PostId = postId,
-            RequestCount = 1,
-            ViewCount = 4,
-            BeginTimeUtc = DateTime.UtcNow.AddDays(-1)
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var handler = new AddViewCountCommandHandler(db, Mock.Of<ILogger<AddViewCountCommandHandler>>());
-        var todayUtc = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        var result = await handler.HandleAsync(new AddViewCountCommand(postId), TestContext.Current.CancellationToken);
-
-        var postView = await db.PostView.SingleAsync(TestContext.Current.CancellationToken);
-        var dailyView = await db.PostViewDaily.SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(5, result);
-        Assert.Equal(5, postView.ViewCount);
-        Assert.Equal(postId, dailyView.PostId);
-        Assert.Equal(todayUtc, dailyView.ViewDateUtc);
-        Assert.Equal(1, dailyView.ViewCount);
-    }
-
-    [Fact]
-    public async Task AddViewCountCommand_IncrementsExistingDailyView()
-    {
-        using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-        db.PostView.Add(new PostViewEntity
-        {
-            PostId = postId,
-            RequestCount = 1,
-            ViewCount = 4,
-            BeginTimeUtc = DateTime.UtcNow.AddDays(-1)
-        });
-        db.PostViewDaily.Add(new PostViewDailyEntity
-        {
-            PostId = postId,
-            ViewDateUtc = DateOnly.FromDateTime(DateTime.UtcNow),
-            ViewCount = 2
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var handler = new AddViewCountCommandHandler(db, Mock.Of<ILogger<AddViewCountCommandHandler>>());
-
-        await handler.HandleAsync(new AddViewCountCommand(postId), TestContext.Current.CancellationToken);
-
-        var dailyView = await db.PostViewDaily.SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(3, dailyView.ViewCount);
-    }
-
-    [Fact]
-    public async Task AddViewCountCommand_RemovesPostLockAfterUpdate()
-    {
-        using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-        db.PostView.Add(new PostViewEntity
-        {
-            PostId = postId,
-            RequestCount = 1,
-            ViewCount = 4,
-            BeginTimeUtc = DateTime.UtcNow.AddDays(-1)
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var handler = new AddViewCountCommandHandler(db, Mock.Of<ILogger<AddViewCountCommandHandler>>());
-
-        var result = await handler.HandleAsync(new AddViewCountCommand(postId), TestContext.Current.CancellationToken);
-
-        Assert.Equal(5, result);
-        Assert.False(GetLocks(typeof(AddViewCountCommandHandler)).ContainsKey(postId));
-    }
-
-    [Fact]
-    public async Task AddRequestCountCommand_RemovesPostLockAfterUpdate()
-    {
-        using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-        var handler = new AddRequestCountCommandHandler(db, Mock.Of<ILogger<AddRequestCountCommandHandler>>());
-
-        var result = await handler.HandleAsync(new AddRequestCountCommand(postId), TestContext.Current.CancellationToken);
-
-        Assert.Equal(1, result);
-        Assert.False(GetLocks(typeof(AddRequestCountCommandHandler)).ContainsKey(postId));
-    }
-
-    private static ConcurrentDictionary<Guid, SemaphoreSlim> GetLocks(Type handlerType)
-    {
-        var field = handlerType.GetField("_locks", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("Lock field was not found.");
-
-        return (ConcurrentDictionary<Guid, SemaphoreSlim>)(field.GetValue(null)
-            ?? throw new InvalidOperationException("Lock field was not initialized."));
+            await beforeSave(cancellationToken);
+            return result;
+        }
     }
 }

@@ -204,8 +204,8 @@ public partial class PostCacheInvalidationTests
         await mediator.SendAsync(new UpdateTagCommand(int.MaxValue, "missing"), ct);
         await mediator.SendAsync(new EmptyRecycleBinCommand(), ct);
         await mediator.SendAsync(new PublishScheduledPostCommand(), ct);
-        await mediator.SendAsync(new AddRequestCountCommand(environment.PostId), ct);
-        await mediator.SendAsync(new AddViewCountCommand(environment.PostId), ct);
+        Assert.Equal(1, await mediator.SendAsync(new AddRequestCountCommand(environment.PostId), ct));
+        Assert.Equal(1, await mediator.SendAsync(new AddViewCountCommand(environment.PostId), ct));
 
         Assert.Equal("0:probe", environment.Invalidator.GetCacheKey("probe"));
         Assert.Equal("cached", environment.Cache.GetOrCreate("General", environment.CacheKey("General", "rss"), () => "missing"));

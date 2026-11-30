@@ -67,6 +67,8 @@ Follow the [database authoring and execution guide](../database/README.md) for s
 - Independent pages and their custom stylesheets are written in a single save. Edits reuse the referenced stylesheet ID when the row exists. Soft deletion retains the stylesheet for restoration. Permanent deletion and emptying the page recycle bin remove the referenced stylesheets in the same save as the pages. The stylesheet reference and deletion flag are concurrency tokens to prevent stale writes from removing a page or stylesheet after a concurrent edit or restore.
 - The public page route and sitemap use the same published, nondeleted page filter. Successful page writes advance the page and sitemap cache generations. In-flight readers can only fill keys from the generation they started with.
 
+- Post request and view count writes share a fixed set of process-local locks keyed by post ID for single-instance hosting. The first request creates its counter row with a UTC start time. A view updates its existing total and UTC daily row in one EF Core save. The HTTP view deduplication window is also process-local.
+
 ## Comments and Moderation
 
 - `CommentController` applies host rate limiting and the form guard before `CreateCommentCommand`. Feature rules use the captured comment settings and delegate keyword moderation to `Moonglade.Moderation`.
