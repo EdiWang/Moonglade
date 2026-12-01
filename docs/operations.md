@@ -134,7 +134,9 @@ An uncertain save retains the draft and requires explicit whole-page overwrite c
 | `/webmention` | Webmention reception |
 | `/sitemap.xml`, `/robots.txt` | Crawler discovery and directives |
 
-Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Site verification files are served at the URL root. SEO settings also control metadata and IndexNow.
+Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
+
+Site verification files are served at the URL root. SEO settings also control metadata and IndexNow.
 
 ## Health Checks
 

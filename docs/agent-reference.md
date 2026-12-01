@@ -103,6 +103,7 @@ Follow the [database authoring and execution guide](../database/README.md) for s
 - Subscription settings default to enabled with both RSS and Atom, including when older persisted JSON omits the new fields. Check the captured `FeedSettings` before serving cached or generated feeds. Disabled subscriptions return 404 for all feeds and OPML and hide public subscription/discovery links. The selected feed type gates both global and category URLs; OPML retains its independent Advanced switch and exports RSS URLs unless only Atom is enabled. No schema or persisted-data migration is needed.
 - Root-level verification files are virtual database-backed responses. Use safe ASCII basenames of up to 128 characters and the text formats `.txt`, `.html`, `.htm`, `.xml`, and `.json`, up to 64 KB. Keep application files and `wwwroot` separate from verification storage.
 - Keep Webmention requests on the public-HTTP safety client for source, target, discovery, redirects, and delivery. Connect to validated DNS results. Keep automatic redirects, cookies, proxies, and ambient credentials disabled.
+- Incoming Webmentions consume one permit after public source URL validation and before fetching the source. The framework's process-local fixed-window limiter manages quota replenishment and idle partition removal. Partitions use the normalized source hostname and the current quota and window duration.
 
 ## Caching and Side Effects
 
