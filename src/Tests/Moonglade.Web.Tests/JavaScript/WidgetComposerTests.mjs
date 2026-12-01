@@ -204,26 +204,6 @@ test('actual composer controls draft persistence and recovery', async t => {
         assert.equal(manager.fieldError('imageUrl'), 'Image error');
     });
 
-    await t.test('known commit failure preserves draft, blocks another write and offers confirmed reload', async () => {
-        const manager = await create();
-        manager.selectedWidget.title = 'Saved remotely';
-        state.save = async payload => { state.loaded = clone(payload); throw { status: 500, problem: { committed: true, savedCollection: clone(payload) } }; };
-        await manager.saveChanges();
-        assert.equal(manager.committed, true);
-        assert.equal(manager.dirty, true);
-        assert.equal(manager.canSave, false);
-        assert.equal(manager.saveState, 'committed');
-        let prevented = false;
-        state.listeners.get('beforeunload')({ preventDefault() { prevented = true; } });
-        assert.equal(prevented, false);
-        await manager.loadWidgets();
-        assert.equal(manager.committed, true);
-        await state.confirmation.onConfirm();
-        assert.equal(manager.committed, false);
-        assert.equal(manager.selectedWidget.title, 'Saved remotely');
-        assert.equal(manager.dirty, false);
-    });
-
     await t.test('saving blocks duplicate submission and draft mutation while selection remains available', async () => {
         const manager = await create();
         manager.selectedWidget.title = 'Pending';

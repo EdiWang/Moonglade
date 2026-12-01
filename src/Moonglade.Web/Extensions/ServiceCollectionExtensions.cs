@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeLiteBus();
         services.AddSingleton<PostCacheInvalidator>();
         services.AddSingleton<PageCacheInvalidator>();
+        services.AddSingleton<WidgetCacheInvalidator>();
         services.AddSingleton<ThemeCacheInvalidator>();
         services.AddSingleton<AvatarCacheInvalidator>();
         services.AddHttpClient();

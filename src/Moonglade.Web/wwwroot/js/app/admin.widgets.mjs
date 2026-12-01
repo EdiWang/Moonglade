@@ -9,23 +9,22 @@ Alpine.data('widgetManager', () => Object.defineProperties(createWidgetDraft(), 
     ...Object.getOwnPropertyDescriptors(createWidgetPreview()),
     ...Object.getOwnPropertyDescriptors({
     isLoading: false, isSaving: false, loadError: '', saveMessage: '', saveState: '',
-    validationShown: false, serverIssues: [], uncertain: false, committed: false,
+    validationShown: false, serverIssues: [], uncertain: false,
     draggingId: null, dropRegion: null, dropBeforeId: null,
     t: getLocalizedString,
-    get locked() { return !this.loaded || this.isLoading || this.isSaving || this.committed; },
+    get locked() { return !this.loaded || this.isLoading || this.isSaving; },
     get canSave() { return !this.locked && this.dirty; },
     get allIssues() { return [...(this.validationShown ? this.issues : []), ...this.serverIssues]; },
     get currentIssues() { return this.allIssues.filter(issue => issue.widgetId === this.selectedId); },
     get statusText() {
         if (this.isLoading) return this.t('loadingWidgets');
         if (this.isSaving) return this.t('saving');
-        if (this.committed) return this.t('saved');
         if (this.uncertain) return this.t('saveNotConfirmed');
         return this.dirty ? this.t('unsavedChanges') : this.loaded ? this.t('saved') : '';
     },
     async init() {
         this.leaveHandler = event => {
-            if ((this.dirty && !this.committed) || this.isSaving) { event.preventDefault(); event.returnValue = ''; }
+            if (this.dirty || this.isSaving) { event.preventDefault(); event.returnValue = ''; }
         };
         window.addEventListener('beforeunload', this.leaveHandler);
         await this.loadWidgets();
@@ -83,13 +82,12 @@ Alpine.data('widgetManager', () => Object.defineProperties(createWidgetDraft(), 
         this.serverIssues = [];
         this.validationShown = false;
         this.uncertain = false;
-        this.committed = false;
         this.saveState = '';
         this.saveMessage = '';
     },
     edited() {
         this.serverIssues = [];
-        if (!this.uncertain && !this.committed) { this.saveState = ''; this.saveMessage = ''; }
+        if (!this.uncertain) { this.saveState = ''; this.saveMessage = ''; }
     },
     chooseWidget(id) { this.selectWidget(id); this.focusTitle(); },
     addWidget(type) {
@@ -202,11 +200,7 @@ Alpine.data('widgetManager', () => Object.defineProperties(createWidgetDraft(), 
             this.clearSaveState();
             this.saveState = 'saved';
         } catch (error) {
-            if (error.problem?.committed === true) {
-                this.committed = true;
-                this.saveState = 'committed';
-                this.saveMessage = this.t('savedCacheFailed');
-            } else if (error.status === 400) {
+            if (error.status === 400) {
                 this.saveState = 'validation';
                 this.saveMessage = this.t('reviewErrors');
                 this.applyServerErrors(error.problem?.errors, payload);

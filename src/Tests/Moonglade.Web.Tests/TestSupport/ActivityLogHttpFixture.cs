@@ -65,11 +65,13 @@ public sealed class ActivityLogHttpFixture(WebApplication app, ActivityLogTestSt
         });
         builder.WebHost.UseTestServer();
         builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection([new("WidgetCacheMinutes", "30")]);
         builder.Logging.ClearProviders();
         store.ConfigureServices(builder.Services);
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddInMemoryCacheAside();
         builder.Services.AddSingleton<ThemeCacheInvalidator>();
+        builder.Services.AddSingleton<WidgetCacheInvalidator>();
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.AddBlogAuthentication(new ConfigurationBuilder().Build());
         builder.Services.AddAntiforgery(options =>

@@ -2318,9 +2318,6 @@
   <data name="Widgets could not be loaded completely. Your draft is kept. Reload to try again." xml:space="preserve">
     <value>無法完整載入小工具。草稿已保留。請重新載入以重試。</value>
   </data>
-  <data name="Your widgets were saved, but the public cache could not be refreshed. Your draft is kept. Reload saved widgets before continuing." xml:space="preserve">
-    <value>小工具已儲存，但無法重新整理前台快取。草稿已保留。請先重新載入已儲存的小工具，再繼續操作。</value>
-  </data>
   <data name="characters" xml:space="preserve">
     <value>字元</value>
   </data>

@@ -7,11 +7,12 @@ namespace Moonglade.Web.ViewComponents;
 public class WidgetsViewComponent(
     IQueryMediator queryMediator,
     ICacheAside cache,
+    WidgetCacheInvalidator widgetCache,
     IConfiguration configuration) : ViewComponent
 {
     public async Task<IViewComponentResult> InvokeAsync(WidgetRegion region, IReadOnlyList<WidgetEntity> draft = null)
     {
-        var widgets = draft ?? await cache.GetOrCreateAsync(BlogCachePartition.General.ToString(), "widgets", async () =>
+        var widgets = draft ?? await cache.GetOrCreateAsync(BlogCachePartition.General.ToString(), widgetCache.CacheKey, async () =>
         {
             var data = await queryMediator.QueryAsync(new ListWidgetsQuery());
             return data;

@@ -9,7 +9,7 @@ namespace Moonglade.Web.Controllers;
 
 [Route("api/[controller]")]
 public class WidgetsController(
-    ICacheAside cache,
+    WidgetCacheInvalidator widgetCache,
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
     ILogger<WidgetsController> logger) : BlogControllerBase(commandMediator, logger)
@@ -43,17 +43,7 @@ public class WidgetsController(
     public async Task<IActionResult> Save(WidgetCollectionRequest request, CancellationToken ct)
     {
         var saved = await CommandMediator.SendAsync(new SaveWidgetCollectionCommand(request), ct);
-        var cacheFailed = false;
-        try
-        {
-            cache.Remove(BlogCachePartition.General.ToString(), "widgets");
-        }
-        catch (Exception exception)
-        {
-            cacheFailed = true;
-            logger.LogError("Widgets saved, but cache invalidation failed. Failure type: {FailureType}. Trace identifier: {TraceIdentifier}",
-                exception.GetType().Name, HttpContext.TraceIdentifier);
-        }
+        widgetCache.Invalidate();
 
         foreach (var change in saved.Changes)
         {
@@ -69,18 +59,6 @@ public class WidgetsController(
             await LogActivityAsync(eventKey, change.Title, details, change.Id.ToString());
         }
 
-        if (cacheFailed)
-        {
-            var problem = new ProblemDetails
-            {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "Widgets were saved, but cache invalidation failed.",
-                Detail = "Reload to compare the saved collection before retrying."
-            };
-            problem.Extensions["committed"] = true;
-            problem.Extensions["savedCollection"] = saved.Collection;
-            return StatusCode(problem.Status.Value, problem);
-        }
         return Ok(saved.Collection);
     }
 }

@@ -38,7 +38,6 @@
      data-confirm-overwrite-after-failure="@SharedLocalizer["The previous save could not be confirmed. Replace the entire saved collection with this draft, including changes from other tabs?"]"
      data-load-failed="@SharedLocalizer["Widgets could not be loaded completely. Your draft is kept. Reload to try again."]"
      data-save-uncertain="@SharedLocalizer["The save could not be confirmed. Your draft is kept. Check the connection before retrying or reload saved widgets."]"
-     data-saved-cache-failed="@SharedLocalizer["Your widgets were saved, but the public cache could not be refreshed. Your draft is kept. Reload saved widgets before continuing."]"
      data-review-errors="@SharedLocalizer["Review the highlighted fields. Nothing was saved."]"
      data-title-required="@SharedLocalizer["A widget title is required."]"
      data-title-too-long="@SharedLocalizer["Widget titles can contain up to 128 characters."]"
@@ -95,9 +94,9 @@
         <span x-text="loadError"></span>
         <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="loadWidgets()" :disabled="isLoading || isSaving">@SharedLocalizer["Reload saved widgets"]</button>
     </div>
-    <div x-show="saveMessage" x-cloak class="alert widget-notice" :class="committed || uncertain ? 'alert-warning' : 'alert-danger'" role="alert">
+    <div x-show="saveMessage" x-cloak class="alert widget-notice" :class="uncertain ? 'alert-warning' : 'alert-danger'" role="alert">
         <span x-text="saveMessage"></span>
-        <button type="button" class="btn btn-sm btn-outline-secondary" x-show="committed || uncertain" x-on:click="loadWidgets()" :disabled="isLoading || isSaving">@SharedLocalizer["Reload saved widgets"]</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" x-show="uncertain" x-on:click="loadWidgets()" :disabled="isLoading || isSaving">@SharedLocalizer["Reload saved widgets"]</button>
     </div>
     <div class="widget-composer-grid" :aria-busy="isLoading || isSaving">
         <section class="widget-pane" aria-labelledby="widget-structure-title">
@@ -155,20 +154,20 @@
             </div>
             <form id="widget-composer-form" class="widget-editor-form" novalidate x-on:submit.prevent="saveChanges()" x-on:input="edited()" x-on:change="edited()">
                 <template x-for="widget in selectedWidget ? [selectedWidget] : []" :key="widget.id">
-                    <fieldset class="widget-pane-body widget-editor-fields" :disabled="!loaded || isLoading || isSaving">
+                    <fieldset class="widget-pane-body widget-editor-fields" :disabled="locked">
                         <div class="mb-3">
                             <label for="widget-title" class="form-label">@SharedLocalizer["Widget title"]</label>
-                            <input :disabled="committed" id="widget-title" x-ref="widgetTitle" class="form-control" x-model="widget.title" maxlength="128" required :aria-invalid="!!fieldError('title')" aria-describedby="widget-title-help widget-title-error" />
+                            <input id="widget-title" x-ref="widgetTitle" class="form-control" x-model="widget.title" maxlength="128" required :aria-invalid="!!fieldError('title')" aria-describedby="widget-title-help widget-title-error" />
                             <div id="widget-title-help" class="form-text">@SharedLocalizer["Only link lists show this title on the blog."]</div>
                             <div id="widget-title-error" class="widget-field-error" x-text="fieldError('title')"></div>
                         </div>
                         <div class="form-check mb-3">
-                            <input :disabled="committed" id="widget-enabled" class="form-check-input" type="checkbox" x-model="widget.isEnabled" />
+                            <input id="widget-enabled" class="form-check-input" type="checkbox" x-model="widget.isEnabled" />
                             <label for="widget-enabled" class="form-check-label">@SharedLocalizer["Show on blog"]</label>
                         </div>
                         <div class="mb-3">
                             <label for="widget-region" class="form-label">@SharedLocalizer["Placement"]</label>
-                            <select :disabled="committed" id="widget-region" class="form-select" :value="widget.region" x-on:change="changeRegion($event.target.value)" :aria-invalid="!!fieldError('region')" aria-describedby="widget-region-error">
+                            <select id="widget-region" class="form-select" :value="widget.region" x-on:change="changeRegion($event.target.value)" :aria-invalid="!!fieldError('region')" aria-describedby="widget-region-error">
                                 @foreach (var region in regions)
                                 {
                                     <option value="@region.Region">@SharedLocalizer[region.Label]</option>
@@ -177,12 +176,12 @@
                             <div id="widget-region-error" class="widget-field-error" x-text="fieldError('region')"></div>
                         </div>
                         <div class="widget-move-actions mb-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(-1)" :disabled="committed || !canMoveWidget(-1)"><i class="bi-arrow-up me-1" aria-hidden="true"></i>@SharedLocalizer["Move up"]</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(1)" :disabled="committed || !canMoveWidget(1)"><i class="bi-arrow-down me-1" aria-hidden="true"></i>@SharedLocalizer["Move down"]</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(-1)" :disabled="!canMoveWidget(-1)"><i class="bi-arrow-up me-1" aria-hidden="true"></i>@SharedLocalizer["Move up"]</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(1)" :disabled="!canMoveWidget(1)"><i class="bi-arrow-down me-1" aria-hidden="true"></i>@SharedLocalizer["Move down"]</button>
                         </div>
                         <div class="mb-4">
                             <label for="widget-type" class="form-label">@SharedLocalizer["Widget Type"]</label>
-                            <select :disabled="committed" id="widget-type" class="form-select" :value="widget.widgetType" x-on:change.stop="changeType($event.target.value, $event.target)">
+                            <select id="widget-type" class="form-select" :value="widget.widgetType" x-on:change.stop="changeType($event.target.value, $event.target)">
                                 <option value="LinkList">@SharedLocalizer["Link List"]</option>
                                 <option value="ImageLink">@SharedLocalizer["Image Link"]</option>
                                 <option value="ButtonLink">@SharedLocalizer["Button Link"]</option>
@@ -192,7 +191,7 @@
                             <section aria-labelledby="widget-items-title">
                                 <div class="widget-content-heading">
                                     <h3 id="widget-items-title" x-text="t(widget.widgetType === 'LinkList' ? 'links' : 'buttons')"></h3>
-                                    <button type="button" x-ref="addItem" class="btn btn-sm btn-outline-accent" x-on:click="addInlineItem()" :disabled="committed || widget.widgetType === 'ButtonLink' && widget.items.length >= 3">
+                                    <button type="button" x-ref="addItem" class="btn btn-sm btn-outline-accent" x-on:click="addInlineItem()" :disabled="widget.widgetType === 'ButtonLink' && widget.items.length >= 3">
                                         <i class="bi-plus-lg me-1" aria-hidden="true"></i><span x-text="t(widget.widgetType === 'LinkList' ? 'addLink' : 'addButton')"></span>
                                     </button>
                                 </div>
@@ -204,33 +203,33 @@
                                                 <i :class="item.expanded ? 'bi-chevron-down' : 'bi-chevron-right'" aria-hidden="true"></i><span x-text="itemLabel(item)"></span>
                                             </button>
                                             <div class="widget-item-actions">
-                                                <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="moveInlineItem(item.key, -1)" :disabled="committed || index === 0" title="@SharedLocalizer["Move up"]" aria-label="@SharedLocalizer["Move up"]"><i class="bi-arrow-up" aria-hidden="true"></i></button>
-                                                <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="moveInlineItem(item.key, 1)" :disabled="committed || index === widget.items.length - 1" title="@SharedLocalizer["Move down"]" aria-label="@SharedLocalizer["Move down"]"><i class="bi-arrow-down" aria-hidden="true"></i></button>
-                                                <button type="button" class="btn btn-sm btn-link text-danger" x-on:click="deleteInlineItem(item.key)" :disabled="committed" title="@SharedLocalizer["Remove item"]" aria-label="@SharedLocalizer["Remove item"]"><i class="bi-trash" aria-hidden="true"></i></button>
+                                                <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="moveInlineItem(item.key, -1)" :disabled="index === 0" title="@SharedLocalizer["Move up"]" aria-label="@SharedLocalizer["Move up"]"><i class="bi-arrow-up" aria-hidden="true"></i></button>
+                                                <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="moveInlineItem(item.key, 1)" :disabled="index === widget.items.length - 1" title="@SharedLocalizer["Move down"]" aria-label="@SharedLocalizer["Move down"]"><i class="bi-arrow-down" aria-hidden="true"></i></button>
+                                                <button type="button" class="btn btn-sm btn-link text-danger" x-on:click="deleteInlineItem(item.key)" title="@SharedLocalizer["Remove item"]" aria-label="@SharedLocalizer["Remove item"]"><i class="bi-trash" aria-hidden="true"></i></button>
                                             </div>
                                         </div>
                                         <div class="widget-item-editor" x-show="item.expanded" :id="`item-editor-${item.key}`">
                                             <div class="mb-3">
                                                 <label class="form-label" :for="`item-name-${item.key}`" x-text="t(widget.widgetType === 'LinkList' ? 'name' : 'buttonText')"></label>
-                                                <input :disabled="committed" class="form-control" :id="`item-name-${item.key}`" :value="item.data.name ?? item.data.text ?? ''" x-on:input="item.data[widget.widgetType === 'LinkList' ? 'name' : 'text'] = $event.target.value" required :aria-invalid="!!fieldError(widget.widgetType === 'LinkList' ? 'name' : 'text', item.key)" :aria-describedby="`item-name-error-${item.key}`" />
+                                                <input class="form-control" :id="`item-name-${item.key}`" :value="item.data.name ?? item.data.text ?? ''" x-on:input="item.data[widget.widgetType === 'LinkList' ? 'name' : 'text'] = $event.target.value" required :aria-invalid="!!fieldError(widget.widgetType === 'LinkList' ? 'name' : 'text', item.key)" :aria-describedby="`item-name-error-${item.key}`" />
                                                 <div class="widget-field-error" :id="`item-name-error-${item.key}`" x-text="fieldError(widget.widgetType === 'LinkList' ? 'name' : 'text', item.key)"></div>
                                             </div>
                                             <div class="mb-3">
                                                 <label class="form-label" :for="`item-url-${item.key}`">@SharedLocalizer["URL"]</label>
-                                                <input :disabled="committed" class="form-control" type="url" :id="`item-url-${item.key}`" x-model="item.data.url" required :aria-invalid="!!fieldError('url', item.key)" :aria-describedby="`item-url-error-${item.key}`" />
+                                                <input class="form-control" type="url" :id="`item-url-${item.key}`" x-model="item.data.url" required :aria-invalid="!!fieldError('url', item.key)" :aria-describedby="`item-url-error-${item.key}`" />
                                                 <div class="widget-field-error" :id="`item-url-error-${item.key}`" x-text="fieldError('url', item.key)"></div>
                                             </div>
                                             <div class="form-check mb-3">
-                                                <input :disabled="committed" class="form-check-input" type="checkbox" :id="`item-new-tab-${item.key}`" :checked="item.data.openInNewTab ?? (widget.widgetType === 'LinkList')" x-on:change="item.data.openInNewTab = $event.target.checked" />
+                                                <input class="form-check-input" type="checkbox" :id="`item-new-tab-${item.key}`" :checked="item.data.openInNewTab ?? (widget.widgetType === 'LinkList')" x-on:change="item.data.openInNewTab = $event.target.checked" />
                                                 <label class="form-check-label" :for="`item-new-tab-${item.key}`">@SharedLocalizer["Open in new tab"]</label>
                                             </div>
                                             <details class="widget-advanced" :open="item.advanced" x-on:toggle="item.advanced = $event.target.open">
                                                 <summary>@SharedLocalizer["Advanced options"]</summary>
                                                 <template x-if="widget.widgetType === 'LinkList'">
-                                                    <div class="mt-3"><label class="form-label" :for="`item-icon-${item.key}`">@SharedLocalizer["Icon"]</label><input :disabled="committed" class="form-control" :id="`item-icon-${item.key}`" x-model="item.data.icon" placeholder="bi-github" /></div>
+                                                    <div class="mt-3"><label class="form-label" :for="`item-icon-${item.key}`">@SharedLocalizer["Icon"]</label><input class="form-control" :id="`item-icon-${item.key}`" x-model="item.data.icon" placeholder="bi-github" /></div>
                                                 </template>
                                                 <template x-if="widget.widgetType === 'ButtonLink'">
-                                                    <div class="mt-3"><label class="form-label" :for="`item-css-${item.key}`">@SharedLocalizer["CSS Class"]</label><input :disabled="committed" class="form-control" :id="`item-css-${item.key}`" x-model="item.data.cssClass" /></div>
+                                                    <div class="mt-3"><label class="form-label" :for="`item-css-${item.key}`">@SharedLocalizer["CSS Class"]</label><input class="form-control" :id="`item-css-${item.key}`" x-model="item.data.cssClass" /></div>
                                                 </template>
                                             </details>
                                             <div class="widget-field-error" x-text="fieldError('contentCode', item.key)"></div>
@@ -242,14 +241,14 @@
                         <template x-if="widget.widgetType === 'ImageLink'">
                             <section aria-labelledby="widget-image-title">
                                 <h3 id="widget-image-title">@SharedLocalizer["Image Link"]</h3>
-                                <div class="mb-3"><label for="image-url" class="form-label">@SharedLocalizer["Image URL"]</label><input :disabled="committed" id="image-url" type="url" class="form-control" x-model="widget.image.imageUrl" required :aria-invalid="!!fieldError('imageUrl')" aria-describedby="image-url-error" /><div id="image-url-error" class="widget-field-error" x-text="fieldError('imageUrl')"></div></div>
-                                <div class="mb-3"><label for="image-alt" class="form-label">@SharedLocalizer["Alt Text"]</label><input :disabled="committed" id="image-alt" class="form-control" x-model="widget.image.altText" /></div>
-                                <div class="mb-3"><label for="image-link" class="form-label">@SharedLocalizer["Link URL"]</label><input :disabled="committed" id="image-link" type="url" class="form-control" x-model="widget.image.linkUrl" /><div class="form-text">@SharedLocalizer["Leave empty if the image should not be a hyperlink"]</div></div>
-                                <div class="form-check mb-3"><input :disabled="committed" id="image-new-tab" type="checkbox" class="form-check-input" :checked="widget.image.openInNewTab ?? false" x-on:change="widget.image.openInNewTab = $event.target.checked" /><label for="image-new-tab" class="form-check-label">@SharedLocalizer["Open in new tab"]</label></div>
+                                <div class="mb-3"><label for="image-url" class="form-label">@SharedLocalizer["Image URL"]</label><input id="image-url" type="url" class="form-control" x-model="widget.image.imageUrl" required :aria-invalid="!!fieldError('imageUrl')" aria-describedby="image-url-error" /><div id="image-url-error" class="widget-field-error" x-text="fieldError('imageUrl')"></div></div>
+                                <div class="mb-3"><label for="image-alt" class="form-label">@SharedLocalizer["Alt Text"]</label><input id="image-alt" class="form-control" x-model="widget.image.altText" /></div>
+                                <div class="mb-3"><label for="image-link" class="form-label">@SharedLocalizer["Link URL"]</label><input id="image-link" type="url" class="form-control" x-model="widget.image.linkUrl" /><div class="form-text">@SharedLocalizer["Leave empty if the image should not be a hyperlink"]</div></div>
+                                <div class="form-check mb-3"><input id="image-new-tab" type="checkbox" class="form-check-input" :checked="widget.image.openInNewTab ?? false" x-on:change="widget.image.openInNewTab = $event.target.checked" /><label for="image-new-tab" class="form-check-label">@SharedLocalizer["Open in new tab"]</label></div>
                                 <details class="widget-advanced" :open="widget.advanced" x-on:toggle="widget.advanced = $event.target.open">
                                     <summary>@SharedLocalizer["Advanced options"]</summary>
-                                    <div class="mt-3"><label for="image-title" class="form-label">@SharedLocalizer["Image Title"]</label><input :disabled="committed" id="image-title" class="form-control" x-model="widget.image.title" /></div>
-                                    <div class="mt-3"><label for="image-css" class="form-label">@SharedLocalizer["CSS Class"]</label><input :disabled="committed" id="image-css" class="form-control" x-model="widget.image.cssClass" /></div>
+                                    <div class="mt-3"><label for="image-title" class="form-label">@SharedLocalizer["Image Title"]</label><input id="image-title" class="form-control" x-model="widget.image.title" /></div>
+                                    <div class="mt-3"><label for="image-css" class="form-label">@SharedLocalizer["CSS Class"]</label><input id="image-css" class="form-control" x-model="widget.image.cssClass" /></div>
                                 </details>
                             </section>
                         </template>

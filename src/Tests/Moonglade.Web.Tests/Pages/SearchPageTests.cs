@@ -216,6 +216,7 @@ public class SearchPageTests
         builder.Services.AddSingleton<IOwnerProfileReader>(new Moonglade.Web.Tests.TestSupport.TestOwnerProfileReader());
         builder.Services.AddInMemoryCacheAside();
         builder.Services.AddSingleton<ThemeCacheInvalidator>();
+        builder.Services.AddSingleton<WidgetCacheInvalidator>();
         builder.Services.AddSingleton(CreateQueryMediator(scenario).Object);
 
         var app = builder.Build();

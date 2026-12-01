@@ -21,8 +21,8 @@ test('widget transport retains structured outcome and field details', async t =>
         assert.equal(calls[1][1].headers['XSRF-TOKEN'], 'synthetic-csrf');
         assert.deepEqual(JSON.parse(calls[1][1].body), { widgets: [] });
     });
-    await t.test('HTTP field errors and committed state remain available to recovery UI', async () => {
-        for (const [status, problem] of [[400, { errors: { 'Widgets[0].Title': ['Required'] } }], [500, { committed: true, savedCollection: { widgets: [] } }]]) {
+    await t.test('HTTP errors preserve status and problem details', async () => {
+        for (const [status, problem] of [[400, { errors: { 'Widgets[0].Title': ['Required'] } }], [500, { title: 'Save failed' }]]) {
             globalThis.fetch = async () => ({ ok: false, status, json: async () => problem });
             await assert.rejects(saveWidgetCollection({ widgets: [] }), error => error instanceof WidgetRequestError && error.status === status && error.problem === problem);
         }

@@ -2367,9 +2367,6 @@
   <data name="Widgets could not be loaded completely. Your draft is kept. Reload to try again." xml:space="preserve">
     <value>Les widgets n’ont pas pu être chargés entièrement. Votre brouillon est conservé. Rechargez pour réessayer.</value>
   </data>
-  <data name="Your widgets were saved, but the public cache could not be refreshed. Your draft is kept. Reload saved widgets before continuing." xml:space="preserve">
-    <value>Vos widgets ont été enregistrés, mais le cache public n’a pas pu être actualisé. Votre brouillon est conservé. Rechargez les widgets enregistrés avant de continuer.</value>
-  </data>
   <data name="characters" xml:space="preserve">
     <value>caractères</value>
   </data>

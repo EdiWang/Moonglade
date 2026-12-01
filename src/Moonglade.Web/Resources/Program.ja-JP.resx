@@ -2318,9 +2318,6 @@
   <data name="Widgets could not be loaded completely. Your draft is kept. Reload to try again." xml:space="preserve">
     <value>ウィジェットを完全に読み込めませんでした。下書きは保持されています。再読み込みして再試行してください。</value>
   </data>
-  <data name="Your widgets were saved, but the public cache could not be refreshed. Your draft is kept. Reload saved widgets before continuing." xml:space="preserve">
-    <value>ウィジェットは保存されましたが、公開ページのキャッシュを更新できませんでした。下書きは保持されています。保存済みウィジェットを再読み込みしてから続行してください。</value>
-  </data>
   <data name="characters" xml:space="preserve">
     <value>文字</value>
   </data>

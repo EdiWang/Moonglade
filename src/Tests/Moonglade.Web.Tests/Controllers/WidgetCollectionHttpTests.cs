@@ -1,6 +1,7 @@
 using Edi.CacheAside.InMemory;
 using Edi.AspNetCore.Utils.Filters;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -11,8 +12,8 @@ using Moonglade.Data.Entities;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Tests.Handlers;
 using Moonglade.Web.Tests.TestSupport;
+using Moonglade.Web.ViewComponents;
 using Moonglade.Widgets;
-using Moq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -175,53 +176,35 @@ public class WidgetCollectionHttpTests
     }
 
     [Fact]
-    public async Task SuccessfulReplacement_EvictsWarmActualWidgetCache()
+    public async Task SuccessfulReplacement_RefreshesSidebarWithWarmWidgetCache()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await CreateAsync(ct);
         using var client = await AdminClientAsync(fixture, ct);
-        var widget = WidgetCollectionTests.Draft("Before cache eviction");
-        await SaveAsync(client, [widget], ct);
-        var cache = fixture.App.Services.GetRequiredService<ICacheAside>();
-        async Task<WidgetSnapshot[]> ReadCachedAsync() => (await cache.GetOrCreateAsync("General", "widgets",
-            () => ReadWidgetsAsync(fixture, ct), TimeSpan.FromMinutes(30)))!;
-        Assert.Equal(widget.Title, Assert.Single(await ReadCachedAsync()).Title);
-        widget.Title = "After cache eviction";
+        var widget = WidgetCollectionTests.Draft("Before save");
+        var initial = await SaveAsync(client, [widget], ct);
+        Assert.Equal(initial.Widgets, await ReadSidebarWidgetsAsync(fixture, widget.Region));
+        widget.Title = "After save";
 
         var saved = await SaveAsync(client, [widget], ct);
 
-        Assert.Equal(saved.Widgets, await ReadCachedAsync());
+        Assert.Equal(saved.Widgets, await ReadSidebarWidgetsAsync(fixture, widget.Region));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PostcommitAuditOrCacheFailure_PreservesSaveAndCommunicatesCommittedState(bool cacheFailure)
+    [Fact]
+    public async Task PostcommitAuditFailure_PreservesSaveAndReturnsSavedCollection()
     {
         var ct = TestContext.Current.CancellationToken;
-        var cache = new Mock<ICacheAside>();
-        if (cacheFailure) cache.Setup(value => value.Remove(It.IsAny<string>(), It.IsAny<string>())).Throws(new InvalidOperationException("Synthetic cache fault."));
         await using var fixture = await CreateAsync(ct, services =>
-        {
-            if (cacheFailure) services.AddSingleton(cache.Object);
-            else services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(new AuditFault()));
-        });
+            services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(new AuditFault())));
         using var client = await AdminClientAsync(fixture, ct);
-        var widget = WidgetCollectionTests.Draft("Saved despite notification failure");
+        var widget = WidgetCollectionTests.Draft("Saved despite audit failure");
 
-        using var response = await client.PutAsJsonAsync("/api/widgets", new WidgetCollectionRequest { Widgets = [widget] }, JsonOptions, ct);
+        var saved = await SaveAsync(client, [widget], ct);
 
-        Assert.Equal(cacheFailure ? HttpStatusCode.InternalServerError : HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(widget.Id, Assert.Single(await ReadWidgetsAsync(fixture, ct)).Id);
-        if (cacheFailure)
-        {
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            Assert.True(body.RootElement.GetProperty("committed").GetBoolean());
-            Assert.Equal(widget.Id, body.RootElement.GetProperty("savedCollection").GetProperty("widgets")[0].GetProperty("id").GetGuid());
-            Assert.Single(await fixture.Store.ReadLogsAsync(ct));
-            cache.Verify(value => value.Remove(It.IsAny<string>(), "widgets"), Times.Once);
-        }
-        else Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+        Assert.Equal(widget.Id, Assert.Single(saved.Widgets).Id);
+        Assert.Equal(saved.Widgets, await ReadWidgetsAsync(fixture, ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Theory]
@@ -243,7 +226,8 @@ public class WidgetCollectionHttpTests
         using var client = await AdminClientAsync(fixture, ct);
         var saved = await SaveAsync(client, [WidgetCollectionTests.Draft("Persisted cache value")], ct);
         var cache = fixture.App.Services.GetRequiredService<ICacheAside>();
-        var cached = await cache.GetOrCreateAsync("General", "widgets", async () =>
+        var widgetCache = fixture.App.Services.GetRequiredService<WidgetCacheInvalidator>();
+        var cached = await cache.GetOrCreateAsync("General", widgetCache.CacheKey, async () =>
         {
             using var scope = fixture.App.Services.CreateScope();
             return await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Widget.AsNoTracking().ToListAsync(ct);
@@ -285,7 +269,8 @@ public class WidgetCollectionHttpTests
         Assert.DoesNotContain("Persisted cache value", await empty.Content.ReadAsStringAsync(ct));
         Assert.Equal(saved.Widgets, await ReadWidgetsAsync(fixture, ct));
         Assert.Single(await fixture.Store.ReadLogsAsync(ct));
-        var stillCached = await cache.GetOrCreateAsync("General", "widgets", () => Task.FromResult(new List<WidgetEntity>()), TimeSpan.FromMinutes(20));
+        var stillCached = await cache.GetOrCreateAsync("General", widgetCache.CacheKey,
+            () => Task.FromResult(new List<WidgetEntity>()), TimeSpan.FromMinutes(20));
         Assert.Same(cached, stillCached);
         Assert.Same(previewSettings, fixture.Store.Config.Capture());
     }
@@ -333,15 +318,13 @@ public class WidgetCollectionHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fault = new PersistenceFault();
-        var cache = new Mock<ICacheAside>();
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(cache.Object);
-                services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(fault));
-            }, useExceptionHandler: true, additionalControllers: [typeof(WidgetsController)]);
+            configureServices: services => services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(fault)),
+            useExceptionHandler: true, additionalControllers: [typeof(WidgetsController)]);
         using var client = await AdminClientAsync(fixture, ct);
         var baseline = await SaveAsync(client, [WidgetCollectionTests.Draft("Original")], ct);
+        var widgetCache = fixture.App.Services.GetRequiredService<WidgetCacheInvalidator>();
+        var initialCacheKey = widgetCache.CacheKey;
         fault.Fail = true;
 
         using var response = await client.PutAsJsonAsync("/api/widgets",
@@ -350,7 +333,7 @@ public class WidgetCollectionHttpTests
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(baseline.Widgets, await ReadWidgetsAsync(fixture, ct));
         Assert.Single(await fixture.Store.ReadLogsAsync(ct));
-        cache.Verify(value => value.Remove(It.IsAny<string>(), "widgets"), Times.Once);
+        Assert.Equal(initialCacheKey, widgetCache.CacheKey);
         fault.Fail = false;
         Assert.Single((await SaveAsync(client, [WidgetCollectionTests.Draft("Successful replacement")], ct)).Widgets);
     }
@@ -374,6 +357,14 @@ public class WidgetCollectionHttpTests
         using var response = await client.PutAsJsonAsync("/api/widgets", new WidgetCollectionRequest { Widgets = widgets }, JsonOptions, ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<WidgetCollection>(JsonOptions, ct))!;
+    }
+
+    private static async Task<WidgetSnapshot[]> ReadSidebarWidgetsAsync(ActivityLogHttpFixture fixture, WidgetRegion region)
+    {
+        using var scope = fixture.App.Services.CreateScope();
+        var component = ActivatorUtilities.CreateInstance<WidgetsViewComponent>(scope.ServiceProvider);
+        var view = Assert.IsType<ViewViewComponentResult>(await component.InvokeAsync(region));
+        return Assert.IsType<List<WidgetEntity>>(view.ViewData!.Model).Select(WidgetSnapshot.From).ToArray();
     }
 
     private static async Task<WidgetSnapshot[]> ReadWidgetsAsync(ActivityLogHttpFixture fixture, CancellationToken ct)
