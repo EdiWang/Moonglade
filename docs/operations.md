@@ -6,7 +6,7 @@ See the [README](../README.md) for deployment, local development, and first-run 
 
 Passwords must contain at least 8 printable ASCII characters, including an English letter and a digit. Uppercase/lowercase combinations and symbols are optional; all printable ASCII symbols are accepted. Spaces and other whitespace are not allowed. Account setup, password changes, and authenticator resets use the same rule.
 
-Pending setup redirects page requests to the setup page and returns HTTP 503 for business APIs, feeds, and protocol endpoints. Setup assets and health endpoints remain available. Hosts cache confirmed setup, so stop all hosts before restoring or replacing the database.
+Pending setup redirects page requests to the setup page and returns HTTP 503 for business APIs, feeds, and protocol endpoints. Setup assets and health endpoints remain available. Moonglade caches confirmed setup, so stop it before restoring or replacing the database.
 
 ## Saving Blog Settings
 
@@ -21,7 +21,7 @@ Switches and selections save immediately. Use **Save** for edits in **Change** d
 | Notification sender display name | On subsequent delivery attempts, including for queued email. |
 | Scheduled publishing | Saving wakes the worker. In-flight publishing completes. |
 
-Coordinate runtime settings and cache invalidation across replicas. Both are process-local.
+Runtime settings and caches are local to the application process. See [Deployment](../README.md#deployment).
 
 ## Default Post Editor
 
@@ -41,7 +41,7 @@ Treat collaborators as trusted publishers. They can use the existing HTML, embed
 
 In the owner's **Account Settings**, email changes and authenticator resets require the current password. Email changes revoke sessions and retain TOTP. An authenticator reset ends local sessions so the owner can re-enroll. A password change refreshes the current session.
 
-Data Protection stores keys in `DataProtectionKeys` (`data_protection_keys` on PostgreSQL). The stable `Moonglade` application name lets cookies, antiforgery tokens, and temporary proofs work across container replacements and replicas sharing the database. Sign in again after the first upgrade from container-local keys.
+Data Protection stores keys in `DataProtectionKeys` (`data_protection_keys` on PostgreSQL). The stable `Moonglade` application name lets cookies, antiforgery tokens, and temporary proofs work across container replacements using the same database. Sign in again after the first upgrade from container-local keys.
 
 Under **Account Settings → Third-party sign-in**, configure one public HTTPS OpenID Connect provider, register the site's `/signin-oidc` callback, and confirm the owner binding. Choose a provider that honors `prompt=login` for reauthentication on each sign-in. A bound identity can sign in as the owner. Unbinding the account or deleting the provider revokes its Moonglade sessions. Unbinding retains the provider configuration for binding another identity.
 
@@ -60,7 +60,7 @@ Each section has an `Enabled` switch. Comments can be submitted as soon as the f
 
 ## Image Storage
 
-Configure two writable, durable, absolute filesystem roots that do not overlap. Use shared storage for replicas.
+Configure two writable, durable, absolute filesystem roots that do not overlap.
 
 | Option | Purpose |
 | --- | --- |
@@ -98,7 +98,7 @@ The isolated, noninteractive preview uses the actual public sidebar templates, c
 
 ## Widgets API
 
-Administrator-only `GET /api/widgets` returns an uncached complete `{ "widgets": [...] }` collection, including disabled widgets in canonical sidebar order. Antiforgery-protected `PUT /api/widgets` atomically replaces that collection and returns the canonical saved envelope. `POST /api/widgets/preview` accepts the same editable envelope and returns uncached HTML without saving widgets, settings or activity. Other APIs are unchanged; the old widget list/detail and individual create/update/delete routes are retired.
+Administrator-only `GET /api/widgets` returns an uncached complete `{ "widgets": [...] }` collection, including disabled widgets in canonical sidebar order. Antiforgery-protected `PUT /api/widgets` atomically replaces that collection and returns the canonical saved envelope. The application serializes collection reads and saves in its process. `POST /api/widgets/preview` accepts the same editable envelope and returns uncached HTML without saving widgets, settings or activity. Other APIs are unchanged; the old widget list/detail and individual create/update/delete routes are retired.
 
 Every entry must explicitly include all seven editable fields:
 

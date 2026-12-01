@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
-using Moonglade.Web.Tests.TestSupport;
 using Moonglade.Widgets;
 using System.ComponentModel.DataAnnotations;
 using System.Data.Common;
@@ -74,6 +73,46 @@ public class WidgetCollectionTests
         Assert.Empty(await store.Db.Widget.ToListAsync(ct));
     }
 
+    [Fact]
+    public async Task PendingCommit_BlocksReadsAndReplacementsFromOtherContexts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pause = new PausedCommit();
+        await using var store = await Store.CreateAsync(ct, pause);
+        await using var otherContext = store.CreateContext();
+        var first = Draft("First");
+        var second = Draft("Second");
+        pause.Enabled = true;
+        var firstSave = store.SaveAsync([first], ct);
+
+        Task<WidgetCollectionSaveResult> secondSave;
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var reader = new ListWidgetsQueryHandler(otherContext, new WidgetCollectionGate(otherContext));
+            var read = reader.HandleAsync(new ListWidgetsQuery(), waiting.Token);
+            Assert.False(read.IsCompleted);
+            await waiting.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+
+            secondSave = Store.SaveAsync(otherContext, [second], ct);
+            Assert.False(secondSave.IsCompleted);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+            await firstSave;
+        }
+
+        var saved = await secondSave;
+        Assert.Equal(second.Id, Assert.Single(saved.Collection.Widgets).Id);
+        Assert.Contains(saved.Changes, change => change.Id == first.Id && change.Kind == WidgetChangeKind.Deleted);
+        var rows = await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db))
+            .HandleAsync(new ListWidgetsQuery(), ct);
+        Assert.Equal(saved.Collection.Widgets, rows.Select(WidgetSnapshot.From));
+    }
+
     [Theory]
     [InlineData("null")]
     [InlineData("duplicate")]
@@ -106,7 +145,7 @@ public class WidgetCollectionTests
         await Assert.ThrowsAsync<ValidationException>(() => store.SaveAsync([valid, mode == "null" ? null : invalid], ct));
 
         Assert.Equal(baseline.Collection.Widgets,
-            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db, new SqliteWidgetCollectionLock(store.Db))).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
+            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db)).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
     }
 
     [Theory]
@@ -126,7 +165,7 @@ public class WidgetCollectionTests
 
         Assert.Empty(store.Db.ChangeTracker.Entries<WidgetEntity>());
         Assert.Equal(baseline.Collection.Widgets,
-            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db, new SqliteWidgetCollectionLock(store.Db))).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
+            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db)).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
         fault.Fail = false;
         fault.Cancel = null;
         Assert.Single((await store.SaveAsync([Draft("Next successful save")], ct)).Collection.Widgets);
@@ -147,7 +186,7 @@ public class WidgetCollectionTests
         Assert.Equal(widget.Id, Assert.Single(saved.Collection.Widgets).Id);
         Assert.Equal(WidgetChangeKind.Created, Assert.Single(saved.Changes).Kind);
         Assert.Equal(saved.Collection.Widgets,
-            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db, new SqliteWidgetCollectionLock(store.Db))).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
+            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db)).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
     }
 
     [Fact]
@@ -163,7 +202,7 @@ public class WidgetCollectionTests
 
         Assert.True(canceled.IsCancellationRequested);
         Assert.Equal(result.Collection.Widgets,
-            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db, new SqliteWidgetCollectionLock(store.Db))).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
+            (await new ListWidgetsQueryHandler(store.Db, new WidgetCollectionGate(store.Db)).HandleAsync(new ListWidgetsQuery(), ct)).Select(WidgetSnapshot.From));
     }
 
     public static WidgetDraft Draft(string title) => new()
@@ -193,8 +232,15 @@ public class WidgetCollectionTests
     private sealed class Store(SqliteConnection connection, BlogDbContext db) : IAsyncDisposable
     {
         public BlogDbContext Db => db;
+
+        public BlogDbContext CreateContext() =>
+            new(new DbContextOptionsBuilder<BlogDbContext>().UseSqlite(connection).Options);
+
         public Task<WidgetCollectionSaveResult> SaveAsync(List<WidgetDraft?> widgets, CancellationToken ct) =>
-            new SaveWidgetCollectionCommandHandler(db, new WidgetCollectionGate(db, new SqliteWidgetCollectionLock(db)))
+            SaveAsync(db, widgets, ct);
+
+        public static Task<WidgetCollectionSaveResult> SaveAsync(BlogDbContext context, List<WidgetDraft?> widgets, CancellationToken ct) =>
+            new SaveWidgetCollectionCommandHandler(context, new WidgetCollectionGate(context))
                 .HandleAsync(new SaveWidgetCollectionCommand(new WidgetCollectionRequest { Widgets = widgets }), ct);
 
         public static async Task<Store> CreateAsync(CancellationToken ct, IInterceptor? interceptor = null, bool retry = false)
@@ -221,6 +267,25 @@ public class WidgetCollectionTests
             Cancel?.Cancel();
             if (Fail) throw new InvalidOperationException("Synthetic post-write failure.");
             return ValueTask.FromResult(result);
+        }
+    }
+
+    private sealed class PausedCommit : DbTransactionInterceptor
+    {
+        public bool Enabled { get; set; }
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
+            TransactionEventData eventData, InterceptionResult result, CancellationToken ct = default)
+        {
+            if (Enabled)
+            {
+                Entered.TrySetResult();
+                await Resume.Task.WaitAsync(ct);
+            }
+
+            return result;
         }
     }
 

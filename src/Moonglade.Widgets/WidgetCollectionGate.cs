@@ -4,8 +4,10 @@ using Moonglade.Data.Entities;
 
 namespace Moonglade.Widgets;
 
-public sealed class WidgetCollectionGate(BlogDbContext db, IWidgetCollectionLock collectionLock)
+public sealed class WidgetCollectionGate(BlogDbContext db)
 {
+    private static readonly SemaphoreSlim CollectionLock = new(1, 1);
+
     public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> write, CancellationToken ct)
         => ExecuteAsync(write, true, ct);
 
@@ -17,23 +19,32 @@ public sealed class WidgetCollectionGate(BlogDbContext db, IWidgetCollectionLock
         if (db.Database.CurrentTransaction is not null || db.ChangeTracker.HasChanges())
             throw new InvalidOperationException("Widget collection operations require an independent unit of work.");
 
-        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        await CollectionLock.WaitAsync(ct);
+        try
         {
-            DetachWidgets();
-            await using var transaction = await db.Database.BeginTransactionAsync(token);
-            try
-            {
-                await collectionLock.AcquireAsync(write, token);
-                var result = await operation(token);
-                token.ThrowIfCancellationRequested();
-                await transaction.CommitAsync(token);
-                return result;
-            }
-            finally
+            if (!write) return await operation(ct);
+
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
             {
                 DetachWidgets();
-            }
-        }, ct);
+                await using var transaction = await db.Database.BeginTransactionAsync(token);
+                try
+                {
+                    var result = await operation(token);
+                    token.ThrowIfCancellationRequested();
+                    await transaction.CommitAsync(token);
+                    return result;
+                }
+                finally
+                {
+                    DetachWidgets();
+                }
+            }, ct);
+        }
+        finally
+        {
+            CollectionLock.Release();
+        }
     }
 
     private void DetachWidgets()

@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Widgets;
-using Moonglade.Web.Tests.TestSupport;
 using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Web.Tests.Handlers;
@@ -32,7 +31,7 @@ public class WidgetPlacementTests
             Create(earlierTime, WidgetRegion.BeforeProfile, 5, timestamp));
         await db.SaveChangesAsync(ct);
 
-        var result = await new ListWidgetsQueryHandler(db, new WidgetCollectionGate(db, new SqliteWidgetCollectionLock(db))).HandleAsync(new ListWidgetsQuery(), ct);
+        var result = await new ListWidgetsQueryHandler(db, new WidgetCollectionGate(db)).HandleAsync(new ListWidgetsQuery(), ct);
 
         Assert.Equal([earlierPosition, earlierTime, canonicalFirst, canonicalLast, laterRegion], result.Select(widget => widget.Id));
         Assert.All(result, widget => Assert.False(widget.IsEnabled));
@@ -58,7 +57,7 @@ public class WidgetPlacementTests
             Region = (WidgetRegion)region,
             SortOrder = order
         };
-        var save = new SaveWidgetCollectionCommandHandler(db, new WidgetCollectionGate(db, new SqliteWidgetCollectionLock(db)));
+        var save = new SaveWidgetCollectionCommandHandler(db, new WidgetCollectionGate(db));
         var command = new SaveWidgetCollectionCommand(new WidgetCollectionRequest { Widgets = [request] });
         await Assert.ThrowsAsync<ValidationException>(() => save.HandleAsync(command, ct));
         Assert.Empty(await db.Widget.ToListAsync(ct));

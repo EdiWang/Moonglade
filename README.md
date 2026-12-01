@@ -28,11 +28,11 @@ Restrict access until setup is complete. Anyone who can reach an uninitialized s
 
 > This blogging system must not be used to serve users in mainland China or to publish content prohibited by Chinese law or any applicable regulations.
 
-Deploy a published release at the URL root with HTTPS and HTTP/2. Behind a reverse proxy, configure `ForwardedHeaders:KnownProxies` with the trusted proxy addresses. Use separate persistent paths for public images and private originals. [Published releases](https://github.com/EdiWang/Moonglade/releases) · [Image storage](docs/operations.md#image-storage)
+Run one Moonglade application process per blog database. Stop the running process before starting its replacement. Deploy a published release at the URL root with HTTPS and HTTP/2. Behind a reverse proxy, configure `ForwardedHeaders:KnownProxies` with the trusted proxy addresses. Use separate persistent paths for public images and private originals. [Published releases](https://github.com/EdiWang/Moonglade/releases) · [Image storage](docs/operations.md#image-storage)
 
 ### Database Upgrades
 
-Fresh installations create and seed the database automatically. For upgrades, stop all hosts, back up the database, verify the applicable provider scripts on a restored copy, then apply them before starting the new version. For rollback, restore the backup and its matching application version together. [Script order and recovery](database/README.md#upgrade-order)
+Fresh installations create and seed the database automatically. For upgrades, stop Moonglade, back up the database, verify the applicable provider scripts on a restored copy, then apply them before starting the new version. For rollback, restore the backup and its matching application version together. [Script order and recovery](database/README.md#upgrade-order)
 
 ## Configuration
 

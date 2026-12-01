@@ -64,7 +64,6 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
     {
         services.AddLogging();
         services.AddDbContext<BlogDbContext>(options => options.UseSqlite(_connection));
-        services.AddScoped<IWidgetCollectionLock, SqliteWidgetCollectionLock>();
         services.AddScoped<WidgetCollectionGate>();
         services.AddSingleton<IBlogConfig>(Config);
         services.AddSingleton(Config);
