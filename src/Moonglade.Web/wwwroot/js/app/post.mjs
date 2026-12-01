@@ -134,7 +134,6 @@ async function submitComment(pid) {
     const content = commentContentInput.value;
     const email = document.querySelector('#input-comment-email').value;
     const source = document.querySelector('#input-comment-source')?.value ?? '';
-    const formRenderedUtc = Number(document.querySelector('#input-comment-form-rendered-utc')?.value ?? 0);
 
     if (isCommentMarkdownEditorEnabled() && !content.trim()) {
         commentMarkdownEditor.focus();
@@ -149,10 +148,9 @@ async function submitComment(pid) {
     btnSubmitComment.setAttribute('disabled', 'disabled');
 
     try {
-        const data = await fetch2(`/api/comment/${pid}`, 'POST', { username, content, email, source, formRenderedUtc });
+        const data = await fetch2(`/api/comment/${pid}`, 'POST', { username, content, email, source });
         resetCommentMarkdownEditor();
         commentForm.reset();
-        resetCommentFormRenderedAt(data.formRenderedUtc);
 
         if (data.requireCommentReview) {
             thxForComment.style.display = 'block';
@@ -166,13 +164,6 @@ async function submitComment(pid) {
         loadingIndicator.style.display = 'none';
         btnSubmitComment.classList.remove('disabled');
         btnSubmitComment.removeAttribute('disabled');
-    }
-}
-
-function resetCommentFormRenderedAt(formRenderedUtc) {
-    const input = document.querySelector('#input-comment-form-rendered-utc');
-    if (input && Number.isFinite(formRenderedUtc)) {
-        input.value = formRenderedUtc.toString();
     }
 }
 

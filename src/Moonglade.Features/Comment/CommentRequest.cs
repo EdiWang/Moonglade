@@ -18,6 +18,4 @@ public class CommentRequest
 
     [MaxLength(128)]
     public string Source { get; set; }
-
-    public long? FormRenderedUtc { get; set; }
 }

@@ -54,9 +54,9 @@ Configure review, keyword moderation, and Markdown links at `/admin/settings/com
 | Host option | Default behavior |
 | --- | --- |
 | `CommentRateLimit` | Allows five submissions per client IP and post in a ten-minute fixed window. |
-| `CommentSubmissionGuard` | Checks a honeypot and rejects forms submitted before three seconds or after 240 minutes. Set `MaxFormAgeMinutes` to `0` to disable the age limit. |
+| `CommentSubmissionGuard` | Rejects submissions with a filled honeypot field. |
 
-Each section has an `Enabled` switch.
+Each section has an `Enabled` switch. Comments can be submitted as soon as the form loads or after leaving it open.
 
 ## Image Storage
 

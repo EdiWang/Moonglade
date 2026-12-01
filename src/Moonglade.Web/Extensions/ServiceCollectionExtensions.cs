@@ -7,7 +7,6 @@ using LiteBus.Messaging;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
@@ -289,13 +288,7 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddMoongladeCommentSubmissionGuard(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<CommentSubmissionGuardOptions>()
-            .Bind(configuration.GetSection(CommentSubmissionGuardOptions.SectionName))
-            .Validate(options => !options.Enabled || options.MinimumElapsedSeconds >= 0, "CommentSubmissionGuard:MinimumElapsedSeconds must be 0 or greater.")
-            .Validate(options => !options.Enabled || options.MaxFormAgeMinutes >= 0, "CommentSubmissionGuard:MaxFormAgeMinutes must be 0 or greater.")
-            .ValidateOnStart();
-
-        services.TryAddSingleton(TimeProvider.System);
+        services.Configure<CommentSubmissionGuardOptions>(configuration.GetSection(CommentSubmissionGuardOptions.SectionName));
         services.AddSingleton<CommentSubmissionGuard>();
 
         return services;

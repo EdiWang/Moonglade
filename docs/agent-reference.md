@@ -71,7 +71,7 @@ Follow the [database authoring and execution guide](../database/README.md) for s
 
 ## Comments and Moderation
 
-- `CommentController` applies host rate limiting and the form guard before `CreateCommentCommand`. Feature rules use the captured comment settings and delegate keyword moderation to `Moonglade.Moderation`.
+- `CommentController` applies host rate limiting and checks the honeypot before `CreateCommentCommand`. The success response retains `formRenderedUtc` for older clients. Feature rules use the captured comment settings and delegate keyword moderation to `Moonglade.Moderation`.
 - Share the comment/reply Markdown policy across public views, admin views, and email. Retain URL validation and output encoding.
 - Notification handlers capture the recipient and settings before enqueueing. The worker owns SMTP delivery. Keep template builders local to one message. Use `TrustedHtml` only for already-rendered comment/reply bodies and leave names, titles, and URLs in the normal encoded mappings. Keep the explicit patched `System.Security.Cryptography.Pkcs` reference in Email and SQL Server until their transitive dependencies resolve a patched version.
 
