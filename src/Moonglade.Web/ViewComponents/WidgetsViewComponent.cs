@@ -1,4 +1,5 @@
 using LiteBus.Queries.Abstractions;
+using Microsoft.Extensions.Options;
 using Moonglade.Data.Entities;
 using Moonglade.Widgets;
 
@@ -8,7 +9,7 @@ public class WidgetsViewComponent(
     IQueryMediator queryMediator,
     ICacheAside cache,
     WidgetCacheInvalidator widgetCache,
-    IConfiguration configuration) : ViewComponent
+    IOptionsMonitor<PageCacheOptions> cacheOptions) : ViewComponent
 {
     public async Task<IViewComponentResult> InvokeAsync(WidgetRegion region, IReadOnlyList<WidgetEntity> draft = null)
     {
@@ -16,7 +17,7 @@ public class WidgetsViewComponent(
         {
             var data = await queryMediator.QueryAsync(new ListWidgetsQuery());
             return data;
-        }, TimeSpan.FromMinutes(int.Parse(configuration["WidgetCacheMinutes"])));
+        }, cacheOptions.CurrentValue.WidgetLifetime);
 
         var filtered = widgets
             .Where(w => w.IsEnabled && w.Region == region)

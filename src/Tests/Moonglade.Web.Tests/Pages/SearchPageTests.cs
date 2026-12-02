@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Moonglade.Web.Extensions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Data.Entities;
@@ -196,8 +197,11 @@ public class SearchPageTests
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["PostCacheMinutes"] = "20",
+            ["PagesCacheMinutes"] = "20",
             ["WidgetCacheMinutes"] = "20"
         });
+        builder.Services.AddMoongladePageCacheOptions(builder.Configuration);
 
         var cultures = new[] { "en-US", "zh-Hans", "zh-Hant", "de-DE", "ja-JP", "fr-FR" }
             .Select(code => new CultureInfo(code))

@@ -1,5 +1,6 @@
 using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Options;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Page;
 
@@ -9,7 +10,7 @@ public class BlogPageModel(
     IQueryMediator queryMediator,
     ICacheAside cache,
     PageCacheInvalidator invalidator,
-    IConfiguration configuration) : PageModel
+    IOptionsMonitor<PageCacheOptions> cacheOptions) : PageModel
 {
     public PageEntity BlogPage { get; set; }
 
@@ -21,7 +22,7 @@ public class BlogPageModel(
             BlogCachePartition.Page.ToString(),
             invalidator.GetCacheKey(slug.ToLower()),
             async () => await queryMediator.QueryAsync(new GetPageBySlugQuery(slug), HttpContext.RequestAborted),
-            TimeSpan.FromMinutes(int.Parse(configuration["PagesCacheMinutes"]!)));
+            cacheOptions.CurrentValue.BlogPageLifetime);
 
         if (page is null) return NotFound();
 

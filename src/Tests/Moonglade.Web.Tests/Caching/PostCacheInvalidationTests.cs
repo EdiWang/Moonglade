@@ -29,6 +29,7 @@ using Moonglade.Syndication;
 using Moonglade.Theme;
 using Moonglade.Utils;
 using Moonglade.Web.Controllers;
+using Moonglade.Web.Extensions;
 using Moonglade.Web.Handlers;
 using Moonglade.Web.Pages;
 
@@ -394,8 +395,10 @@ public partial class PostCacheInvalidationTests
                 ContentSettings = new ContentSettings { EnableViewCount = false },
                 FeedSettings = new FeedSettings { FeedItemCount = 20 }
             }));
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
-                new Dictionary<string, string?> { ["PostCacheMinutes"] = "60", ["PagesCacheMinutes"] = "20" }).Build());
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+                [new("PostCacheMinutes", "60"), new("PagesCacheMinutes", "20"), new("WidgetCacheMinutes", "30")]).Build();
+            services.AddSingleton<IConfiguration>(configuration);
+            services.AddMoongladePageCacheOptions(configuration);
             services.AddHttpContextAccessor();
             services.AddSyndication();
             services.AddLiteBus(bus =>

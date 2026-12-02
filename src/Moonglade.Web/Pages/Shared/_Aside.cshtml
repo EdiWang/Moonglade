@@ -2,8 +2,9 @@
     var snapshot = ViewData.CaptureSettings(SettingsReader);
     var draft = ViewData["WidgetPreviewDraft"] as IReadOnlyList<WidgetEntity>;
 }
-@inject IConfiguration Configuration
 @using Moonglade.Data.Entities
+@using Moonglade.Web.Configuration
+@inject IOptionsMonitor<PageCacheOptions> CacheOptions
 
 <aside class="blog-sidebar d-none d-lg-block">
     @await Component.InvokeAsync("Widgets", new { region = WidgetRegion.BeforeProfile, draft })
@@ -21,7 +22,7 @@
             <div class="aside-widget p-3 rounded-3 shadow-sm border">
                 <h6 class="card-subtitle mb-3 text-secondary">@SharedLocalizer["Tags"]</h6>
                 <div>
-                    <cache vary-by="@snapshot.GeneralSettings.HotTagAmount" expires-after="@TimeSpan.FromMinutes(int.Parse(Configuration["WidgetCacheMinutes"]!))">
+                    <cache vary-by="@snapshot.GeneralSettings.HotTagAmount" expires-after="@CacheOptions.CurrentValue.WidgetLifetime">
                         <partial name="_WidgetRender" model="@("Tags")" />
                     </cache>
                     <hr />

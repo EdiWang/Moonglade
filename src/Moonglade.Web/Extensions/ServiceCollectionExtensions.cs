@@ -45,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AvatarCacheInvalidator>();
         services.AddHttpClient();
         services.AddOptions().AddHttpContextAccessor();
+        services.AddMoongladePageCacheOptions(configuration);
         services.AddMoongladeLocalization();
         services.AddMoongladeControllers();
         services.AddMoongladeRazorPages();
@@ -63,6 +64,18 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeDatabase(configuration);
         services.AddMoongladeInitializers();
         services.AddSingleton<ImageUploadValidator>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddMoongladePageCacheOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<PageCacheOptions>()
+            .Bind(configuration)
+            .Validate(options => options.PostCacheMinutes > 0, "PostCacheMinutes must be a positive integer.")
+            .Validate(options => options.PagesCacheMinutes > 0, "PagesCacheMinutes must be a positive integer.")
+            .Validate(options => options.WidgetCacheMinutes > 0, "WidgetCacheMinutes must be a positive integer.")
+            .ValidateOnStart();
 
         return services;
     }

@@ -65,7 +65,9 @@ public sealed class ActivityLogHttpFixture(WebApplication app, ActivityLogTestSt
         });
         builder.WebHost.UseTestServer();
         builder.Configuration.Sources.Clear();
-        builder.Configuration.AddInMemoryCollection([new("WidgetCacheMinutes", "30")]);
+        builder.Configuration.AddInMemoryCollection(
+            [new("PostCacheMinutes", "20"), new("PagesCacheMinutes", "20"), new("WidgetCacheMinutes", "30")]);
+        builder.Services.AddMoongladePageCacheOptions(builder.Configuration);
         builder.Logging.ClearProviders();
         store.ConfigureServices(builder.Services);
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");

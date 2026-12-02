@@ -58,6 +58,10 @@ Configure review, keyword moderation, and Markdown links at `/admin/settings/com
 
 Each section has an `Enabled` switch. Comments can be submitted as soon as the form loads or after leaving it open.
 
+## Page Cache Durations
+
+Set the root-level host options `PostCacheMinutes`, `PagesCacheMinutes`, and `WidgetCacheMinutes` in the application configuration. The shipped settings use 20 minutes for posts and standalone pages and 30 minutes for sidebar widgets and the hot-tag block. All three settings must be positive whole minutes. A missing or invalid value prevents the web host from starting.
+
 ## Image Storage
 
 Configure two writable, durable, absolute filesystem roots that do not overlap.
