@@ -1,10 +1,10 @@
 <Project>
-  <PropertyGroup>
-    <Authors>Edi Wang</Authors>
-    <Company>edi.wang</Company>
-    <Copyright>(C) 2026 edi.wang@outlook.com</Copyright>
-    <AssemblyVersion>16.11.0</AssemblyVersion>
-    <FileVersion>16.11.0</FileVersion>
-    <Version>16.11.0</Version>
-  </PropertyGroup>
+	<PropertyGroup>
+		<Authors>Edi Wang</Authors>
+		<Company>edi.wang</Company>
+		<Copyright>(C) 2026 edi.wang@outlook.com</Copyright>
+		<AssemblyVersion>16.11.1</AssemblyVersion>
+		<FileVersion>16.11.1</FileVersion>
+		<Version>16.11.1</Version>
+	</PropertyGroup>
 </Project>

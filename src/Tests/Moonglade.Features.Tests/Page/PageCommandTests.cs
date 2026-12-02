@@ -261,6 +261,49 @@ public class PageCommandTests
         Assert.Equal("body { color: black; }", persistedStyle.CssContent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StalePageWrite_PreservesNewerStyleSheet(bool permanentlyDelete)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var options = new DbContextOptionsBuilder<BlogDbContext>().UseSqlite(connection).Options;
+        await using var db = new BlogDbContext(options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var page = CreatePageEntity(Guid.NewGuid());
+        page.IsDeleted = permanentlyDelete;
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
+        await db.SaveChangesAsync(ct);
+
+        await using var staleDb = new BlogDbContext(options);
+        await staleDb.BlogPage.SingleAsync(ct);
+
+        var edit = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
+        var request = CreateEditPageRequest();
+        request.CssContent = "body { color: blue; }";
+        await edit.HandleAsync(new UpdatePageCommand(page.Id, request), ct);
+
+        var events = new Mock<IEventMediator>(MockBehavior.Strict);
+        if (permanentlyDelete)
+        {
+            var delete = new DeletePageCommandHandler(staleDb, events.Object, Mock.Of<ILogger<DeletePageCommandHandler>>());
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => delete.HandleAsync(new DeletePageCommand(page.Id), ct));
+        }
+        else
+        {
+            var clear = new UpdatePageCommandHandler(staleDb, events.Object, Mock.Of<ILogger<UpdatePageCommandHandler>>());
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => clear.HandleAsync(new UpdatePageCommand(page.Id, CreateEditPageRequest()), ct));
+        }
+
+        var persistedPage = await db.BlogPage.AsNoTracking().SingleAsync(ct);
+        var persistedStyle = await db.StyleSheet.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(Guid.Parse(persistedPage.CssId), persistedStyle.Id);
+        Assert.Equal(request.CssContent, persistedStyle.CssContent);
+    }
+
     private static StyleSheetEntity CreateStyleSheet(PageEntity page) => new()
     {
         Id = Guid.Parse(page.CssId),
