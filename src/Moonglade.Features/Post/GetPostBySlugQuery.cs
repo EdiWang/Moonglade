@@ -11,7 +11,6 @@ public class GetPostBySlugQueryHandler(BlogDbContext db)
     {
         var post = await db.Post
             .AsNoTracking()
-            .Include(p => p.Comments)
             .Include(p => p.Tags)
             .Include(p => p.PostCategory)
                 .ThenInclude(pc => pc.Category)
