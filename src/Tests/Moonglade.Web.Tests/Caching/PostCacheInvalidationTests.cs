@@ -239,8 +239,8 @@ public partial class PostCacheInvalidationTests
         using var scope = environment.Services.CreateScope();
         interceptor.Enabled = true;
 
-        var handler = ActivatorUtilities.CreateInstance<UnpublishPostCommandHandler>(scope.ServiceProvider);
-        await handler.HandleAsync(new UnpublishPostCommand(environment.PostId), cancellation.Token);
+        var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+        await mediator.SendAsync(new UnpublishPostCommand(environment.PostId), cancellation.Token);
 
         Assert.True(cancellation.IsCancellationRequested);
         Assert.Equal("1:probe", environment.Invalidator.GetCacheKey("probe"));

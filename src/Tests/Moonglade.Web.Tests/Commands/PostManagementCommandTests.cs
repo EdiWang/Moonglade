@@ -65,7 +65,7 @@ public class PostManagementCommandTests
             PostContent = model.EditorContent,
             LastModifiedUtc = DateTime.UtcNow
         });
-        _commandMediator.BeforeSend = command =>
+        _commandMediator.BeforeSend = (command, _) =>
         {
             if (command is UpdatePostCommand)
             {
@@ -82,6 +82,53 @@ public class PostManagementCommandTests
         Assert.Same(model, updateCommand.Payload);
         Assert.Equal(scheduledTime, updateCommand.Payload.ScheduledPublishTimeUtc);
         Assert.Equal(ActivityEvents.PostUpdated, _commandMediator.Single<CreateActivityLogCommand>().EventKey);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SavePostCommand_RequestCancellation_RespectsTheCommitBoundary(bool committed)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var wakeUp = new ScheduledPublishWakeUp();
+        var wakeToken = wakeUp.GetWakeToken();
+        var handler = CreateSavePostHandler(wakeUp: wakeUp);
+        var model = CreatePostEditModel(PostStatus.Scheduled);
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddHours(2);
+        var postId = Guid.NewGuid();
+        _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(new PostCommandResult { Id = postId });
+
+        _commandMediator.BeforeSend = (command, token) =>
+        {
+            if (command is CreatePostCommand)
+            {
+                Assert.Equal(request.Token, token);
+                request.Cancel();
+                if (!committed) token.ThrowIfCancellationRequested();
+            }
+
+            if (command is CreateActivityLogCommand)
+            {
+                Assert.True(request.IsCancellationRequested);
+                Assert.Equal(CancellationToken.None, token);
+            }
+        };
+
+        var save = handler.HandleAsync(new SavePostCommand(model, null, CreateContext()), request.Token);
+        if (!committed)
+        {
+            var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => save);
+            Assert.Equal(request.Token, canceled.CancellationToken);
+            Assert.False(wakeToken.IsCancellationRequested);
+            Assert.Empty(_commandMediator.Commands.OfType<CreateActivityLogCommand>());
+            return;
+        }
+
+        var result = await save;
+        Assert.True(result.Succeeded);
+        Assert.Equal(postId, result.PostId);
+        Assert.True(wakeToken.IsCancellationRequested);
+        Assert.Equal(ActivityEvents.PostCreated, _commandMediator.Single<CreateActivityLogCommand>().EventKey);
     }
 
     [Theory]
@@ -108,7 +155,7 @@ public class PostManagementCommandTests
             ? new OperationCanceledException("B2-PROTECTED-EXCEPTION-SENTINEL")
             : new InvalidOperationException("B2-PROTECTED-EXCEPTION-SENTINEL");
         CreateActivityLogCommand? attempted = null;
-        _commandMediator.BeforeSend = command =>
+        _commandMediator.BeforeSend = (command, _) =>
         {
             if (command is CreateActivityLogCommand activity)
             {
@@ -222,7 +269,7 @@ public class PostManagementCommandTests
         private readonly Dictionary<Type, object> _results = [];
 
         public List<ICommand> Commands { get; } = [];
-        public Action<ICommand>? BeforeSend { get; set; }
+        public Action<ICommand, CancellationToken>? BeforeSend { get; set; }
 
         public Task<MediationResult> TrySendAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -235,7 +282,7 @@ public class PostManagementCommandTests
 
         public Task SendAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken)
         {
-            BeforeSend?.Invoke(command);
+            BeforeSend?.Invoke(command, cancellationToken);
             Commands.Add(command);
             return Task.CompletedTask;
         }
@@ -245,7 +292,7 @@ public class PostManagementCommandTests
             CommandMediationSettings? settings,
             CancellationToken cancellationToken)
         {
-            BeforeSend?.Invoke(command);
+            BeforeSend?.Invoke(command, cancellationToken);
             Commands.Add(command);
             return Task.FromResult((TCommandResult)_results[command.GetType()]!);
         }

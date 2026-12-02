@@ -95,7 +95,7 @@ public class SavePostCommandHandler(
                     UserAgent: request.Context.UserAgent) { ActorAccountId = request.Context.ActorAccountId },
                 ActivityLogDispatchSource.PostSave,
                 traceIdentifier: request.Context.TraceIdentifier,
-                ct: ct);
+                ct: CancellationToken.None);
 
             if (model.PostStatus == PostStatus.Published)
             {
@@ -104,7 +104,7 @@ public class SavePostCommandHandler(
 
             return PostOperationResult.Success(postEntity.Id, postEntity.LastModifiedUtc);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogError(ex, "Error updating post.");
             return PostOperationResult.Conflict("Error updating post.");

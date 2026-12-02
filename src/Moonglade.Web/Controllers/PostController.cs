@@ -29,7 +29,7 @@ public class PostController(
     {
         filter ??= new();
         var offset = (pageIndex - 1) * pageSize;
-        var (posts, totalRows) = await queryMediator.QueryAsync(new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter));
+        var (posts, totalRows) = await queryMediator.QueryAsync(new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
 
         return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows));
     }
@@ -63,7 +63,7 @@ public class PostController(
         var result = await CommandMediator.SendAsync(new SavePostCommand(
             model,
             model.LastModifiedUtc?.ToUniversalTime(),
-            CreatePostOperationContext()));
+            CreatePostOperationContext()), HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             return Conflict(result.ErrorMessage);
@@ -76,7 +76,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Delete([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true));
+        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostDeleted,
@@ -91,7 +91,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Publish([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new PublishPostCommand(postId));
+        await CommandMediator.SendAsync(new PublishPostCommand(postId), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostPublished,
@@ -106,7 +106,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Unpublish([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new UnpublishPostCommand(postId));
+        await CommandMediator.SendAsync(new UnpublishPostCommand(postId), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostUnpublished,
@@ -132,12 +132,13 @@ public class PostController(
     public async Task<IActionResult> GetMeta([FromServices] IOptions<RequestLocalizationOptions> locOptions, [FromServices] IOwnerProfileReader ownerProfiles)
     {
         var settings = blogConfig.Capture();
-        var cats = await queryMediator.QueryAsync(new ListCategoriesQuery());
+        var ct = HttpContext.RequestAborted;
+        var cats = await queryMediator.QueryAsync(new ListCategoriesQuery(), ct);
 
         var response = new PostEditorMeta
         {
             EditorChoice = settings.ContentSettings.DefaultEditor.ToString().ToLowerInvariant(),
-            DefaultAuthor = (await ownerProfiles.ReadPresentationAsync(HttpContext?.RequestAborted ?? default)).Name,
+            DefaultAuthor = (await ownerProfiles.ReadPresentationAsync(ct)).Name,
             Categories = cats.Select(c => new CategoryBrief
             {
                 Id = c.Id,
@@ -157,7 +158,7 @@ public class PostController(
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetPost([NotEmpty] Guid id)
     {
-        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id));
+        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), HttpContext.RequestAborted);
         if (post == null) return NotFound();
 
         var tagStr = post.Tags
@@ -195,7 +196,7 @@ public class PostController(
     [HttpGet("drafts")]
     public async Task<IActionResult> Drafts()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft));
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft), HttpContext.RequestAborted);
 
         return Ok(new
         {
