@@ -104,7 +104,8 @@ public partial class PostCacheInvalidationTests
         }
         publication.Enabled = true;
         using var worker = new ScheduledPublishService(environment.Services, NullLogger<ScheduledPublishService>.Instance,
-            environment.Services.GetRequiredService<ScheduledPublishWakeUp>(), environment.Services.GetRequiredService<IBlogConfig>());
+            environment.Services.GetRequiredService<ScheduledPublishWakeUp>(), environment.Services.GetRequiredService<IBlogConfig>(),
+            environment.Services.GetRequiredService<TimeProvider>());
         await worker.StartAsync(ct);
         try
         {

@@ -12,7 +12,8 @@ public class ScheduledPublishService(
     IServiceProvider serviceProvider,
     ILogger<ScheduledPublishService> logger,
     ScheduledPublishWakeUp wakeUp,
-    IBlogConfig blogConfig
+    IBlogConfig blogConfig,
+    TimeProvider timeProvider
     ) : BackgroundService
 {
     private static readonly TimeSpan MaxWaitInterval = TimeSpan.FromMinutes(5);
@@ -33,7 +34,7 @@ public class ScheduledPublishService(
                     logger.LogDebug("Scheduled publishing is disabled; waiting for configuration changes.");
                     try
                     {
-                        await Task.Delay(MaxWaitInterval, linkedCts.Token);
+                        await Task.Delay(MaxWaitInterval, timeProvider, linkedCts.Token);
                     }
                     catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
                     {
@@ -48,7 +49,7 @@ public class ScheduledPublishService(
                 {
                     logger.LogInformation("Next scheduled publish time: {NextScheduleTime}", nextScheduleTime.Value);
 
-                    var utcNow = DateTime.UtcNow;
+                    var utcNow = timeProvider.GetUtcNow().UtcDateTime;
                     // Hit publish time or already past
                     delay = nextScheduleTime.Value > utcNow
                         ? nextScheduleTime.Value - utcNow
@@ -67,7 +68,7 @@ public class ScheduledPublishService(
                     logger.LogInformation("Next scheduled publish in {Delay} seconds.", delay.TotalSeconds);
                     try
                     {
-                        await Task.Delay(delay, linkedCts.Token);
+                        await Task.Delay(delay, timeProvider, linkedCts.Token);
                     }
                     catch (OperationCanceledException)
                     {
@@ -86,7 +87,7 @@ public class ScheduledPublishService(
             {
                 logger.LogError(ex, "Error in ScheduledPublishService.");
                 // Pause for a while before retrying to avoid tight loop on errors
-                await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                await Task.Delay(TimeSpan.FromSeconds(10), timeProvider, stoppingToken);
             }
         }
 
