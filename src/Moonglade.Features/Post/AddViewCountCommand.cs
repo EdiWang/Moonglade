@@ -1,6 +1,5 @@
 using LiteBus.Commands.Abstractions;
 using Microsoft.Extensions.Logging;
-using System.Collections.Concurrent;
 
 namespace Moonglade.Features.Post;
 
@@ -8,27 +7,37 @@ public record AddViewCountCommand(Guid PostId) : ICommand<int>;
 
 public class AddViewCountCommandHandler(
     BlogDbContext db,
+    TimeProvider timeProvider,
     ILogger<AddViewCountCommandHandler> logger) : ICommandHandler<AddViewCountCommand, int>
 {
-    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> _locks = new();
-
-    public async Task<int> HandleAsync(AddViewCountCommand request, CancellationToken cancellationToken)
+    public async Task<int> HandleAsync(AddViewCountCommand request, CancellationToken ct)
     {
-        var postLock = _locks.GetOrAdd(request.PostId, _ => new SemaphoreSlim(1, 1));
-        await postLock.WaitAsync(cancellationToken);
+        var postLock = PostViewLock.For(request.PostId);
+        await postLock.WaitAsync(ct);
 
         try
         {
-            var entity = await db.PostView.FindAsync([request.PostId], cancellationToken);
-            if (entity is null) return 0;
+            var counter = await db.PostView.FindAsync([request.PostId], ct);
+            if (counter is null) return 0;
 
-            entity.ViewCount++;
-            await AddDailyViewCountAsync(request.PostId, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            var todayUtc = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var daily = await db.PostViewDaily.FindAsync([request.PostId, todayUtc], ct);
+            if (daily is null)
+            {
+                daily = new PostViewDailyEntity
+                {
+                    PostId = request.PostId,
+                    ViewDateUtc = todayUtc
+                };
+                db.PostViewDaily.Add(daily);
+            }
 
-            return entity.ViewCount;
+            counter.ViewCount++;
+            daily.ViewCount++;
+            await db.SaveChangesAsync(ct);
+            return counter.ViewCount;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogError(ex, "Failed to add view count for {PostId}", request.PostId);
             return -1;
@@ -36,30 +45,6 @@ public class AddViewCountCommandHandler(
         finally
         {
             postLock.Release();
-
-            if (postLock.CurrentCount == 1)
-            {
-                _locks.TryRemove(new KeyValuePair<Guid, SemaphoreSlim>(request.PostId, postLock));
-            }
         }
-    }
-
-    private async Task AddDailyViewCountAsync(Guid postId, CancellationToken cancellationToken)
-    {
-        var todayUtc = DateOnly.FromDateTime(DateTime.UtcNow);
-        var daily = await db.PostViewDaily.FindAsync([postId, todayUtc], cancellationToken);
-        if (daily is null)
-        {
-            db.PostViewDaily.Add(new PostViewDailyEntity
-            {
-                PostId = postId,
-                ViewDateUtc = todayUtc,
-                ViewCount = 1
-            });
-
-            return;
-        }
-
-        daily.ViewCount++;
     }
 }

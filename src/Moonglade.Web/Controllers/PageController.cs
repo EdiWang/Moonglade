@@ -9,18 +9,14 @@ namespace Moonglade.Web.Controllers;
 
 [Route("api/[controller]")]
 public class PageController(
-    ICacheAside cache,
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
-    ILogger<PageController> logger) : BlogControllerBase(commandMediator, logger)
+    ILogger<PageController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpPost]
-    [TypeFilter(typeof(ClearBlogCache), Arguments = [BlogCacheType.SiteMap])]
     public async Task<IActionResult> Create(EditPageRequest model)
     {
         var uid = await CommandMediator.SendAsync(new CreatePageCommand(model));
-
-        cache.Remove(BlogCachePartition.Page.ToString(), model.Slug.ToLower());
 
         await LogActivityAsync(
             ActivityEvents.PageCreated,
@@ -35,12 +31,9 @@ public class PageController(
     }
 
     [HttpPut("{id:guid}")]
-    [TypeFilter(typeof(ClearBlogCache), Arguments = [BlogCacheType.SiteMap])]
     public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model)
     {
         var uid = await CommandMediator.SendAsync(new UpdatePageCommand(id, model));
-
-        cache.Remove(BlogCachePartition.Page.ToString(), model.Slug.ToLower());
 
         await LogActivityAsync(
             ActivityEvents.PageUpdated,
@@ -61,8 +54,6 @@ public class PageController(
         if (page == null) return NotFound();
 
         await CommandMediator.SendAsync(new DeletePageCommand(id, SoftDelete: true));
-
-        cache.Remove(BlogCachePartition.Page.ToString(), page.Slug);
 
         await LogActivityAsync(
             ActivityEvents.PageDeleted,

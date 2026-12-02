@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Moonglade.Web.Extensions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Data.Entities;
@@ -100,18 +101,23 @@ public class SearchPageTests
         Assert.Equal(SearchPostSort.TitleDescending, query.Sort);
     }
 
-    [Fact]
-    public async Task Search_WhenRequestedPageExceedsResultPages_RedirectsWithQueryStringState()
+    [Theory]
+    [InlineData(9, 3, 9, 2)]
+    [InlineData(2_001, 3, 2_000, 2)]
+    [InlineData(2_001, 4_002, 2_000, 2_000)]
+    [InlineData(2_001, 0, 2_000, 1)]
+    public async Task Search_WhenRequestedPageIsUnavailable_RedirectsWithQueryStringState(
+        int pageNumber, int totalRows, int queriedPage, int redirectPage)
     {
         var scenario = new SearchPageScenario
         {
-            Result = new SearchPostQueryResult([], 3)
+            Result = new SearchPostQueryResult([], totalRows)
         };
         using var app = await CreateTestApp(scenario);
         using var client = app.GetTestClient();
 
         var response = await client.GetAsync(
-            "/search?term=Azure&p=9&sort=oldest&category=dotnet&tag=azure&language=en-us&startDate=2026-01-02&endDate=2026-02-03",
+            $"/search?term=Azure&p={pageNumber}&sort=oldest&category=dotnet&tag=azure&language=en-us&startDate=2026-01-02&endDate=2026-02-03",
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -119,7 +125,7 @@ public class SearchPageTests
         var location = response.Headers.Location?.OriginalString;
         Assert.NotNull(location);
         Assert.Contains("term=Azure", location);
-        Assert.Contains("p=2", location);
+        Assert.Contains($"p={redirectPage}&", location);
         Assert.Contains("sort=oldest", location);
         Assert.Contains("category=dotnet", location);
         Assert.Contains("tag=azure", location);
@@ -128,7 +134,7 @@ public class SearchPageTests
         Assert.Contains("endDate=2026-02-03", location);
 
         var query = Assert.Single(scenario.SearchQueries);
-        Assert.Equal(9, query.PageIndex);
+        Assert.Equal(queriedPage, query.PageIndex);
         Assert.Equal(SearchPostSort.Oldest, query.Sort);
     }
 
@@ -191,8 +197,11 @@ public class SearchPageTests
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["PostCacheMinutes"] = "20",
+            ["PagesCacheMinutes"] = "20",
             ["WidgetCacheMinutes"] = "20"
         });
+        builder.Services.AddMoongladePageCacheOptions(builder.Configuration);
 
         var cultures = new[] { "en-US", "zh-Hans", "zh-Hant", "de-DE", "ja-JP", "fr-FR" }
             .Select(code => new CultureInfo(code))
@@ -216,6 +225,7 @@ public class SearchPageTests
         builder.Services.AddSingleton<IOwnerProfileReader>(new Moonglade.Web.Tests.TestSupport.TestOwnerProfileReader());
         builder.Services.AddInMemoryCacheAside();
         builder.Services.AddSingleton<ThemeCacheInvalidator>();
+        builder.Services.AddSingleton<WidgetCacheInvalidator>();
         builder.Services.AddSingleton(CreateQueryMediator(scenario).Object);
 
         var app = builder.Build();

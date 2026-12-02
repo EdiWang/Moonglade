@@ -1,77 +1,64 @@
-﻿using LiteBus.Commands.Abstractions;
+using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Moonglade.ActivityLog;
 using Moonglade.Widgets;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 namespace Moonglade.Web.Controllers;
 
 [Route("api/[controller]")]
 public class WidgetsController(
-    ICacheAside cache,
+    WidgetCacheInvalidator widgetCache,
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
     ILogger<WidgetsController> logger) : BlogControllerBase(commandMediator, logger)
 {
-    [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get([NotEmpty] Guid id)
+    [HttpPost("preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Preview(WidgetCollectionRequest request, [FromQuery] bool dark = false)
     {
-        var widget = await queryMediator.QueryAsync(new GetWidgetQuery(id));
-        if (widget == null) return NotFound();
-
-        return Ok(widget);
+        var viewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), ModelState)
+        {
+            Model = request.Materialize()
+        };
+        viewData["WidgetPreviewDark"] = dark;
+        return new ViewResult
+        {
+            ViewName = "/Pages/Shared/_WidgetPreviewDocument.cshtml",
+            ViewData = viewData,
+            ContentType = "text/html; charset=utf-8"
+        };
     }
 
-    [HttpGet("list")]
-    public async Task<IActionResult> List()
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Collection(CancellationToken ct)
     {
-        var list = await queryMediator.QueryAsync(new ListWidgetsQuery());
-        return Ok(list);
+        var widgets = await queryMediator.QueryAsync(new ListWidgetsQuery(), ct);
+        return Ok(new WidgetCollection(widgets.Select(WidgetSnapshot.From).ToArray()));
     }
 
-    [HttpPost]
-    public async Task<IActionResult> Create(EditWidgetRequest request)
+    [HttpPut]
+    public async Task<IActionResult> Save(WidgetCollectionRequest request, CancellationToken ct)
     {
-        var id = await CommandMediator.SendAsync(new CreateWidgetCommand(request));
-        cache.Remove(BlogCachePartition.General.ToString(), "widgets");
+        var saved = await CommandMediator.SendAsync(new SaveWidgetCollectionCommand(request), ct);
+        widgetCache.Invalidate();
 
-        await LogActivityAsync(
-            ActivityEvents.WidgetCreated,
-            request.Title,
-            ActivityLogDetails.Create(("WidgetType", request.WidgetType)),
-            targetId: id.ToString());
+        foreach (var change in saved.Changes)
+        {
+            var eventKey = change.Kind switch
+            {
+                WidgetChangeKind.Created => ActivityEvents.WidgetCreated,
+                WidgetChangeKind.Updated => ActivityEvents.WidgetUpdated,
+                _ => ActivityEvents.WidgetDeleted
+            };
+            var details = change.Kind == WidgetChangeKind.Deleted
+                ? ActivityLogDetails.Create(("WidgetId", change.Id))
+                : ActivityLogDetails.Create(("WidgetId", change.Id), ("WidgetType", change.WidgetType));
+            await LogActivityAsync(eventKey, change.Title, details, change.Id.ToString());
+        }
 
-        return Created();
-    }
-
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update([NotEmpty] Guid id, EditWidgetRequest request)
-    {
-        await CommandMediator.SendAsync(new UpdateWidgetCommand(id, request));
-        cache.Remove(BlogCachePartition.General.ToString(), "widgets");
-
-        await LogActivityAsync(
-            ActivityEvents.WidgetUpdated,
-            request.Title,
-            ActivityLogDetails.Create(
-                ("WidgetId", id),
-                ("WidgetType", request.WidgetType)),
-            targetId: id.ToString());
-
-        return NoContent();
-    }
-
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete([NotEmpty] Guid id)
-    {
-        await CommandMediator.SendAsync(new DeleteWidgetCommand(id));
-        cache.Remove(BlogCachePartition.General.ToString(), "widgets");
-
-        await LogActivityAsync(
-            ActivityEvents.WidgetDeleted,
-            $"Widget #{id}",
-            ActivityLogDetails.Create(("WidgetId", id)),
-            targetId: id.ToString());
-
-        return NoContent();
+        return Ok(saved.Collection);
     }
 }

@@ -3,6 +3,8 @@ using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -16,6 +18,7 @@ using Moonglade.Features.Post;
 using Moonglade.Web.Commands;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Models;
+using Moonglade.Web.Tests.TestSupport;
 using Moq;
 using System.Net;
 using System.Security.Claims;
@@ -26,20 +29,62 @@ namespace Moonglade.Web.Tests.Controllers;
 public class PostControllerTests
 {
     [Theory]
+    [InlineData(2_000, HttpStatusCode.OK)]
+    [InlineData(2_001, HttpStatusCode.BadRequest)]
+    public async Task List_EnforcesThePageLimit(int pageIndex, HttpStatusCode expectedStatus)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            additionalControllers: [typeof(PostController)]);
+        using (var scope = fixture.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+            db.Post.Add(new PostEntity
+            {
+                Id = Guid.NewGuid(),
+                Title = "Published post",
+                Slug = "published-post",
+                PostStatus = PostStatus.Published,
+                CreateTimeUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                PubDateUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        using var response = await client.GetAsync($"/api/post/list?pageIndex={pageIndex}&pageSize=4", ct);
+        Assert.Equal(expectedStatus, response.StatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        if (expectedStatus == HttpStatusCode.BadRequest)
+        {
+            Assert.True(json.RootElement.GetProperty("errors").TryGetProperty("pageIndex", out _));
+            return;
+        }
+
+        Assert.Equal(pageIndex, json.RootElement.GetProperty("pageNumber").GetInt32());
+        Assert.Equal(1, json.RootElement.GetProperty("totalItemCount").GetInt32());
+        Assert.Empty(json.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Theory]
     [InlineData("recycle", ActivityEvents.PostDeleted)]
     [InlineData("publish", ActivityEvents.PostPublished)]
     [InlineData("unpublish", ActivityEvents.PostUnpublished)]
     public async Task StateChange_DispatchesFeatureCommandThenActivityLog(
         string operation, string eventKey)
     {
-        var commands = new List<ICommand>();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var commands = new List<(ICommand Command, CancellationToken Token)>();
         var commandMediator = new Mock<ICommandMediator>();
         commandMediator
             .Setup(mediator => mediator.SendAsync(
                 It.IsAny<ICommand>(), It.IsAny<CommandMediationSettings>(), It.IsAny<CancellationToken>()))
-            .Callback<ICommand, CommandMediationSettings, CancellationToken>((command, _, _) => commands.Add(command))
+            .Callback<ICommand, CommandMediationSettings, CancellationToken>((command, _, token) => commands.Add((command, token)))
             .Returns(Task.CompletedTask);
         var controller = CreateStateChangeController(commandMediator.Object);
+        controller.HttpContext.RequestAborted = request.Token;
         var postId = Guid.NewGuid();
 
         var result = await InvokeStateChangeAsync(controller, operation, postId);
@@ -53,8 +98,10 @@ public class PostControllerTests
             "unpublish" => new UnpublishPostCommand(postId),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
-        Assert.Equal(expectedCommand, commands[0]);
-        var activity = Assert.IsType<CreateActivityLogCommand>(commands[1]);
+        Assert.Equal(expectedCommand, commands[0].Command);
+        Assert.Equal(request.Token, commands[0].Token);
+        Assert.Equal(CancellationToken.None, commands[1].Token);
+        var activity = Assert.IsType<CreateActivityLogCommand>(commands[1].Command);
         Assert.Equal(eventKey, activity.EventKey);
         Assert.Equal($"Post #{postId}", activity.TargetDisplayName);
         Assert.Equal(postId.ToString(), activity.TargetId);
@@ -121,7 +168,10 @@ public class PostControllerTests
                 new CategoryEntity { Id = 101, DisplayName = "Cloud", Slug = "other", Note = "Other" }
             ]);
         var controller = new PostController(Mock.Of<ICommandMediator>(), queryMediator.Object,
-            new BlogConfig(), Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>());
+            new BlogConfig(), Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
 
         var result = await controller.GetMeta(Options.Create(new RequestLocalizationOptions()), new Moonglade.Web.Tests.TestSupport.TestOwnerProfileReader());
         var metadata = Assert.IsType<PostEditorMeta>(Assert.IsType<OkObjectResult>(result).Value);
@@ -135,15 +185,21 @@ public class PostControllerTests
     [Fact]
     public async Task GetPost_IntegerCategoryLinks_SerializesSelectionWithoutChangingPostGuid()
     {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var postId = Guid.NewGuid();
         var post = new PostEntity { Id = postId, Title = "Categorized article", Slug = "article", PostContent = "Content" };
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 101 });
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 100 });
         var queryMediator = new Mock<IQueryMediator>();
         queryMediator.Setup(mediator => mediator.QueryAsync(It.Is<GetPostByIdQuery>(query => query.Id == postId),
-            It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>())).ReturnsAsync(post);
+            It.IsAny<QueryMediationSettings>(), request.Token)).ReturnsAsync(post);
         var controller = new PostController(Mock.Of<ICommandMediator>(), queryMediator.Object,
-            new BlogConfig(), Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>());
+            new BlogConfig(), Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        controller.HttpContext.RequestAborted = request.Token;
 
         var result = await controller.GetPost(postId);
         var detail = Assert.IsType<PostEditDetail>(Assert.IsType<OkObjectResult>(result).Value);
@@ -169,7 +225,10 @@ public class PostControllerTests
             Mock.Of<ICommandMediator>(),
             queryMediator.Object,
             blogConfig,
-            Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>());
+            Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
         var localizationOptions = Options.Create(new RequestLocalizationOptions());
 
         var initialResult = await controller.GetMeta(localizationOptions, new Moonglade.Web.Tests.TestSupport.TestOwnerProfileReader());
@@ -224,7 +283,10 @@ public class PostControllerTests
             Mock.Of<ICommandMediator>(),
             queryMediator.Object,
             new BlogConfig(),
-            Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>());
+            Mock.Of<IStringLocalizer<Program>>(), Mock.Of<ILogger<PostController>>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
 
         var result = await controller.GetPost(postId);
 
@@ -282,13 +344,14 @@ public class PostControllerTests
     [Fact]
     public async Task CreateOrEdit_ValidLocalSchedule_DispatchesUtcFeatureValue()
     {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         SavePostCommand? dispatchedCommand = null;
         var commandMediator = new Mock<ICommandMediator>();
         commandMediator
             .Setup(mediator => mediator.SendAsync(
                 It.IsAny<SavePostCommand>(),
                 It.IsAny<CommandMediationSettings>(),
-                It.IsAny<CancellationToken>()))
+                request.Token))
             .Callback<ICommand<PostOperationResult>, CommandMediationSettings, CancellationToken>((command, _, _) =>
                 dispatchedCommand = Assert.IsType<SavePostCommand>(command))
             .ReturnsAsync(PostOperationResult.Success(Guid.NewGuid(), null));
@@ -306,6 +369,7 @@ public class PostControllerTests
         controller.Request.Scheme = "https";
         controller.Request.Host = new HostString("example.com");
         controller.HttpContext.TraceIdentifier = "b2-http-post-trace";
+        controller.HttpContext.RequestAborted = request.Token;
 
         var result = await controller.CreateOrEdit(new PostEditRequest
         {

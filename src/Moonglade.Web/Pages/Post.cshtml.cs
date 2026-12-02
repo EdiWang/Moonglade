@@ -1,6 +1,7 @@
 using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Options;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moonglade.Web.Rendering;
@@ -8,7 +9,7 @@ using Moonglade.Web.Rendering;
 namespace Moonglade.Web.Pages;
 
 public class PostModel(
-    IConfiguration configuration,
+    IOptionsMonitor<PageCacheOptions> cacheOptions,
     IBlogConfig blogConfig,
     ICacheAside cache,
     PostCacheInvalidator postCacheInvalidator,
@@ -32,7 +33,7 @@ public class PostModel(
         {
             var post = await queryMediator.QueryAsync(new GetPostBySlugQuery(routeLink));
             return post;
-        }, TimeSpan.FromMinutes(int.Parse(configuration["PostCacheMinutes"]!)));
+        }, cacheOptions.CurrentValue.PostLifetime);
 
         if (psm is null) return NotFound();
 

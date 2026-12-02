@@ -20,3 +20,46 @@ Administrators apply the required SQL scripts directly. AI agents verify migrati
 1. Back up the database. When verifying a migration change, use a representative restored pre-upgrade database for each target provider.
 2. During migration verification, check the intended schema and data changes, then run the same script again. Both runs must succeed. The second run must preserve the resulting schema and data.
 3. Have an administrator apply the required scripts before starting the upgraded application. Use backup restoration if rollback is needed.
+
+## Upgrade Order
+
+Use your current schema to identify the required scripts and apply them in numerical order for your provider. For databases older than 16.9.0, apply the category ID upgrade (1) if categories still use GUIDs, then the PostgreSQL naming upgrade (2) if applicable. Keep access restricted until any required [owner setup](../README.md#first-run) is complete.
+
+For 16.9.0 to 16.10.0, run the following scripts in order for your provider. [PostgreSQL scripts](PostgreSql) · [SQL Server scripts](SqlServer)
+
+1. `3.activity-log-events.sql` replaces legacy activity history and discards its existing entries.
+2. `4.seo-settings.sql` copies legacy SEO settings.
+3. `5.seo-robots-txt.sql` copies the existing robots.txt content.
+4. `6.owner-account.sql` creates owner account storage.
+5. `7.owner-account-cutover.sql` transfers the public owner email and removes legacy local credentials.
+6. `8.owner-avatar.sql` transfers the owner avatar and Gravatar preference.
+7. `9.owner-presentation.sql` transfers the owner name and description.
+8. `10.owner-oidc.sql` creates OIDC storage and the Data Protection key table required for local sign-in and antiforgery tokens. Run it even if you use only local sign-in.
+
+For 16.10.0 to 16.11.0, run `11.owner-oidc-binding-only.sql` after the earlier upgrades. It removes the OIDC enable/disable switch. Existing bindings are preserved, including previously disabled bindings, which resume allowing third-party sign-in.
+
+For releases that include the widget composer or collaborator accounts, continue with the applicable upgrades below.
+
+## Widget Region/Order Upgrade (12)
+
+The widget-composer schema requires [PostgreSQL script 12](PostgreSql/12.widget-regions.sql) or [SQL Server script 12](SqlServer/12.widget-regions.sql), after the applicable upgrades through `11.owner-oidc-binding-only.sql`. The source schema has `DisplayOrder` (`display_order`); the target has `Region`/`SortOrder` (`region`/`sort_order`) and a 128-character title column. Fresh installations create the target schema directly.
+
+1. Stop every application host and back up the database. Verify the upgrade on a restored copy before touching the real database.
+2. Run script 12 for the configured provider. It uses one transaction and holds the widget table stable throughout conversion. Invalid legacy positions, oversized titles, and incomplete schemas fail instead of being silently repaired.
+3. Verify widget identifiers, content, enabled state, creation timestamps, placement, and ordering, then run the script again. A complete target schema is validated without reapplying conversion or overwriting later administrator edits.
+4. Start the matching upgraded application. Check `/admin/widgets` and the public sidebar. Deploy the application and schema together; the previous binary cannot use the new columns.
+
+Conversion maps `[-30,-21]` to `BeforeProfile`, `[-20,-11]` to `BeforeTags`, `[-10,-1]` to `BeforeCategories`, and `[0,999]` to `AfterCategories`. Within each region it assigns zero-based positions ordered by original DisplayOrder, CreatedTimeUtc, then ordinal lowercase canonical GUID string. IDs, content, titles, enabled flags, and UTC metadata are preserved. Empty legacy collections are supported. Subsequent positions are nonnegative integers, without the former numeric-band capacity.
+
+If validation fails, inspect the reported schema or safe widget identifier before retrying; do not manually delete columns or fabricate replacement positions. If PostgreSQL reports an error inside the script transaction, issue `ROLLBACK` or close that session before inspecting or retrying; do not leave an aborted transaction open. For rollback, keep all hosts stopped, restore the pre-upgrade backup, and restore its matching application version. Reverting the application binary alone is insufficient. There is no automatic migration runner or reverse conversion.
+
+## Unified Account Upgrade (13)
+
+Run [PostgreSQL script 13](PostgreSql/13.unified-accounts.sql) or [SQL Server script 13](SqlServer/13.unified-accounts.sql) after the applicable upgrades through script 12. Fresh installations create the unified schema directly.
+
+1. Stop every application host, including replicas and background workers. Take a pre-upgrade database backup with the Data Protection key table, and preserve the deployment configuration and image storage. Rehearse the migration and rollback on a restored copy using the matching previous and new application versions.
+2. On the restored copy, run script 13 for the configured provider. It renames the account table and adds collaborator account state and nullable activity actor IDs. An existing owner keeps the same ID and becomes slot 1. The OIDC foreign key, owner credentials, avatar and profile, activity rows and Data Protection records are preserved. Old activity rows keep their original snapshots.
+3. On the rehearsal copy, compare the retained data and run script 13 again. The second run validates the unified schema and preserves account data. Restore the applicable starting backup before rehearsing any earlier script.
+4. Apply the scripts to the stopped deployment, then start the matching upgraded application. Verify owner sign-in or pending setup, the public profile and an existing OIDC binding where configured. In Account Settings, check the two available collaborator slots. [Account release checklist](../src/Tests/README.md#owner-account-release-acceptance)
+
+If rollback is needed, stop all upgraded hosts before restoring the pre-upgrade database backup and its matching application version. The old application expects the old owner table. Restoring the backup also reverts database changes made after that backup, including any new collaborator accounts and subsequent content changes.

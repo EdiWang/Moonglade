@@ -84,7 +84,7 @@ public class SyndicationDataSource(
         var effectiveType = string.IsNullOrEmpty(contentType) ? "html" : contentType;
 
         var htmlContent = effectiveType == "markdown" ?
-            ContentProcessor.MarkdownToContent(rawContent, ContentProcessor.MarkdownConvertType.Html, false) :
+            ContentProcessor.MarkdownToPostHtml(rawContent) :
             rawContent;
 
         if (settings.EnableCDNRedirect)

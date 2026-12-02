@@ -10,7 +10,6 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<WebmentionSourceRateLimitOptions>(
             configuration.GetSection("Webmention:SourceRateLimit"));
-        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWebmentionSourceRateLimiter, WebmentionSourceRateLimiter>();
         services.AddPublicHttpClientSafety();
 

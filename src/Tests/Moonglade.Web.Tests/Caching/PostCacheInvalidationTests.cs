@@ -6,13 +6,11 @@ using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -24,13 +22,14 @@ using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Category;
+using Moonglade.Features.Page;
 using Moonglade.Features.Post;
 using Moonglade.Features.Tag;
 using Moonglade.Syndication;
 using Moonglade.Theme;
 using Moonglade.Utils;
 using Moonglade.Web.Controllers;
-using Moonglade.Web.Filters;
+using Moonglade.Web.Extensions;
 using Moonglade.Web.Handlers;
 using Moonglade.Web.Pages;
 
@@ -206,8 +205,8 @@ public partial class PostCacheInvalidationTests
         await mediator.SendAsync(new UpdateTagCommand(int.MaxValue, "missing"), ct);
         await mediator.SendAsync(new EmptyRecycleBinCommand(), ct);
         await mediator.SendAsync(new PublishScheduledPostCommand(), ct);
-        await mediator.SendAsync(new AddRequestCountCommand(environment.PostId), ct);
-        await mediator.SendAsync(new AddViewCountCommand(environment.PostId), ct);
+        Assert.Equal(1, await mediator.SendAsync(new AddRequestCountCommand(environment.PostId), ct));
+        Assert.Equal(1, await mediator.SendAsync(new AddViewCountCommand(environment.PostId), ct));
 
         Assert.Equal("0:probe", environment.Invalidator.GetCacheKey("probe"));
         Assert.Equal("cached", environment.Cache.GetOrCreate("General", environment.CacheKey("General", "rss"), () => "missing"));
@@ -241,8 +240,8 @@ public partial class PostCacheInvalidationTests
         using var scope = environment.Services.CreateScope();
         interceptor.Enabled = true;
 
-        var handler = ActivatorUtilities.CreateInstance<UnpublishPostCommandHandler>(scope.ServiceProvider);
-        await handler.HandleAsync(new UnpublishPostCommand(environment.PostId), cancellation.Token);
+        var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+        await mediator.SendAsync(new UnpublishPostCommand(environment.PostId), cancellation.Token);
 
         Assert.True(cancellation.IsCancellationRequested);
         Assert.Equal("1:probe", environment.Invalidator.GetCacheKey("probe"));
@@ -250,26 +249,80 @@ public partial class PostCacheInvalidationTests
     }
 
     [Fact]
-    public async Task PageSiteMapFilter_InvalidatesSiteMapAndPreservesArticleCaches()
+    public async Task PublicPageAndSiteMap_RefreshAfterPageChangesAndPreserveArticleCaches()
     {
+        var ct = TestContext.Current.CancellationToken;
         using var environment = await TestEnvironment.CreateAsync();
         environment.PrimeCaches();
-        var oldKey = environment.CacheKey("General", "sitemap");
-        var filter = new ClearBlogCache(BlogCacheType.SiteMap, environment.Cache, environment.Invalidator);
+        using var scope = environment.Services.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+        var request = new EditPageRequest
+        {
+            Title = "About",
+            Slug = "about",
+            RawHtmlContent = "<p>About</p>",
+            CssContent = "body { color: red; }",
+            IsPublished = true
+        };
 
-        filter.OnActionExecuted(new ActionExecutedContext(
-            new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor()), [], new object()));
+        Assert.IsType<NotFoundResult>(await ReadPageAsync("about"));
+        Assert.DoesNotContain("/page/about", await ReadSiteMapAsync());
+        var pageId = await mediator.SendAsync(new CreatePageCommand(request), ct);
+        Assert.IsType<PageResult>(await ReadPageAsync("about"));
+        Assert.Contains("/page/about", await ReadSiteMapAsync());
 
-        var currentKey = environment.CacheKey("General", "sitemap");
-        Assert.NotEqual(oldKey, currentKey);
-        Assert.Equal("cached", environment.Cache.GetOrCreate("General", oldKey, () => "missing"));
-        Assert.Equal("fresh", environment.Cache.GetOrCreate("General", currentKey, () => "fresh"));
+        request.Slug = "profile";
+        await mediator.SendAsync(new UpdatePageCommand(pageId, request), ct);
+        Assert.IsType<NotFoundResult>(await ReadPageAsync("about"));
+        Assert.IsType<PageResult>(await ReadPageAsync("profile"));
+        var sitemap = await ReadSiteMapAsync();
+        Assert.DoesNotContain("/page/about", sitemap);
+        Assert.Contains("/page/profile", sitemap);
+
+        request.IsPublished = false;
+        await mediator.SendAsync(new UpdatePageCommand(pageId, request), ct);
+        Assert.IsType<NotFoundResult>(await ReadPageAsync("profile"));
+        Assert.DoesNotContain("/page/profile", await ReadSiteMapAsync());
+
+        request.IsPublished = true;
+        await mediator.SendAsync(new UpdatePageCommand(pageId, request), ct);
+        Assert.IsType<PageResult>(await ReadPageAsync("profile"));
+        Assert.Contains("/page/profile", await ReadSiteMapAsync());
+
+        await mediator.SendAsync(new DeletePageCommand(pageId, SoftDelete: true), ct);
+        Assert.IsType<NotFoundResult>(await ReadPageAsync("profile"));
+        Assert.DoesNotContain("/page/profile", await ReadSiteMapAsync());
+
+        await mediator.SendAsync(new RestorePageCommand(pageId), ct);
+        Assert.IsType<PageResult>(await ReadPageAsync("profile"));
+        Assert.Contains("/page/profile", await ReadSiteMapAsync());
         Assert.Equal("cached", environment.Cache.GetOrCreate("General", environment.CacheKey("General", "rss"), () => "missing"));
         Assert.Equal("cached", environment.Cache.GetOrCreate("Post", environment.Invalidator.GetCacheKey("old-post"), () => "missing"));
+
+        async Task<IActionResult> ReadPageAsync(string slug)
+        {
+            using var readScope = environment.Services.CreateScope();
+            var model = ActivatorUtilities.CreateInstance<BlogPageModel>(readScope.ServiceProvider);
+            model.PageContext = new PageContext { HttpContext = new DefaultHttpContext() };
+            return await model.OnGetAsync(slug);
+        }
+
+        async Task<string> ReadSiteMapAsync()
+        {
+            using var readScope = environment.Services.CreateScope();
+            var http = new DefaultHttpContext();
+            http.Request.Scheme = "https";
+            http.Request.Host = new HostString("blog.example.com");
+            var result = Assert.IsType<ContentHttpResult>(await SiteMapMapHandler.Handle(http,
+                readScope.ServiceProvider.GetRequiredService<IBlogConfig>(), environment.Cache, environment.Invalidator,
+                readScope.ServiceProvider.GetRequiredService<BlogDbContext>()));
+            return result.ResponseContent!;
+        }
     }
 
     [Theory]
     [InlineData("Post", "old-post")]
+    [InlineData("Page", "about")]
     [InlineData("RssCategory", "tech")]
     [InlineData("AtomCategory", "tech")]
     [InlineData("General", "rss")]
@@ -289,7 +342,15 @@ public partial class PostCacheInvalidationTests
         }, TimeSpan.FromMinutes(1));
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        environment.Invalidator.Invalidate();
+        if (partition == "Page")
+        {
+            environment.Services.GetRequiredService<PageCacheInvalidator>().Invalidate();
+        }
+        else
+        {
+            environment.Invalidator.Invalidate();
+        }
+
         finish.SetResult();
         await pending;
 
@@ -323,6 +384,7 @@ public partial class PostCacheInvalidationTests
             services.AddInMemoryCacheAside();
             services.AddSingleton<IBlogConfig>(sp => sp.GetRequiredService<BlogConfig>());
             services.AddSingleton<PostCacheInvalidator>();
+            services.AddSingleton<PageCacheInvalidator>();
             services.AddSingleton<ThemeCacheInvalidator>();
             services.AddSingleton<ScheduledPublishWakeUp>();
             services.AddSingleton<ConfigurationWriteGate>();
@@ -333,8 +395,10 @@ public partial class PostCacheInvalidationTests
                 ContentSettings = new ContentSettings { EnableViewCount = false },
                 FeedSettings = new FeedSettings { FeedItemCount = 20 }
             }));
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
-                new Dictionary<string, string?> { ["PostCacheMinutes"] = "60" }).Build());
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+                [new("PostCacheMinutes", "60"), new("PagesCacheMinutes", "20"), new("WidgetCacheMinutes", "30")]).Build();
+            services.AddSingleton<IConfiguration>(configuration);
+            services.AddMoongladePageCacheOptions(configuration);
             services.AddHttpContextAccessor();
             services.AddSyndication();
             services.AddLiteBus(bus =>
@@ -358,7 +422,7 @@ public partial class PostCacheInvalidationTests
             using var scope = environment.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
             await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-            db.OwnerAccount.Add(new Moonglade.Data.Entities.OwnerAccountEntity
+            db.BlogAccount.Add(new Moonglade.Data.Entities.BlogAccountEntity
             {
                 Id = Guid.NewGuid(),
                 Email = "owner@example.test",
@@ -404,6 +468,7 @@ public partial class PostCacheInvalidationTests
         public string CacheKey(string partition, string key)
         {
             if (partition == "Post") return Invalidator.GetCacheKey(key);
+            if (partition == "Page") return Services.GetRequiredService<PageCacheInvalidator>().GetCacheKey(key);
             var settings = Services.GetRequiredService<IBlogConfig>().Capture();
             return key == "sitemap" ? Invalidator.GetSiteMapCacheKey(settings) : Invalidator.GetFeedCacheKey(key, settings);
         }
@@ -422,6 +487,12 @@ public partial class PostCacheInvalidationTests
 
         public async Task<string> ReadFeedAsync(bool atom, string? category)
         {
+            var result = await ReadSubscriptionAsync(atom ? "atom" : "rss", category);
+            return Assert.IsType<ContentResult>(result).Content!;
+        }
+
+        public async Task<IActionResult> ReadSubscriptionAsync(string format, string? category = null)
+        {
             using var scope = Services.CreateScope();
             var context = new DefaultHttpContext();
             context.Request.Scheme = "https";
@@ -429,8 +500,13 @@ public partial class PostCacheInvalidationTests
             Services.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
             var controller = ActivatorUtilities.CreateInstance<SubscriptionController>(scope.ServiceProvider);
             controller.ControllerContext = new ControllerContext { HttpContext = context };
-            var result = atom ? await controller.Atom(category) : await controller.Rss(category);
-            return Assert.IsType<ContentResult>(result).Content!;
+            return format switch
+            {
+                "atom" => await controller.Atom(category),
+                "rss" => await controller.Rss(category),
+                "opml" => await controller.Opml(),
+                _ => throw new ArgumentOutOfRangeException(nameof(format))
+            };
         }
 
         public PostEditModel EditModel() => new()

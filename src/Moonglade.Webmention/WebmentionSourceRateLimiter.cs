@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
+using System.Threading.RateLimiting;
 
 namespace Moonglade.Webmention;
 
@@ -11,10 +11,17 @@ public interface IWebmentionSourceRateLimiter
 
 public class WebmentionSourceRateLimiter(
     IOptionsMonitor<WebmentionSourceRateLimitOptions> options,
-    TimeProvider timeProvider,
-    ILogger<WebmentionSourceRateLimiter> logger) : IWebmentionSourceRateLimiter
+    ILogger<WebmentionSourceRateLimiter> logger) : IWebmentionSourceRateLimiter, IDisposable
 {
-    private readonly ConcurrentDictionary<string, RateLimitCounter> _counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PartitionedRateLimiter<SourcePartition> _limiter =
+        PartitionedRateLimiter.Create<SourcePartition, SourcePartition>(static partition =>
+            RateLimitPartition.GetFixedWindowLimiter(partition, static key => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = key.PermitLimit,
+                Window = TimeSpan.FromMinutes(key.WindowMinutes),
+                QueueLimit = 0,
+                AutoReplenishment = false
+            }));
 
     public bool TryAcquire(Uri sourceUri)
     {
@@ -24,37 +31,23 @@ public class WebmentionSourceRateLimiter(
             return true;
         }
 
-        var partitionKey = sourceUri.Host.ToLowerInvariant();
-        var window = TimeSpan.FromMinutes(settings.WindowMinutes);
-        var now = timeProvider.GetUtcNow();
-        var counter = _counters.GetOrAdd(partitionKey, _ => new RateLimitCounter(now));
-
-        lock (counter)
+        // The framework caches each partition's options, so changed limits use a different partition.
+        var partition = new SourcePartition(sourceUri.Host.ToLowerInvariant(), settings.PermitLimit, settings.WindowMinutes);
+        using var lease = _limiter.AttemptAcquire(partition);
+        if (lease.IsAcquired)
         {
-            if (now - counter.WindowStartedAt >= window)
-            {
-                counter.WindowStartedAt = now;
-                counter.Count = 0;
-            }
-
-            if (counter.Count >= settings.PermitLimit)
-            {
-                logger.LogWarning(
-                    "Webmention source rate limit exceeded for source host {SourceHost}. PermitLimit: {PermitLimit}, WindowMinutes: {WindowMinutes}",
-                    partitionKey,
-                    settings.PermitLimit,
-                    settings.WindowMinutes);
-                return false;
-            }
-
-            counter.Count++;
             return true;
         }
+
+        logger.LogWarning(
+            "Webmention source rate limit exceeded for source host {SourceHost}. PermitLimit: {PermitLimit}, WindowMinutes: {WindowMinutes}",
+            partition.Host,
+            partition.PermitLimit,
+            partition.WindowMinutes);
+        return false;
     }
 
-    private sealed class RateLimitCounter(DateTimeOffset windowStartedAt)
-    {
-        public DateTimeOffset WindowStartedAt { get; set; } = windowStartedAt;
-        public int Count { get; set; }
-    }
+    public void Dispose() => _limiter.Dispose();
+
+    private readonly record struct SourcePartition(string Host, int PermitLimit, int WindowMinutes);
 }

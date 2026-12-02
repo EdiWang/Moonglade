@@ -10,6 +10,42 @@ namespace Moonglade.Web.Tests.Hosting;
 
 public class LocalAccountSetupHttpTests
 {
+    [Fact]
+    public async Task SetupGate_ObservesCommittedSetupAndDoesNotReadDatabaseAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await LocalAccountHttpFixture.CreateAsync();
+        using var blocked = await fixture.SendAsync(HttpMethod.Get, "/api/probe");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+
+        var setup = await fixture.Store.Accounts.PrepareLocalSetupAsync("owner@example.test", "SyntheticPassword123!", ct);
+        await fixture.Store.Accounts.CompleteLocalSetupAsync(setup, null, ct);
+        using var first = await fixture.SendAsync(HttpMethod.Get, "/api/probe");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        // Closing this connection drops the test database, so another gate query would fail.
+        await fixture.Store.Db.Database.GetDbConnection().CloseAsync();
+        using var next = await fixture.SendAsync(HttpMethod.Get, "/api/probe");
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal(2, fixture.BusinessExecutions);
+    }
+
+    [Fact]
+    public async Task SetupGate_DoesNotShareCompletionBetweenApplications()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var initialized = await LocalAccountHttpFixture.CreateAsync();
+        var setup = await initialized.Store.Accounts.PrepareLocalSetupAsync("owner@example.test", "SyntheticPassword123!", ct);
+        await initialized.Store.Accounts.CompleteLocalSetupAsync(setup, null, ct);
+        using var open = await initialized.SendAsync(HttpMethod.Get, "/api/probe");
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+
+        await using var pending = await LocalAccountHttpFixture.CreateAsync();
+        using var blocked = await pending.SendAsync(HttpMethod.Get, "/api/probe");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+        Assert.Equal(0, pending.BusinessExecutions);
+    }
+
     [Theory]
     [InlineData("", "/")]
     [InlineData("/blog", "/")]
@@ -138,21 +174,21 @@ public class LocalAccountSetupHttpTests
         var token = await fixture.SetupTokenAsync();
         using var staged = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account", SetupForm(), token);
         Assert.Equal(HttpStatusCode.Redirect, staged.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(ct));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(ct));
         var pending = JsonSerializer.Deserialize<PendingOwnerSetup>(fixture.ReadTicket(BlogAuthSchemas.InitialAccountSetup)
             .Principal.FindFirstValue("moonglade:pending-setup")!)!;
         token = await fixture.SetupTokenAsync();
         using var rejected = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account?handler=Verify",
             ProofForm("invalid-code"), token);
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(ct));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(ct));
         using var accepted = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account?handler=Verify",
             ProofForm(LocalAccountPageFixture.Code(pending.TotpSecret!)), token);
         Assert.Equal(HttpStatusCode.Redirect, accepted.StatusCode);
         Assert.Equal("/", accepted.Headers.Location!.OriginalString);
         var account = await fixture.Store.Accounts.ReadAsync(ct);
         Assert.True(account!.IsTotpEnabled);
-        Assert.Equal(pending.TotpSecret, (await fixture.Store.Db.OwnerAccount.AsNoTracking().SingleAsync(ct)).TotpSecret);
+        Assert.Equal(pending.TotpSecret, (await fixture.Store.Db.BlogAccount.AsNoTracking().SingleAsync(ct)).TotpSecret);
         using var admin = await fixture.SendAsync(HttpMethod.Get, "/admin/probe");
         Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
     }
@@ -166,7 +202,7 @@ public class LocalAccountSetupHttpTests
         if (invalid) await fixture.SetupTokenAsync();
         using var response = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account", SetupForm(), invalid ? "invalid-token" : null);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -178,7 +214,7 @@ public class LocalAccountSetupHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, first.StatusCode);
         using var rejected = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account", SetupForm(), token);
         Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(TestContext.Current.CancellationToken));
         Assert.Equal("application/problem+json", rejected.Content.Headers.ContentType!.MediaType);
     }
 
@@ -192,7 +228,7 @@ public class LocalAccountSetupHttpTests
         fixture.CorruptTicket(BlogAuthSchemas.InitialAccountSetup);
         using var proof = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account?handler=Verify", ProofForm("123456"), token);
         Assert.Equal(HttpStatusCode.BadRequest, proof.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -210,7 +246,7 @@ public class LocalAccountSetupHttpTests
             ProofForm(LocalAccountPageFixture.Code(pending.TotpSecret!)), token);
 
         Assert.Equal(HttpStatusCode.BadRequest, proof.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -230,7 +266,7 @@ public class LocalAccountSetupHttpTests
             ProofForm(LocalAccountPageFixture.Code(pending.TotpSecret!)), token);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -244,14 +280,14 @@ public class LocalAccountSetupHttpTests
         var token = await fixture.SetupTokenAsync();
         using var staged = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account", SetupForm(), token);
         Assert.Equal(HttpStatusCode.Redirect, staged.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(ct));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(ct));
         var pending = JsonSerializer.Deserialize<PendingOwnerSetup>(fixture.ReadTicket(BlogAuthSchemas.InitialAccountSetup)
             .Principal.FindFirstValue("moonglade:pending-setup")!)!;
         using var invalid = await fixture.SendAsync(HttpMethod.Post, "/auth/setup-account?handler=Verify",
             new FormUrlEncodedContent(new Dictionary<string, string>
             { ["Email"] = LocalAccountPageFixture.Email, ["AuthenticatorCode"] = "invalid-code" }), token);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(ct));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(ct));
         var fields = new Dictionary<string, string>
         {
             ["AuthenticatorCode"] = LocalAccountPageFixture.Code(pending.TotpSecret!)
@@ -263,7 +299,7 @@ public class LocalAccountSetupHttpTests
 
         Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
         Assert.Equal("application/problem+json", throttled.Content.Headers.ContentType!.MediaType);
-        Assert.False(await fixture.Store.Db.OwnerAccount.AnyAsync(ct));
+        Assert.False(await fixture.Store.Db.BlogAccount.AnyAsync(ct));
     }
 
     [Fact]

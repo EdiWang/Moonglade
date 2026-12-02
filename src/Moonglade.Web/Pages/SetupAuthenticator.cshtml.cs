@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +13,7 @@ namespace Moonglade.Web.Pages;
 [EnableRateLimiting(LocalAccountRateLimitPolicy.PolicyName)]
 public class SetupAuthenticatorModel(
     IOptions<AuthenticationSettings> authSettings,
-    OwnerAccountStore accounts,
+    LocalAccountStore accounts,
     ILocalAccountTotpService totpService,
     ILogger<SetupAuthenticatorModel> logger) : PageModel
 {
@@ -54,10 +53,10 @@ public class SetupAuthenticatorModel(
             Response.StatusCode = StatusCodes.Status400BadRequest;
             return Page();
         }
-        OwnerAccountSnapshot saved;
+        LocalAccountSnapshot saved;
         try
         {
-            saved = await accounts.EnrollTotpAsync(account.Id, account.Revision, secret, AuthenticatorCode, HttpContext.RequestAborted);
+            saved = await accounts.EnrollTotpAsync(account, secret, AuthenticatorCode, HttpContext.RequestAborted);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -71,17 +70,18 @@ public class SetupAuthenticatorModel(
             return Page();
         }
         await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            LocalAccountPrincipal.Create(saved, CookieAuthenticationDefaults.AuthenticationScheme));
+        var page = await HttpContext.SignInToStepAsync(saved, LocalAccountSignInStep.Complete);
         logger.LogInformation("Local account authenticator enrollment completed");
-        return RedirectToPage("/Admin/Dashboard");
+        return RedirectToPage(page);
     }
 
-    private async Task<OwnerAccountSnapshot> CurrentAccountAsync()
+    private async Task<LocalAccountSnapshot> CurrentAccountAsync()
     {
-        if (!authSettings.Value.Totp.Required) return null;
-        var account = await accounts.ReadAsync(HttpContext.RequestAborted);
-        return LocalAccountPrincipal.Matches(User, account) && !account.IsTotpEnabled ? account : null;
+        var totpRequired = authSettings.Value.Totp.Required;
+        if (!totpRequired) return null;
+        var account = await accounts.ReadAsync(User, HttpContext.RequestAborted);
+        return account is not null && LocalAccountSignIn.AfterPassword(account, totpRequired) == LocalAccountSignInStep.EnrollAuthenticator
+            ? account : null;
     }
 
     private void Display(string email, string secret)

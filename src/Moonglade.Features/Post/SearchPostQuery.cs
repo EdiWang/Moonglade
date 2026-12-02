@@ -39,9 +39,10 @@ public class SearchPostQueryHandler(BlogDbContext db) : IQueryHandler<SearchPost
             throw new ArgumentOutOfRangeException(nameof(request.PageSize), "Page size must be greater than 0.");
         }
 
-        if (request.PageIndex < 1)
+        if (request.PageIndex is < 1 or > PostQueryExtensions.MaxPageIndex)
         {
-            throw new ArgumentOutOfRangeException(nameof(request.PageIndex), "Page index must be greater than 0.");
+            throw new ArgumentOutOfRangeException(nameof(request.PageIndex), request.PageIndex,
+                $"Page index must be between 1 and {PostQueryExtensions.MaxPageIndex}.");
         }
 
         var words = NormalizeKeyword(request.Keyword);
@@ -54,8 +55,13 @@ public class SearchPostQueryHandler(BlogDbContext db) : IQueryHandler<SearchPost
         query = ApplyFacetFilters(query, request);
 
         var totalRows = await query.CountAsync(ct);
+        // Check that the page exists before multiplying the offset.
+        var precedingPages = request.PageIndex - 1;
+        if (totalRows == 0 || precedingPages > (totalRows - 1) / request.PageSize) return new([], totalRows);
+
         var posts = await ApplySorting(query, request.Sort)
-            .Skip((request.PageIndex - 1) * request.PageSize)
+            .ThenBy(p => p.Id)
+            .Skip(precedingPages * request.PageSize)
             .Take(request.PageSize)
             .SelectToDigest()
             .ToListAsync(ct);

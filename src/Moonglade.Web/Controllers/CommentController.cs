@@ -19,7 +19,7 @@ public class CommentController(
         IBlogConfig blogConfig,
         CommentSubmissionGuard submissionGuard,
         IEventMediator eventMediator,
-        ILogger<CommentController> logger) : BlogControllerBase(commandMediator, logger)
+        ILogger<CommentController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpPost("{postId:guid}")]
     [AllowAnonymous]
@@ -36,10 +36,9 @@ public class CommentController(
         var validationResult = ValidateCommentRequest(request);
         if (validationResult != null) return validationResult;
 
-        var submissionGuardResult = submissionGuard.Validate(request);
-        if (!submissionGuardResult.Succeeded)
+        if (submissionGuard.ShouldReject(request.Source))
         {
-            ModelState.AddModelError(submissionGuardResult.ModelStateKey, submissionGuardResult.ErrorMessage);
+            ModelState.AddModelError(nameof(CommentRequest.Source), "Invalid comment submission.");
             return ValidationProblem(ModelState);
         }
 
@@ -249,6 +248,7 @@ public class CommentController(
     #endregion
 }
 
+// Keep the timestamp in the response for older comment clients.
 file sealed record CommentCreateResponse(bool RequireCommentReview, long FormRenderedUtc);
 
 file sealed record CommentListItem(

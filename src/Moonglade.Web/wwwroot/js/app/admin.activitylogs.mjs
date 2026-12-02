@@ -13,14 +13,15 @@ Alpine.data('activityLogManager', () => withPagination(10, {
     selectedEventKeys: [],
     startDate: '',
     endDate: '',
-    detailCanvas: null,
     filterCanvas: null,
     currentDetail: null,
+    selectedLogId: null,
+    isDetailLoading: false,
+    detailRequestId: 0,
 
     async init() {
         this.initPageFromUrl();
 
-        this.detailCanvas = new bootstrap.Offcanvas(this.$refs.detailCanvas);
         this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
 
         await this.loadEventTypes();
@@ -37,6 +38,10 @@ Alpine.data('activityLogManager', () => withPagination(10, {
 
     async loadData() {
         this.isLoading = true;
+        this.detailRequestId++;
+        this.selectedLogId = null;
+        this.currentDetail = null;
+        this.isDetailLoading = false;
         try {
             const params = new URLSearchParams({
                 pageIndex: this.currentPage,
@@ -62,6 +67,7 @@ Alpine.data('activityLogManager', () => withPagination(10, {
             this.totalRows = data.totalItemCount ?? 0;
 
             this.$nextTick(() => {
+                this.$refs.logTable.scrollTop = 0;
                 formatUtcTime();
             });
         } catch (err) {
@@ -111,17 +117,26 @@ Alpine.data('activityLogManager', () => withPagination(10, {
         });
     },
 
-    async showDetail(logId, trigger) {
+    async showDetail(logId) {
+        const requestId = ++this.detailRequestId;
+        this.selectedLogId = logId;
         this.currentDetail = null;
+        this.isDetailLoading = true;
         try {
-            this.currentDetail = await fetch2(`/api/activitylog/${logId}/metadata`, 'GET');
-            if (trigger) {
-                this.$refs.detailCanvas.addEventListener('hidden.bs.offcanvas', () => trigger.focus(), { once: true });
-            }
-            this.detailCanvas.show();
-            this.$nextTick(() => formatUtcTime());
+            const detail = await fetch2(`/api/activitylog/${logId}/metadata`, 'GET');
+            if (requestId !== this.detailRequestId) return;
+            this.currentDetail = detail;
+            this.$nextTick(() => {
+                this.$refs.detailBody.scrollTop = 0;
+                formatUtcTime();
+            });
         } catch (err) {
-            error(err);
+            if (requestId === this.detailRequestId) {
+                this.selectedLogId = null;
+                error(err);
+            }
+        } finally {
+            if (requestId === this.detailRequestId) this.isDetailLoading = false;
         }
     },
 
@@ -158,6 +173,10 @@ Alpine.data('activityLogManager', () => withPagination(10, {
         return Array.isArray(this.currentDetail?.changes);
     },
 
+    formatActorKind(kind) {
+        return kind ? getLocalizedString(`actor${kind}`) : '';
+    },
+
     formatDetailValue(value, key) {
         if (value === null || value === undefined) return '\u2014';
         if (typeof value === 'boolean') return getLocalizedString(value ? 'yes' : 'no');
@@ -171,7 +190,8 @@ Alpine.data('activityLogManager', () => withPagination(10, {
             PostTitleAlignment: { Left: 'left', Center: 'center' },
             CommentProvider: { BuiltIn: 'builtIn', ThirdParty: 'thirdParty' },
             CommentOrder: { OldToNew: 'oldToNew', NewToOld: 'newToOld' },
-            WordFilterMode: { Mask: 'maskWord', Block: 'blockComment' }
+            WordFilterMode: { Mask: 'maskWord', Block: 'blockComment' },
+            FeedType: { Rss: 'rss', Atom: 'atom', Both: 'both' }
         };
         const label = choices[key]?.[value];
         if (label) return getLocalizedString(label);

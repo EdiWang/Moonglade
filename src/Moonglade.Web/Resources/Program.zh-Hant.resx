@@ -120,9 +120,6 @@
   <data name="* Image width and height must be equal" xml:space="preserve">
     <value>* 圖片寬度和高度必須相同</value>
   </data>
-  <data name="* Requires restarting application" xml:space="preserve">
-    <value>* 需要重新啟動應用程式才會生效</value>
-  </data>
   <data name="* Username: moonglade" xml:space="preserve">
     <value>* 用戶名稱：moonglade</value>
   </data>
@@ -639,6 +636,12 @@
   <data name="Side bar display" xml:space="preserve">
     <value>側邊欄位置</value>
   </data>
+  <data name="Show sidebar" xml:space="preserve">
+    <value>顯示側邊欄</value>
+  </data>
+  <data name="Sidebar position" xml:space="preserve">
+    <value>側邊欄位置</value>
+  </data>
   <data name="Side bar HTML code" xml:space="preserve">
     <value>側邊欄 HTML 程式碼</value>
   </data>
@@ -788,6 +791,18 @@
   </data>
   <data name="Feed items" xml:space="preserve">
     <value>訂閱項目數量</value>
+  </data>
+  <data name="Enable subscription" xml:space="preserve">
+    <value>啟用訂閱</value>
+  </data>
+  <data name="Feed type" xml:space="preserve">
+    <value>訂閱類型</value>
+  </data>
+  <data name="Both" xml:space="preserve">
+    <value>兩者</value>
+  </data>
+  <data name="{0} Feed" xml:space="preserve">
+    <value>{0} 訂閱</value>
   </data>
   <data name="The number of entries to include in RSS/ATOM feed." xml:space="preserve">
     <value>RSS/Atom 訂閱中包含的項目數量。</value>
@@ -1770,9 +1785,6 @@
   <data name="Use Bootstrap Icons classes (e.g., bi-link-45deg, bi-github)" xml:space="preserve">
     <value>使用 Bootstrap Icons 類別（例如 bi-link-45deg、bi-github）</value>
   </data>
-  <data name="Using local provider" xml:space="preserve">
-    <value>正在使用本機提供者</value>
-  </data>
   <data name="View posts tagged with {0}" xml:space="preserve">
     <value>檢視標記為 {0} 的文章</value>
   </data>
@@ -2151,7 +2163,7 @@
   <data name="Unbind the external account before changing the authority or client ID." xml:space="preserve"><value>更改 Authority 或用戶端 ID 前，請先解除外部帳戶的連結。</value></data>
   <data name="Step {0} of {1}" xml:space="preserve"><value>第 {0} 步，共 {1} 步</value></data>
   <data name="Verify your identity" xml:space="preserve"><value>驗證身分</value></data>
-  <data name="Sign in with {0}" xml:space="preserve"><value>使用 {0} 登入</value></data>
+  <data name="Third-Party Sign In" xml:space="preserve"><value>第三方登入</value></data>
   <data name="Third-party sign-in failed. Try again or sign in with your local account." xml:space="preserve"><value>第三方登入失敗。請再試一次，或使用本機帳戶登入。</value></data>
   <data name="Choose a valid PNG or JPEG image." xml:space="preserve">
     <value>請選擇有效的 PNG 或 JPEG 圖片。</value>
@@ -2162,4 +2174,219 @@
   <data name="Zoom" xml:space="preserve">
     <value>縮放</value>
   </data>
+  <data name="The post changed. Reload the page to see its current state." xml:space="preserve">
+    <value>文章已變更。請重新載入頁面以查看目前狀態。</value>
+  </data>
+  <data name="Use at least 8 characters, including an English letter and a number. Symbols are optional. Spaces and non-ASCII characters are not allowed." xml:space="preserve">
+    <value>請使用最少 8 個字元，包含一個英文字母及一個數字。毋須使用符號。不允許空格及非 ASCII 字元。</value>
+  </data>
+  <data name="Select an activity log to view details." xml:space="preserve">
+    <value>選取一筆活動記錄以查看詳細資料。</value>
+  </data>
+  <data name="Placement" xml:space="preserve">
+    <value>顯示位置</value>
+  </data>
+  <data name="Before Profile" xml:space="preserve">
+    <value>個人資料之前</value>
+  </data>
+  <data name="Before Tags" xml:space="preserve">
+    <value>標籤之前</value>
+  </data>
+  <data name="Before Categories" xml:space="preserve">
+    <value>分類之前</value>
+  </data>
+  <data name="After Categories" xml:space="preserve">
+    <value>分類之後</value>
+  </data>
+  <data name="Sort order must be zero or greater." xml:space="preserve">
+    <value>排序值必須大於或等於零。</value>
+  </data>
+  <data name="Choose a valid widget placement." xml:space="preserve">
+    <value>請選擇有效的小工具顯示位置。</value>
+  </data>
+  <data name="A URL is required." xml:space="preserve">
+    <value>請輸入網址。</value>
+  </data>
+  <data name="A name or button text is required." xml:space="preserve">
+    <value>請輸入名稱或按鈕文字。</value>
+  </data>
+  <data name="A widget title is required." xml:space="preserve">
+    <value>請輸入小工具標題。</value>
+  </data>
+  <data name="Add widget" xml:space="preserve">
+    <value>新增小工具</value>
+  </data>
+  <data name="Advanced options" xml:space="preserve">
+    <value>進階選項</value>
+  </data>
+  <data name="Blog preview" xml:space="preserve">
+    <value>網誌預覽</value>
+  </data>
+  <data name="Built-in" xml:space="preserve">
+    <value>內置</value>
+  </data>
+  <data name="Button widgets must contain one to three buttons." xml:space="preserve">
+    <value>按鈕小工具必須包含一至三個按鈕。</value>
+  </data>
+  <data name="Change widget type? This clears its content in the draft. Saved content stays unchanged until you save." xml:space="preserve">
+    <value>變更小工具類型？這會清空草稿內容。已儲存的內容在再次儲存前保持不變。</value>
+  </data>
+  <data name="Discard all unsaved widget changes?" xml:space="preserve">
+    <value>放棄所有未儲存的小工具變更？</value>
+  </data>
+  <data name="Discard changes" xml:space="preserve">
+    <value>放棄變更</value>
+  </data>
+  <data name="Edit widget" xml:space="preserve">
+    <value>編輯小工具</value>
+  </data>
+  <data name="Hidden" xml:space="preserve">
+    <value>已隱藏</value>
+  </data>
+  <data name="No items yet. Add one to edit its details." xml:space="preserve">
+    <value>尚無項目。新增後即可編輯詳細資料。</value>
+  </data>
+  <data name="Only link lists show this title on the blog." xml:space="preserve">
+    <value>只有連結清單會在網誌上顯示此標題。</value>
+  </data>
+  <data name="Reload saved widgets" xml:space="preserve">
+    <value>重新載入已儲存的小工具</value>
+  </data>
+  <data name="Reload saved widgets? This replaces your local draft with the latest saved collection." xml:space="preserve">
+    <value>重新載入已儲存的小工具？這會以最新儲存的內容取代本機草稿。</value>
+  </data>
+  <data name="Remove item" xml:space="preserve">
+    <value>移除項目</value>
+  </data>
+  <data name="Remove widget" xml:space="preserve">
+    <value>移除小工具</value>
+  </data>
+  <data name="Removed from draft" xml:space="preserve">
+    <value>已從草稿移除</value>
+  </data>
+  <data name="Review the highlighted fields. Nothing was saved." xml:space="preserve">
+    <value>請檢查標示的欄位。尚未儲存任何變更。</value>
+  </data>
+  <data name="Save changes" xml:space="preserve">
+    <value>儲存變更</value>
+  </data>
+  <data name="Save not confirmed" xml:space="preserve">
+    <value>儲存狀態未確認</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>已儲存</value>
+  </data>
+  <data name="Select a widget or add one to start editing." xml:space="preserve">
+    <value>選取或新增小工具以開始編輯。</value>
+  </data>
+  <data name="Show on blog" xml:space="preserve">
+    <value>在網誌上顯示</value>
+  </data>
+  <data name="Sidebar structure" xml:space="preserve">
+    <value>側欄結構</value>
+  </data>
+  <data name="The blog sidebar is disabled." xml:space="preserve">
+    <value>網誌側欄已停用。</value>
+  </data>
+  <data name="The previous save could not be confirmed. Replace the entire saved collection with this draft, including changes from other tabs?" xml:space="preserve">
+    <value>無法確認上次儲存的狀態。是否以此草稿覆寫全部已儲存內容，包括其他分頁的變更？</value>
+  </data>
+  <data name="The save could not be confirmed. Your draft is kept. Check the connection before retrying or reload saved widgets." xml:space="preserve">
+    <value>無法確認儲存狀態。草稿已保留。請檢查連線後重試，或重新載入已儲存的小工具。</value>
+  </data>
+  <data name="The widget content is invalid." xml:space="preserve">
+    <value>小工具內容無效。</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>復原</value>
+  </data>
+  <data name="Unsaved changes" xml:space="preserve">
+    <value>未儲存的變更</value>
+  </data>
+  <data name="Untitled widget" xml:space="preserve">
+    <value>未命名的小工具</value>
+  </data>
+  <data name="Widget content can contain up to 2000 characters." xml:space="preserve">
+    <value>小工具內容最多可包含 2000 個字元。</value>
+  </data>
+  <data name="Widget title" xml:space="preserve">
+    <value>小工具標題</value>
+  </data>
+  <data name="Widget titles can contain up to 128 characters." xml:space="preserve">
+    <value>小工具標題最多可包含 128 個字元。</value>
+  </data>
+  <data name="Widgets could not be loaded completely. Your draft is kept. Reload to try again." xml:space="preserve">
+    <value>無法完整載入小工具。草稿已保留。請重新載入以重試。</value>
+  </data>
+  <data name="characters" xml:space="preserve">
+    <value>字元</value>
+  </data>
+  <data name="Draft preview" xml:space="preserve">
+    <value>草稿預覽</value>
+  </data>
+  <data name="Updating preview..." xml:space="preserve">
+    <value>正在更新預覽...</value>
+  </data>
+  <data name="Complete the required fields to update the preview." xml:space="preserve">
+    <value>請填寫必填項目以更新預覽。</value>
+  </data>
+  <data name="Preview unavailable. Your draft is kept." xml:space="preserve">
+    <value>暫時無法顯示預覽。你的草稿已保留。</value>
+  </data>
+  <data name="Refresh preview" xml:space="preserve">
+    <value>重新整理預覽</value>
+  </data>
+  <data name="The last preview is out of date." xml:space="preserve">
+    <value>上次預覽並非最新內容。</value>
+  </data>
+  <data name="Drag to move widget" xml:space="preserve">
+    <value>拖放以移動小工具</value>
+  </data>
+  <data name="Drop widget here" xml:space="preserve">
+    <value>將小工具拖放至此處</value>
+  </data>
+  <data name="Left sidebar" xml:space="preserve">
+    <value>左側欄</value>
+  </data>
+  <data name="Right sidebar" xml:space="preserve">
+    <value>右側欄</value>
+  </data>
+  <data name="Collaborator" xml:space="preserve"><value>協同編輯</value></data>
+  <data name="Account ID" xml:space="preserve"><value>帳戶 ID</value></data>
+  <data name="Change temporary password" xml:space="preserve"><value>更改臨時密碼</value></data>
+  <data name="Confirm password" xml:space="preserve"><value>確認密碼</value></data>
+  <data name="Passwords do not match." xml:space="preserve"><value>兩次輸入的密碼不相符。</value></data>
+  <data name="Choose a password different from the temporary password." xml:space="preserve"><value>請選擇與臨時密碼不同的密碼。</value></data>
+  <data name="Collaborators" xml:space="preserve"><value>協同編輯</value></data>
+  <data name="{0} of {1} collaborator slots in use" xml:space="preserve"><value>已使用 {0} 個協同編輯名額，共 {1} 個</value></data>
+  <data name="Add collaborator" xml:space="preserve"><value>新增協同編輯</value></data>
+  <data name="Change email" xml:space="preserve"><value>變更電子郵件</value></data>
+  <data name="Delete collaborator" xml:space="preserve"><value>刪除協同編輯</value></data>
+  <data name="Share the temporary password with the collaborator. They must change it when they sign in." xml:space="preserve"><value>請將臨時密碼告知協同編輯。對方必須在登入時變更密碼。</value></data>
+  <data name="This signs the collaborator out. They must change the temporary password when they sign in." xml:space="preserve"><value>此操作會將協同編輯登出。對方必須在登入時變更臨時密碼。</value></data>
+  <data name="This signs the collaborator out and clears their authenticator setup." xml:space="preserve"><value>此操作會將協同編輯登出並清除其驗證器設定。</value></data>
+  <data name="Changing the email signs the collaborator out." xml:space="preserve"><value>變更電子郵件會將協同編輯登出。</value></data>
+  <data name="This signs the collaborator out. The account continues to use a slot." xml:space="preserve"><value>此操作會將協同編輯登出。帳號仍占用一個名額。</value></data>
+  <data name="This permanently deletes the account and frees its slot. Activity history is kept." xml:space="preserve"><value>此操作會永久刪除帳號並釋出名額。活動記錄會保留。</value></data>
+  <data name="Disabled accounts still use a slot." xml:space="preserve"><value>停用的帳號仍占用名額。</value></data>
+  <data name="Temporary password" xml:space="preserve"><value>臨時密碼</value></data>
+  <data name="Owner password" xml:space="preserve"><value>站長密碼</value></data>
+  <data name="Confirm account deletion" xml:space="preserve"><value>確認刪除帳號</value></data>
+  <data name="Password change required" xml:space="preserve"><value>需要變更密碼</value></data>
+  <data name="Authenticator enrolled" xml:space="preserve"><value>已設定驗證器</value></data>
+  <data name="Manage {0}" xml:space="preserve"><value>管理 {0}</value></data>
+  <data name="Check the account details and try again." xml:space="preserve"><value>請檢查帳號資訊後再試。</value></data>
+  <data name="The collaborator account changed. Reload and try again." xml:space="preserve"><value>協同編輯帳號已有變更。請重新載入頁面後再試。</value></data>
+  <data name="Confirm deletion before deleting the account." xml:space="preserve"><value>刪除帳號前請勾選確認。</value></data>
+  <data name="Both collaborator slots are in use." xml:space="preserve"><value>兩個協同編輯名額均已占用。</value></data>
+  <data name="This email address is already in use." xml:space="preserve"><value>此電子郵件地址已被使用。</value></data>
+  <data name="Old password is incorrect." xml:space="preserve"><value>目前的密碼不正確。</value></data>
+  <data name="The account changed. Sign in again." xml:space="preserve"><value>帳號已有變更，請重新登入。</value></data>
+  <data name="Collaborator account created" xml:space="preserve"><value>已建立協同編輯帳號</value></data>
+  <data name="Collaborator email changed" xml:space="preserve"><value>已變更協同編輯的電子郵件</value></data>
+  <data name="Collaborator password reset" xml:space="preserve"><value>已重設協同編輯密碼</value></data>
+  <data name="Collaborator authenticator reset" xml:space="preserve"><value>已重設協同編輯的驗證器</value></data>
+  <data name="Collaborator account disabled" xml:space="preserve"><value>已停用協同編輯帳號</value></data>
+  <data name="Collaborator account enabled" xml:space="preserve"><value>已啟用協同編輯帳號</value></data>
+  <data name="Collaborator account deleted" xml:space="preserve"><value>已刪除協同編輯帳號</value></data>
 </root>

@@ -120,9 +120,6 @@
   <data name="* Image width and height must be equal" xml:space="preserve">
     <value>* Bildhöhe und -breite müssen gleich sein</value>
   </data>
-  <data name="* Requires restarting application" xml:space="preserve">
-    <value>* Erfordert Neustart der Anwendung</value>
-  </data>
   <data name="* Username: moonglade" xml:space="preserve">
     <value>* Benutzername: moonglade</value>
   </data>
@@ -639,6 +636,12 @@
   <data name="Side bar display" xml:space="preserve">
     <value>Seitenleiste anzeigen</value>
   </data>
+  <data name="Show sidebar" xml:space="preserve">
+    <value>Seitenleiste anzeigen</value>
+  </data>
+  <data name="Sidebar position" xml:space="preserve">
+    <value>Position der Seitenleiste</value>
+  </data>
   <data name="Side bar HTML code" xml:space="preserve">
     <value>HTML Code für Seitenleiste</value>
   </data>
@@ -788,6 +791,18 @@
   </data>
   <data name="Feed items" xml:space="preserve">
     <value>Anzahl der Abonnementeinträge</value>
+  </data>
+  <data name="Enable subscription" xml:space="preserve">
+    <value>Abonnements aktivieren</value>
+  </data>
+  <data name="Feed type" xml:space="preserve">
+    <value>Feed-Typ</value>
+  </data>
+  <data name="Both" xml:space="preserve">
+    <value>Beide</value>
+  </data>
+  <data name="{0} Feed" xml:space="preserve">
+    <value>{0}-Feed</value>
   </data>
   <data name="The number of entries to include in RSS/ATOM feed." xml:space="preserve">
     <value>Die Anzahl der Einträge, die im RSS/ATOM enthalten sind</value>
@@ -1770,9 +1785,6 @@
   <data name="Use Bootstrap Icons classes (e.g., bi-link-45deg, bi-github)" xml:space="preserve">
     <value>Bootstrap-Icons-Klassen verwenden (z. B. bi-link-45deg, bi-github)</value>
   </data>
-  <data name="Using local provider" xml:space="preserve">
-    <value>Lokaler Anbieter wird verwendet</value>
-  </data>
   <data name="View posts tagged with {0}" xml:space="preserve">
     <value>Beiträge mit dem Tag {0} anzeigen</value>
   </data>
@@ -2151,7 +2163,7 @@
   <data name="Unbind the external account before changing the authority or client ID." xml:space="preserve"><value>Heben Sie die Kontoverknüpfung auf, bevor Sie die Authority oder Client-ID ändern.</value></data>
   <data name="Step {0} of {1}" xml:space="preserve"><value>Schritt {0} von {1}</value></data>
   <data name="Verify your identity" xml:space="preserve"><value>Identität bestätigen</value></data>
-  <data name="Sign in with {0}" xml:space="preserve"><value>Mit {0} anmelden</value></data>
+  <data name="Third-Party Sign In" xml:space="preserve"><value>Anmeldung über Drittanbieter</value></data>
   <data name="Third-party sign-in failed. Try again or sign in with your local account." xml:space="preserve"><value>Die Anmeldung über den Drittanbieter ist fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich mit Ihrem lokalen Konto an.</value></data>
   <data name="Choose a valid PNG or JPEG image." xml:space="preserve">
     <value>Wählen Sie ein gültiges PNG- oder JPEG-Bild aus.</value>
@@ -2162,4 +2174,219 @@
   <data name="Zoom" xml:space="preserve">
     <value>Zoom</value>
   </data>
+  <data name="The post changed. Reload the page to see its current state." xml:space="preserve">
+    <value>Der Beitrag wurde geändert. Laden Sie die Seite neu, um den aktuellen Stand zu sehen.</value>
+  </data>
+  <data name="Use at least 8 characters, including an English letter and a number. Symbols are optional. Spaces and non-ASCII characters are not allowed." xml:space="preserve">
+    <value>Verwenden Sie mindestens 8 Zeichen, darunter einen englischen Buchstaben und eine Ziffer. Sonderzeichen sind optional. Leerzeichen und Nicht-ASCII-Zeichen sind nicht erlaubt.</value>
+  </data>
+  <data name="Select an activity log to view details." xml:space="preserve">
+    <value>Wählen Sie einen Aktivitätsprotokolleintrag aus, um Details anzuzeigen.</value>
+  </data>
+  <data name="Placement" xml:space="preserve">
+    <value>Platzierung</value>
+  </data>
+  <data name="Before Profile" xml:space="preserve">
+    <value>Vor dem Profil</value>
+  </data>
+  <data name="Before Tags" xml:space="preserve">
+    <value>Vor den Tags</value>
+  </data>
+  <data name="Before Categories" xml:space="preserve">
+    <value>Vor den Kategorien</value>
+  </data>
+  <data name="After Categories" xml:space="preserve">
+    <value>Nach den Kategorien</value>
+  </data>
+  <data name="Sort order must be zero or greater." xml:space="preserve">
+    <value>Die Sortierreihenfolge muss mindestens null sein.</value>
+  </data>
+  <data name="Choose a valid widget placement." xml:space="preserve">
+    <value>Wählen Sie eine gültige Widget-Platzierung.</value>
+  </data>
+  <data name="A URL is required." xml:space="preserve">
+    <value>Eine URL ist erforderlich.</value>
+  </data>
+  <data name="A name or button text is required." xml:space="preserve">
+    <value>Ein Name oder Schaltflächentext ist erforderlich.</value>
+  </data>
+  <data name="A widget title is required." xml:space="preserve">
+    <value>Ein Widget-Titel ist erforderlich.</value>
+  </data>
+  <data name="Add widget" xml:space="preserve">
+    <value>Widget hinzufügen</value>
+  </data>
+  <data name="Advanced options" xml:space="preserve">
+    <value>Erweiterte Optionen</value>
+  </data>
+  <data name="Blog preview" xml:space="preserve">
+    <value>Blog-Vorschau</value>
+  </data>
+  <data name="Built-in" xml:space="preserve">
+    <value>Integriert</value>
+  </data>
+  <data name="Button widgets must contain one to three buttons." xml:space="preserve">
+    <value>Schaltflächen-Widgets müssen eine bis drei Schaltflächen enthalten.</value>
+  </data>
+  <data name="Change widget type? This clears its content in the draft. Saved content stays unchanged until you save." xml:space="preserve">
+    <value>Widget-Typ ändern? Dadurch wird sein Inhalt im Entwurf gelöscht. Gespeicherte Inhalte bleiben bis zum Speichern unverändert.</value>
+  </data>
+  <data name="Discard all unsaved widget changes?" xml:space="preserve">
+    <value>Alle ungespeicherten Widget-Änderungen verwerfen?</value>
+  </data>
+  <data name="Discard changes" xml:space="preserve">
+    <value>Änderungen verwerfen</value>
+  </data>
+  <data name="Edit widget" xml:space="preserve">
+    <value>Widget bearbeiten</value>
+  </data>
+  <data name="Hidden" xml:space="preserve">
+    <value>Ausgeblendet</value>
+  </data>
+  <data name="No items yet. Add one to edit its details." xml:space="preserve">
+    <value>Noch keine Einträge. Fügen Sie einen hinzu, um seine Details zu bearbeiten.</value>
+  </data>
+  <data name="Only link lists show this title on the blog." xml:space="preserve">
+    <value>Nur Linklisten zeigen diesen Titel im Blog an.</value>
+  </data>
+  <data name="Reload saved widgets" xml:space="preserve">
+    <value>Gespeicherte Widgets neu laden</value>
+  </data>
+  <data name="Reload saved widgets? This replaces your local draft with the latest saved collection." xml:space="preserve">
+    <value>Gespeicherte Widgets neu laden? Der lokale Entwurf wird durch die zuletzt gespeicherte Sammlung ersetzt.</value>
+  </data>
+  <data name="Remove item" xml:space="preserve">
+    <value>Eintrag entfernen</value>
+  </data>
+  <data name="Remove widget" xml:space="preserve">
+    <value>Widget entfernen</value>
+  </data>
+  <data name="Removed from draft" xml:space="preserve">
+    <value>Aus dem Entwurf entfernt</value>
+  </data>
+  <data name="Review the highlighted fields. Nothing was saved." xml:space="preserve">
+    <value>Prüfen Sie die markierten Felder. Es wurde nichts gespeichert.</value>
+  </data>
+  <data name="Save changes" xml:space="preserve">
+    <value>Änderungen speichern</value>
+  </data>
+  <data name="Save not confirmed" xml:space="preserve">
+    <value>Speichern nicht bestätigt</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Gespeichert</value>
+  </data>
+  <data name="Select a widget or add one to start editing." xml:space="preserve">
+    <value>Wählen Sie ein Widget aus oder fügen Sie eines hinzu, um es zu bearbeiten.</value>
+  </data>
+  <data name="Show on blog" xml:space="preserve">
+    <value>Im Blog anzeigen</value>
+  </data>
+  <data name="Sidebar structure" xml:space="preserve">
+    <value>Struktur der Seitenleiste</value>
+  </data>
+  <data name="The blog sidebar is disabled." xml:space="preserve">
+    <value>Die Blog-Seitenleiste ist deaktiviert.</value>
+  </data>
+  <data name="The previous save could not be confirmed. Replace the entire saved collection with this draft, including changes from other tabs?" xml:space="preserve">
+    <value>Das vorherige Speichern wurde nicht bestätigt. Die gesamte gespeicherte Sammlung einschließlich Änderungen aus anderen Tabs durch diesen Entwurf ersetzen?</value>
+  </data>
+  <data name="The save could not be confirmed. Your draft is kept. Check the connection before retrying or reload saved widgets." xml:space="preserve">
+    <value>Das Speichern wurde nicht bestätigt. Ihr Entwurf bleibt erhalten. Prüfen Sie die Verbindung und versuchen Sie es erneut oder laden Sie die gespeicherten Widgets neu.</value>
+  </data>
+  <data name="The widget content is invalid." xml:space="preserve">
+    <value>Der Widget-Inhalt ist ungültig.</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Unsaved changes" xml:space="preserve">
+    <value>Ungespeicherte Änderungen</value>
+  </data>
+  <data name="Untitled widget" xml:space="preserve">
+    <value>Unbenanntes Widget</value>
+  </data>
+  <data name="Widget content can contain up to 2000 characters." xml:space="preserve">
+    <value>Der Widget-Inhalt darf höchstens 2000 Zeichen enthalten.</value>
+  </data>
+  <data name="Widget title" xml:space="preserve">
+    <value>Widget-Titel</value>
+  </data>
+  <data name="Widget titles can contain up to 128 characters." xml:space="preserve">
+    <value>Widget-Titel dürfen höchstens 128 Zeichen enthalten.</value>
+  </data>
+  <data name="Widgets could not be loaded completely. Your draft is kept. Reload to try again." xml:space="preserve">
+    <value>Die Widgets konnten nicht vollständig geladen werden. Ihr Entwurf bleibt erhalten. Laden Sie die Seite erneut.</value>
+  </data>
+  <data name="characters" xml:space="preserve">
+    <value>Zeichen</value>
+  </data>
+  <data name="Draft preview" xml:space="preserve">
+    <value>Entwurfsvorschau</value>
+  </data>
+  <data name="Updating preview..." xml:space="preserve">
+    <value>Vorschau wird aktualisiert...</value>
+  </data>
+  <data name="Complete the required fields to update the preview." xml:space="preserve">
+    <value>Füllen Sie die Pflichtfelder aus, um die Vorschau zu aktualisieren.</value>
+  </data>
+  <data name="Preview unavailable. Your draft is kept." xml:space="preserve">
+    <value>Vorschau nicht verfügbar. Ihr Entwurf bleibt erhalten.</value>
+  </data>
+  <data name="Refresh preview" xml:space="preserve">
+    <value>Vorschau aktualisieren</value>
+  </data>
+  <data name="The last preview is out of date." xml:space="preserve">
+    <value>Die letzte Vorschau ist nicht mehr aktuell.</value>
+  </data>
+  <data name="Drag to move widget" xml:space="preserve">
+    <value>Widget zum Verschieben ziehen</value>
+  </data>
+  <data name="Drop widget here" xml:space="preserve">
+    <value>Widget hier ablegen</value>
+  </data>
+  <data name="Left sidebar" xml:space="preserve">
+    <value>Seitenleiste links</value>
+  </data>
+  <data name="Right sidebar" xml:space="preserve">
+    <value>Seitenleiste rechts</value>
+  </data>
+  <data name="Collaborator" xml:space="preserve"><value>Mitwirkender</value></data>
+  <data name="Account ID" xml:space="preserve"><value>Konto-ID</value></data>
+  <data name="Change temporary password" xml:space="preserve"><value>Temporäres Passwort ändern</value></data>
+  <data name="Confirm password" xml:space="preserve"><value>Passwort bestätigen</value></data>
+  <data name="Passwords do not match." xml:space="preserve"><value>Die Passwörter stimmen nicht überein.</value></data>
+  <data name="Choose a password different from the temporary password." xml:space="preserve"><value>Wählen Sie ein anderes Passwort als das temporäre Passwort.</value></data>
+  <data name="Collaborators" xml:space="preserve"><value>Mitwirkende</value></data>
+  <data name="{0} of {1} collaborator slots in use" xml:space="preserve"><value>{0} von {1} Plätzen für Mitwirkende belegt</value></data>
+  <data name="Add collaborator" xml:space="preserve"><value>Mitwirkenden hinzufügen</value></data>
+  <data name="Change email" xml:space="preserve"><value>E-Mail-Adresse ändern</value></data>
+  <data name="Delete collaborator" xml:space="preserve"><value>Mitwirkenden löschen</value></data>
+  <data name="Share the temporary password with the collaborator. They must change it when they sign in." xml:space="preserve"><value>Teilen Sie das temporäre Passwort mit der mitwirkenden Person. Sie muss es bei der Anmeldung ändern.</value></data>
+  <data name="This signs the collaborator out. They must change the temporary password when they sign in." xml:space="preserve"><value>Die mitwirkende Person wird abgemeldet und muss das temporäre Passwort bei der Anmeldung ändern.</value></data>
+  <data name="This signs the collaborator out and clears their authenticator setup." xml:space="preserve"><value>Die mitwirkende Person wird abgemeldet und ihre Authenticator-Einrichtung wird gelöscht.</value></data>
+  <data name="Changing the email signs the collaborator out." xml:space="preserve"><value>Durch die Änderung der E-Mail-Adresse wird die mitwirkende Person abgemeldet.</value></data>
+  <data name="This signs the collaborator out. The account continues to use a slot." xml:space="preserve"><value>Die mitwirkende Person wird abgemeldet. Das Konto belegt weiterhin einen Platz.</value></data>
+  <data name="This permanently deletes the account and frees its slot. Activity history is kept." xml:space="preserve"><value>Das Konto wird dauerhaft gelöscht und der Platz wird frei. Der Aktivitätsverlauf bleibt erhalten.</value></data>
+  <data name="Disabled accounts still use a slot." xml:space="preserve"><value>Deaktivierte Konten belegen weiterhin einen Platz.</value></data>
+  <data name="Temporary password" xml:space="preserve"><value>Temporäres Passwort</value></data>
+  <data name="Owner password" xml:space="preserve"><value>Passwort des Inhabers</value></data>
+  <data name="Confirm account deletion" xml:space="preserve"><value>Kontolöschung bestätigen</value></data>
+  <data name="Password change required" xml:space="preserve"><value>Passwortänderung erforderlich</value></data>
+  <data name="Authenticator enrolled" xml:space="preserve"><value>Authenticator eingerichtet</value></data>
+  <data name="Manage {0}" xml:space="preserve"><value>{0} verwalten</value></data>
+  <data name="Check the account details and try again." xml:space="preserve"><value>Prüfen Sie die Kontodaten und versuchen Sie es erneut.</value></data>
+  <data name="The collaborator account changed. Reload and try again." xml:space="preserve"><value>Das Konto wurde geändert. Laden Sie die Seite neu und versuchen Sie es erneut.</value></data>
+  <data name="Confirm deletion before deleting the account." xml:space="preserve"><value>Bestätigen Sie die Löschung des Kontos.</value></data>
+  <data name="Both collaborator slots are in use." xml:space="preserve"><value>Beide Plätze für Mitwirkende sind belegt.</value></data>
+  <data name="This email address is already in use." xml:space="preserve"><value>Diese E-Mail-Adresse wird bereits verwendet.</value></data>
+  <data name="Old password is incorrect." xml:space="preserve"><value>Das aktuelle Passwort ist falsch.</value></data>
+  <data name="The account changed. Sign in again." xml:space="preserve"><value>Das Konto wurde geändert. Melden Sie sich erneut an.</value></data>
+  <data name="Collaborator account created" xml:space="preserve"><value>Konto für Mitwirkende erstellt</value></data>
+  <data name="Collaborator email changed" xml:space="preserve"><value>E-Mail-Adresse des mitwirkenden Kontos geändert</value></data>
+  <data name="Collaborator password reset" xml:space="preserve"><value>Passwort des mitwirkenden Kontos zurückgesetzt</value></data>
+  <data name="Collaborator authenticator reset" xml:space="preserve"><value>Authenticator des mitwirkenden Kontos zurückgesetzt</value></data>
+  <data name="Collaborator account disabled" xml:space="preserve"><value>Konto für Mitwirkende deaktiviert</value></data>
+  <data name="Collaborator account enabled" xml:space="preserve"><value>Konto für Mitwirkende aktiviert</value></data>
+  <data name="Collaborator account deleted" xml:space="preserve"><value>Konto für Mitwirkende gelöscht</value></data>
 </root>

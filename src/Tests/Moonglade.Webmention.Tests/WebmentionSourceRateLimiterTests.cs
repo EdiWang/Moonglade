@@ -9,7 +9,7 @@ public class WebmentionSourceRateLimiterTests
     [Fact]
     public void TryAcquire_WhenLimitIsExceededForSourceHost_ReturnsFalse()
     {
-        var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
+        using var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
         {
             Enabled = true,
             PermitLimit = 2,
@@ -18,13 +18,13 @@ public class WebmentionSourceRateLimiterTests
 
         Assert.True(limiter.TryAcquire(new Uri("https://source.example/post-1")));
         Assert.True(limiter.TryAcquire(new Uri("https://source.example/post-2")));
-        Assert.False(limiter.TryAcquire(new Uri("https://source.example/post-3")));
+        Assert.False(limiter.TryAcquire(new Uri("http://SOURCE.example:8080/post-3")));
     }
 
     [Fact]
     public void TryAcquire_TracksDifferentSourceHostsSeparately()
     {
-        var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
+        using var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
         {
             Enabled = true,
             PermitLimit = 1,
@@ -39,7 +39,7 @@ public class WebmentionSourceRateLimiterTests
     [Fact]
     public void TryAcquire_WhenDisabled_AllowsRequests()
     {
-        var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
+        using var limiter = CreateLimiter(new WebmentionSourceRateLimitOptions
         {
             Enabled = false,
             PermitLimit = 1,
@@ -50,6 +50,22 @@ public class WebmentionSourceRateLimiterTests
         Assert.True(limiter.TryAcquire(new Uri("https://source.example/post-2")));
     }
 
+    [Fact]
+    public void TryAcquire_WhenQuotaChanges_UsesUpdatedQuotaForKnownHost()
+    {
+        var options = new WebmentionSourceRateLimitOptions { PermitLimit = 1 };
+        using var limiter = CreateLimiter(options);
+        var source = new Uri("https://source.example/post");
+        Assert.True(limiter.TryAcquire(source));
+        Assert.False(limiter.TryAcquire(source));
+
+        options.PermitLimit = 2;
+
+        Assert.True(limiter.TryAcquire(source));
+        Assert.True(limiter.TryAcquire(source));
+        Assert.False(limiter.TryAcquire(source));
+    }
+
     private static WebmentionSourceRateLimiter CreateLimiter(WebmentionSourceRateLimitOptions options)
     {
         var optionsMonitor = new Mock<IOptionsMonitor<WebmentionSourceRateLimitOptions>>();
@@ -57,7 +73,6 @@ public class WebmentionSourceRateLimiterTests
 
         return new WebmentionSourceRateLimiter(
             optionsMonitor.Object,
-            TimeProvider.System,
             Mock.Of<ILogger<WebmentionSourceRateLimiter>>());
     }
 }

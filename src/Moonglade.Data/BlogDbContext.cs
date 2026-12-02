@@ -35,7 +35,7 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
     public virtual DbSet<EmailOutboxMessageEntity> EmailOutboxMessage { get; set; }
     public virtual DbSet<SiteVerificationFileEntity> SiteVerificationFile { get; set; }
     public DbSet<OwnerAvatarEntity> OwnerAvatar { get; set; }
-    public virtual DbSet<OwnerAccountEntity> OwnerAccount { get; set; }
+    public virtual DbSet<BlogAccountEntity> BlogAccount { get; set; }
     public DbSet<OwnerOidcEntity> OwnerOidc { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
@@ -58,8 +58,8 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
         modelBuilder.ApplyConfiguration(new EmailOutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new SiteVerificationFileConfiguration());
         modelBuilder.ApplyConfiguration(new PostViewDailyConfiguration());
-        modelBuilder.ApplyConfiguration(new OwnerAccountConfiguration());
-        OwnerAccountConfiguration.ConfigureConstraints(modelBuilder);
+        modelBuilder.ApplyConfiguration(new BlogAccountConfiguration());
+        BlogAccountConfiguration.ConfigureConstraints(modelBuilder);
         modelBuilder.Entity<OwnerAvatarEntity>().Property(avatar => avatar.Id).ValueGeneratedNever();
         ConfigureOwnerAvatarConstraint(modelBuilder);
         var oidc = modelBuilder.Entity<OwnerOidcEntity>();
@@ -71,7 +71,7 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
         oidc.Property(value => value.Issuer).HasMaxLength(500);
         oidc.Property(value => value.Subject).HasMaxLength(255);
         oidc.Property(value => value.AccountLabel).HasMaxLength(255);
-        oidc.HasOne<OwnerAccountEntity>().WithOne().HasForeignKey<OwnerOidcEntity>(value => value.OwnerId);
+        oidc.HasOne<BlogAccountEntity>().WithOne().HasForeignKey<OwnerOidcEntity>(value => value.OwnerId);
         ConfigureOwnerOidcConstraint(modelBuilder);
         modelBuilder
             .Entity<PostEntity>()
@@ -133,43 +133,5 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
                 }
             }
         }
-    }
-}
-
-public static class BlogDbContextExtension
-{
-    public static async Task ClearAllData(this BlogDbContext context)
-    {
-        var strategy = context.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
-        {
-            await using var transaction = await context.Database.BeginTransactionAsync();
-
-            await context.PostViewDaily.ExecuteDeleteAsync();
-            await context.PostView.ExecuteDeleteAsync();
-            await context.CommentReply.ExecuteDeleteAsync();
-            await context.Comment.ExecuteDeleteAsync();
-            await context.PostTag.ExecuteDeleteAsync();
-            await context.PostCategory.ExecuteDeleteAsync();
-            await context.Post.ExecuteDeleteAsync();
-            await context.Category.ExecuteDeleteAsync();
-            await context.Tag.ExecuteDeleteAsync();
-            await context.Mention.ExecuteDeleteAsync();
-            await context.BlogConfiguration.ExecuteDeleteAsync();
-            await context.BlogAsset.ExecuteDeleteAsync();
-            await context.BlogTheme.ExecuteDeleteAsync();
-            await context.StyleSheet.ExecuteDeleteAsync();
-            await context.BlogPage.ExecuteDeleteAsync();
-            await context.Widget.ExecuteDeleteAsync();
-            await context.ActivityLog.ExecuteDeleteAsync();
-            await context.EmailOutboxMessage.ExecuteDeleteAsync();
-            await context.SiteVerificationFile.ExecuteDeleteAsync();
-            await context.OwnerAvatar.ExecuteDeleteAsync();
-            await context.OwnerOidc.ExecuteDeleteAsync();
-            await context.DataProtectionKeys.ExecuteDeleteAsync();
-            await context.OwnerAccount.ExecuteDeleteAsync();
-
-            await transaction.CommitAsync();
-        });
     }
 }

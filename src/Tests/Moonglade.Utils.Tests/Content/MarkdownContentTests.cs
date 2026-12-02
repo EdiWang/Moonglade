@@ -2,6 +2,54 @@ namespace Moonglade.Utils.Tests.Content;
 
 public class MarkdownContentTests
 {
+    [Theory]
+    [InlineData("Before ::warning with **details**::{.post-red} after.", "warning with <strong>details</strong>")]
+    [InlineData("[Read the guide](https://example.com/guide){.post-blue}", "href=\"https://example.com/guide\"")]
+    [InlineData("::note::{.post-highlight .post-red}", ">note</span>")]
+    public void PostMarkdown_WithPaletteMarker_PreservesContentAndConsumesMarker(string markdown, string content)
+    {
+        var result = ContentProcessor.MarkdownToPostHtml(markdown);
+
+        Assert.Contains(content, result);
+        Assert.DoesNotContain("{.post-", result);
+        Assert.DoesNotContain("::", result);
+    }
+
+    [Theory]
+    [InlineData("::warning::{.post-red .unsupported}")]
+    [InlineData("::warning::{.post-red id=elsewhere}")]
+    [InlineData("[Guide](https://example.com/guide){.post-blue title=elsewhere}")]
+    [InlineData("ordinary::{.post-red}")]
+    [InlineData("Heading {.post-red}")]
+    [InlineData("`::warning::{.post-red}`")]
+    public void PostMarkdown_WithUnsupportedPaletteSyntax_KeepsItLiteral(string markdown)
+    {
+        var original = ContentProcessor.MarkdownToContent(markdown, ContentProcessor.MarkdownConvertType.Html, false);
+
+        Assert.Equal(original, ContentProcessor.MarkdownToPostHtml(markdown));
+    }
+
+    [Fact]
+    public void PostMarkdown_WithPaletteMarker_PreservesUnstyledDoubleColons()
+    {
+        const string markdown = "Keep ::ordinary:: text and color ::warning::{.post-red}.";
+
+        var result = ContentProcessor.MarkdownToPostHtml(markdown);
+
+        Assert.Contains("Keep ::ordinary:: text and color", result);
+        Assert.DoesNotContain("{.post-red}", result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommentMarkdown_WithPostPaletteMarker_KeepsItLiteral(bool enableLinks)
+    {
+        const string markdown = "::warning::{.post-red}";
+
+        Assert.Equal($"<p>{markdown}</p>", ContentProcessor.MarkdownToCommentHtml(markdown, enableLinks).Trim());
+    }
+
     [Fact]
     public void MarkdownToContent_WithNoneType_ReturnsOriginalMarkdown()
     {

@@ -1,4 +1,5 @@
 using LiteBus.Commands.Abstractions;
+using LiteBus.Events.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Page;
@@ -7,6 +8,7 @@ public record RestorePageCommand(Guid Id) : ICommand;
 
 public class RestorePageCommandHandler(
     BlogDbContext db,
+    IEventMediator events,
     ILogger<RestorePageCommandHandler> logger) : ICommandHandler<RestorePageCommand>
 {
     public async Task HandleAsync(RestorePageCommand request, CancellationToken ct)
@@ -15,7 +17,10 @@ public class RestorePageCommandHandler(
         if (page == null) return;
 
         page.IsDeleted = false;
-        await db.SaveChangesAsync(ct);
+        if (await db.SaveChangesAsync(ct) > 0)
+        {
+            await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
+        }
 
         logger.LogInformation("Page [{PageId}] restored", request.Id);
     }

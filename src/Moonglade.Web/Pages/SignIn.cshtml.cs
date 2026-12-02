@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -13,7 +12,7 @@ namespace Moonglade.Web.Pages;
 [EnableRateLimiting(LocalAccountRateLimitPolicy.PolicyName)]
 public class SignInModel(
     IOptions<AuthenticationSettings> authSettings,
-    OwnerAccountStore accounts,
+    LocalAccountStore accounts,
     ILogger<SignInModel> logger) : PageModel
 {
     [BindProperty, Required, EmailAddress, StringLength(254)]
@@ -29,9 +28,8 @@ public class SignInModel(
     public async Task<IActionResult> OnGetAsync(bool failed = false)
     {
         OidcFailed = failed;
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
-        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountTwoFactor);
+        await HttpContext.SignOutAsync(BlogAuthSchemas.Local);
+        await ClearPendingSignInAsync();
         await HttpContext.SignOutAsync(BlogAuthSchemas.InitialAccountSetup);
         HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
         return Page();
@@ -54,27 +52,30 @@ public class SignInModel(
             return Page();
         }
 
-        var account = await accounts.AuthenticateLocalAsync(Email, Password, HttpContext.RequestAborted);
+        var account = await accounts.AuthenticateAsync(Email, Password, HttpContext.RequestAborted);
         if (account is null)
         {
             logger.LogWarning("Local account password sign-in failed");
             ModelState.AddModelError(string.Empty, "Invalid Login Attempt.");
             return Page();
         }
-        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
-        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountTwoFactor);
-        var scheme = !authSettings.Value.Totp.Required
-            ? CookieAuthenticationDefaults.AuthenticationScheme
-            : account.IsTotpEnabled ? BlogAuthSchemas.LocalAccountTwoFactor : BlogAuthSchemas.LocalAccountSetup;
-        if (scheme == BlogAuthSchemas.LocalAccountTwoFactor)
+        await ClearPendingSignInAsync();
+        var step = LocalAccountSignIn.AfterPassword(account, authSettings.Value.Totp.Required);
+        if (step == LocalAccountSignInStep.VerifyAuthenticator)
         {
             var remembered = await HttpContext.AuthenticateAsync(BlogAuthSchemas.LocalAccountRememberedDevice);
-            if (remembered.Succeeded && LocalAccountPrincipal.Matches(remembered.Principal, account))
-                scheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            if (remembered.Succeeded && LocalAccountPrincipal.MatchesAccount(remembered.Principal, account))
+                step = LocalAccountSignInStep.Complete;
         }
-        await HttpContext.SignInAsync(scheme, LocalAccountPrincipal.Create(account, scheme));
-        if (scheme == CookieAuthenticationDefaults.AuthenticationScheme)
-            return RedirectToPage("/Admin/Dashboard");
-        return RedirectToPage(account.IsTotpEnabled ? "/VerifyAuthenticator" : "/SetupAuthenticator");
+        if (step != LocalAccountSignInStep.Complete && User.Identity?.IsAuthenticated == true)
+            await HttpContext.SignOutAsync(BlogAuthSchemas.Local);
+        return RedirectToPage(await HttpContext.SignInToStepAsync(account, step));
+    }
+
+    private async Task ClearPendingSignInAsync()
+    {
+        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
+        await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountTwoFactor);
+        await HttpContext.SignOutAsync(BlogAuthSchemas.TemporaryPasswordChange);
     }
 }

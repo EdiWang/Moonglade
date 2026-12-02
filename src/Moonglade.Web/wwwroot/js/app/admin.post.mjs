@@ -8,6 +8,7 @@ import { createOffcanvas } from './admin.offcanvas.mjs';
 
 Alpine.data('postManager', () => withPagination(4, {
     posts: [],
+    totalPages: 0,
     isLoading: true,
     titleFilter: '',
     abstractFilter: '',
@@ -73,6 +74,7 @@ Alpine.data('postManager', () => withPagination(4, {
             const data = await fetch2(`/api/post/list?${params.toString()}`, 'GET');
             this.posts = data.items ?? [];
             this.totalRows = data.totalItemCount ?? 0;
+            this.totalPages = data.pageCount ?? 0;
 
             this.$nextTick(() => formatUtcTime());
         } catch (err) {

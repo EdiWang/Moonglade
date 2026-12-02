@@ -8,6 +8,7 @@ using Moonglade.Features.Category;
 using Moonglade.Features.Post;
 using Moonglade.Web.Commands;
 using Moonglade.Web.Models;
+using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Web.Controllers;
@@ -18,19 +19,20 @@ public class PostController(
     IQueryMediator queryMediator,
     IBlogConfig blogConfig,
     IStringLocalizer<Program> localizer,
-    ILogger<PostController> logger) : BlogControllerBase(commandMediator, logger)
+    ILogger<PostController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpGet("list")]
     public async Task<IActionResult> List(
-        [FromQuery][Range(1, int.MaxValue)] int pageIndex = 1,
+        [FromQuery][Range(1, PostQueryExtensions.MaxPageIndex)] int pageIndex = 1,
         [FromQuery][Range(1, 100)] int pageSize = 4,
         [FromQuery] PostFilter filter = null)
     {
         filter ??= new();
         var offset = (pageIndex - 1) * pageSize;
-        var (posts, totalRows) = await queryMediator.QueryAsync(new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter));
+        var (posts, totalRows) = await queryMediator.QueryAsync(
+            new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
 
-        return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows));
+        return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows, PostQueryExtensions.MaxPageIndex));
     }
 
     [HttpPost("createoredit")]
@@ -62,7 +64,7 @@ public class PostController(
         var result = await CommandMediator.SendAsync(new SavePostCommand(
             model,
             model.LastModifiedUtc?.ToUniversalTime(),
-            CreatePostOperationContext()));
+            CreatePostOperationContext()), HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             return Conflict(result.ErrorMessage);
@@ -72,9 +74,10 @@ public class PostController(
     }
 
     [HttpDelete("{postId:guid}/recycle")]
+    [PostWriteConflict]
     public async Task<IActionResult> Delete([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true));
+        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostDeleted,
@@ -86,9 +89,10 @@ public class PostController(
     }
 
     [HttpPut("{postId:guid}/publish")]
+    [PostWriteConflict]
     public async Task<IActionResult> Publish([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new PublishPostCommand(postId));
+        await CommandMediator.SendAsync(new PublishPostCommand(postId), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostPublished,
@@ -100,9 +104,10 @@ public class PostController(
     }
 
     [HttpPut("{postId:guid}/unpublish")]
+    [PostWriteConflict]
     public async Task<IActionResult> Unpublish([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new UnpublishPostCommand(postId));
+        await CommandMediator.SendAsync(new UnpublishPostCommand(postId), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostUnpublished,
@@ -128,12 +133,13 @@ public class PostController(
     public async Task<IActionResult> GetMeta([FromServices] IOptions<RequestLocalizationOptions> locOptions, [FromServices] IOwnerProfileReader ownerProfiles)
     {
         var settings = blogConfig.Capture();
-        var cats = await queryMediator.QueryAsync(new ListCategoriesQuery());
+        var ct = HttpContext.RequestAborted;
+        var cats = await queryMediator.QueryAsync(new ListCategoriesQuery(), ct);
 
         var response = new PostEditorMeta
         {
             EditorChoice = settings.ContentSettings.DefaultEditor.ToString().ToLowerInvariant(),
-            DefaultAuthor = (await ownerProfiles.ReadPresentationAsync(HttpContext?.RequestAborted ?? default)).Name,
+            DefaultAuthor = (await ownerProfiles.ReadPresentationAsync(ct)).Name,
             Categories = cats.Select(c => new CategoryBrief
             {
                 Id = c.Id,
@@ -153,7 +159,7 @@ public class PostController(
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetPost([NotEmpty] Guid id)
     {
-        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id));
+        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), HttpContext.RequestAborted);
         if (post == null) return NotFound();
 
         var tagStr = post.Tags
@@ -191,7 +197,7 @@ public class PostController(
     [HttpGet("drafts")]
     public async Task<IActionResult> Drafts()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft));
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft), HttpContext.RequestAborted);
 
         return Ok(new
         {
@@ -201,12 +207,15 @@ public class PostController(
 
     private PostOperationContext CreatePostOperationContext()
     {
+        var actor = ActivityActor.FromPrincipal(User);
         return new(
-            User.Identity?.Name ?? string.Empty,
+            actor.DisplayName,
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
             Request.Headers.UserAgent.ToString(),
             UrlHelper.ResolveRootUrl(HttpContext, null, removeTailSlash: true))
         {
+            ActorKind = actor.Kind,
+            ActorAccountId = actor.AccountId,
             TraceIdentifier = HttpContext.TraceIdentifier
         };
     }

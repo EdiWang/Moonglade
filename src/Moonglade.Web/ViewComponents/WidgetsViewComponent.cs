@@ -1,4 +1,6 @@
-﻿using LiteBus.Queries.Abstractions;
+using LiteBus.Queries.Abstractions;
+using Microsoft.Extensions.Options;
+using Moonglade.Data.Entities;
 using Moonglade.Widgets;
 
 namespace Moonglade.Web.ViewComponents;
@@ -6,21 +8,21 @@ namespace Moonglade.Web.ViewComponents;
 public class WidgetsViewComponent(
     IQueryMediator queryMediator,
     ICacheAside cache,
-    IConfiguration configuration) : ViewComponent
+    WidgetCacheInvalidator widgetCache,
+    IOptionsMonitor<PageCacheOptions> cacheOptions) : ViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync(int minOrder = int.MinValue, int maxOrder = int.MaxValue)
+    public async Task<IViewComponentResult> InvokeAsync(WidgetRegion region, IReadOnlyList<WidgetEntity> draft = null)
     {
-        var widgets = await cache.GetOrCreateAsync(BlogCachePartition.General.ToString(), "widgets", async () =>
+        var widgets = draft ?? await cache.GetOrCreateAsync(BlogCachePartition.General.ToString(), widgetCache.CacheKey, async () =>
         {
             var data = await queryMediator.QueryAsync(new ListWidgetsQuery());
             return data;
-        }, TimeSpan.FromMinutes(int.Parse(configuration["WidgetCacheMinutes"])));
+        }, cacheOptions.CurrentValue.WidgetLifetime);
 
         var filtered = widgets
-            .Where(w => w.IsEnabled && w.DisplayOrder >= minOrder && w.DisplayOrder <= maxOrder)
-            .OrderBy(w => w.DisplayOrder)
+            .Where(w => w.IsEnabled && w.Region == region)
             .ToList();
 
-        return View(filtered);
+        return View("/Pages/Components/Widgets/Default.cshtml", filtered);
     }
 }

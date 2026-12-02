@@ -185,7 +185,7 @@ else
         Categories = await QueryMediator.QueryAsync(new ListCategoriesQuery());
         Tags = await QueryMediator.QueryAsync(new ListTagsQuery());
 
-        var pageNumber = Math.Max(1, p);
+        var pageNumber = Math.Clamp(p, 1, PostQueryExtensions.MaxPageIndex);
         var pageSize = snapshot.ContentSettings.PostListPageSize;
         var result = await QueryMediator.QueryAsync(new SearchPostQuery(
             SearchTerm,
@@ -198,10 +198,10 @@ else
             EndDate.HasValue ? DateTime.SpecifyKind(EndDate.Value.Date, DateTimeKind.Utc) : null,
             ParseSort(Sort)));
 
-        Posts = new PagedResult<PostDigest>(result.Posts, pageNumber, pageSize, result.TotalRows);
-        if (Posts.PageCount > 0 && pageNumber > Posts.PageCount)
+        Posts = new PagedResult<PostDigest>(result.Posts, pageNumber, pageSize, result.TotalRows, PostQueryExtensions.MaxPageIndex);
+        if (p > PostQueryExtensions.MaxPageIndex || (Posts.PageCount > 0 && pageNumber > Posts.PageCount))
         {
-            return Redirect(BuildPageUrl(Posts.PageCount));
+            return Redirect(BuildPageUrl(Math.Max(1, Posts.PageCount)));
         }
 
         return Page();

@@ -64,7 +64,8 @@ public partial class ScheduledPublishServiceTests
                 Assert.Equal(ids, item.Posts.Select(post => post.PostId));
                 return scenario == "handoff-failure" ? Task.FromException(handoffFailure) : Task.CompletedTask;
             });
-        var feature = new PublishScheduledPostCommandHandler(db, new WorkerTimeProvider(cutoff), events.Object,
+        var clock = new WorkerTimeProvider(cutoff);
+        var feature = new PublishScheduledPostCommandHandler(db, clock, events.Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
         var commands = new Mock<ICommandMediator>();
         commands.Setup(m => m.SendAsync(It.IsAny<PublishScheduledPostCommand>(), It.IsAny<CommandMediationSettings>(), It.IsAny<CancellationToken>()))
@@ -72,10 +73,10 @@ public partial class ScheduledPublishServiceTests
         var queries = new Mock<IQueryMediator>();
         var queryCalls = 0;
         queries.Setup(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Interlocked.Increment(ref queryCalls) == 1 ? DateTime.UtcNow.AddMinutes(-1) : DateTime.UtcNow.AddHours(1));
+            .ReturnsAsync(() => Interlocked.Increment(ref queryCalls) == 1 ? cutoff.UtcDateTime.AddMinutes(-1) : cutoff.UtcDateTime.AddHours(1));
         var logger = new SchedulerLogger();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), new BlogConfig());
+        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), new BlogConfig(), clock);
         await worker.StartAsync(ct);
         try
         {
@@ -125,6 +126,6 @@ public partial class ScheduledPublishServiceTests
     private sealed class WorkerTimeProvider(DateTimeOffset cutoff) : TimeProvider
     {
         private int _calls;
-        public override DateTimeOffset GetUtcNow() => _calls++ == 0 ? cutoff : cutoff.AddSeconds(1);
+        public override DateTimeOffset GetUtcNow() => _calls++ < 2 ? cutoff : cutoff.AddSeconds(1);
     }
 }

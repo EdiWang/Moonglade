@@ -7,18 +7,21 @@ using LiteBus.Messaging;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
+using Moonglade.Data.Exporting;
 using Moonglade.Data.PostgreSql;
 using Moonglade.Data.SqlServer;
 using Moonglade.Email;
+using Moonglade.Features.Post;
 using Moonglade.IndexNow.Client;
 using Moonglade.Moderation;
 using Moonglade.Setup;
 using Moonglade.Syndication;
 using Moonglade.Web.Services;
 using Moonglade.Webmention;
+using Moonglade.Widgets;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Encodings.Web;
@@ -36,10 +39,13 @@ public static class ServiceCollectionExtensions
     {
         services.AddMoongladeLiteBus();
         services.AddSingleton<PostCacheInvalidator>();
+        services.AddSingleton<PageCacheInvalidator>();
+        services.AddSingleton<WidgetCacheInvalidator>();
         services.AddSingleton<ThemeCacheInvalidator>();
         services.AddSingleton<AvatarCacheInvalidator>();
         services.AddHttpClient();
         services.AddOptions().AddHttpContextAccessor();
+        services.AddMoongladePageCacheOptions(configuration);
         services.AddMoongladeLocalization();
         services.AddMoongladeControllers();
         services.AddMoongladeRazorPages();
@@ -58,6 +64,18 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeDatabase(configuration);
         services.AddMoongladeInitializers();
         services.AddSingleton<ImageUploadValidator>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddMoongladePageCacheOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<PageCacheOptions>()
+            .Bind(configuration)
+            .Validate(options => options.PostCacheMinutes > 0, "PostCacheMinutes must be a positive integer.")
+            .Validate(options => options.PagesCacheMinutes > 0, "PagesCacheMinutes must be a positive integer.")
+            .Validate(options => options.WidgetCacheMinutes > 0, "WidgetCacheMinutes must be a positive integer.")
+            .ValidateOnStart();
 
         return services;
     }
@@ -92,8 +110,19 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddMoongladeLiteBus(this IServiceCollection services)
     {
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-        assemblies = [.. assemblies.Where(x => x.FullName!.StartsWith("Moonglade"))];
+        var assemblies = new[]
+        {
+            typeof(ListActivityLogsQuery).Assembly,
+            typeof(ListConfigurationsQuery).Assembly,
+            typeof(ExportPageDataCommand).Assembly,
+            typeof(CommentEvent).Assembly,
+            typeof(CreatePostCommand).Assembly,
+            typeof(GetRssStringQuery).Assembly,
+            typeof(GetSiteThemeStyleSheetQuery).Assembly,
+            typeof(Program).Assembly,
+            typeof(ListMentionsQuery).Assembly,
+            typeof(ListWidgetsQuery).Assembly
+        };
 
         services.AddLiteBus(liteBus =>
         {
@@ -146,7 +175,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddMoongladeRazorPages(this IServiceCollection services)
+    public static IServiceCollection AddMoongladeRazorPages(this IServiceCollection services)
     {
         services.AddRazorPages()
             .AddDataAnnotationsLocalization(options =>
@@ -154,7 +183,14 @@ public static class ServiceCollectionExtensions
             .AddRazorPagesOptions(options =>
             {
                 options.Conventions.AddPageRoute("/Admin/Dashboard", "admin");
-                options.Conventions.AuthorizeFolder("/Admin", BlogAuthSchemas.AdministratorPolicy);
+                options.Conventions.AddFolderApplicationModelConvention("/Admin", page =>
+                {
+                    if (!page.HandlerTypeAttributes.OfType<IAuthorizeData>().Any(authorization => authorization.Policy is
+                        BlogAuthSchemas.ContentManagementPolicy or BlogAuthSchemas.CollaboratorSelfServicePolicy))
+                    {
+                        page.EndpointMetadata.Add(new AuthorizeAttribute(BlogAuthSchemas.AdministratorPolicy));
+                    }
+                });
             })
             .AddViewOptions(options =>
             {
@@ -265,13 +301,7 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddMoongladeCommentSubmissionGuard(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<CommentSubmissionGuardOptions>()
-            .Bind(configuration.GetSection(CommentSubmissionGuardOptions.SectionName))
-            .Validate(options => !options.Enabled || options.MinimumElapsedSeconds >= 0, "CommentSubmissionGuard:MinimumElapsedSeconds must be 0 or greater.")
-            .Validate(options => !options.Enabled || options.MaxFormAgeMinutes >= 0, "CommentSubmissionGuard:MaxFormAgeMinutes must be 0 or greater.")
-            .ValidateOnStart();
-
-        services.TryAddSingleton(TimeProvider.System);
+        services.Configure<CommentSubmissionGuardOptions>(configuration.GetSection(CommentSubmissionGuardOptions.SectionName));
         services.AddSingleton<CommentSubmissionGuard>();
 
         return services;
@@ -290,6 +320,7 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeEmail(configuration);
         services.AddIndexNowClient(configuration.GetSection("IndexNow"));
         services.AddScoped<IModerationKeywordProvider, BlogConfigModerationKeywordProvider>();
+        services.AddScoped<WidgetCollectionGate>();
         services.AddContentModerator();
 
         services.AddSingleton<ScheduledPublishWakeUp>();

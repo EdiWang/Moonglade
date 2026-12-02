@@ -1,17 +1,20 @@
-﻿@{
+@{
     var snapshot = ViewData.CaptureSettings(SettingsReader);
+    var draft = ViewData["WidgetPreviewDraft"] as IReadOnlyList<WidgetEntity>;
 }
-@inject IConfiguration Configuration
+@using Moonglade.Data.Entities
+@using Moonglade.Web.Configuration
+@inject IOptionsMonitor<PageCacheOptions> CacheOptions
 
 <aside class="blog-sidebar d-none d-lg-block">
-    @await Component.InvokeAsync("Widgets", new { minOrder = -30, maxOrder = -21 })
+    @await Component.InvokeAsync("Widgets", new { region = WidgetRegion.BeforeProfile, draft })
 
     @if (snapshot.GeneralSettings.WidgetsProfile)
     {
         <partial name="_WidgetsProfile" />
     }
 
-    @await Component.InvokeAsync("Widgets", new { minOrder = -20, maxOrder = -11 })
+    @await Component.InvokeAsync("Widgets", new { region = WidgetRegion.BeforeTags, draft })
 
     @if (snapshot.GeneralSettings.HotTagAmount > 0)
     {
@@ -19,7 +22,7 @@
             <div class="aside-widget p-3 rounded-3 shadow-sm border">
                 <h6 class="card-subtitle mb-3 text-secondary">@SharedLocalizer["Tags"]</h6>
                 <div>
-                    <cache vary-by="@snapshot.GeneralSettings.HotTagAmount" expires-after="@TimeSpan.FromMinutes(int.Parse(Configuration["WidgetCacheMinutes"]!))">
+                    <cache vary-by="@snapshot.GeneralSettings.HotTagAmount" expires-after="@CacheOptions.CurrentValue.WidgetLifetime">
                         <partial name="_WidgetRender" model="@("Tags")" />
                     </cache>
                     <hr />
@@ -32,7 +35,7 @@
         </section>
     }
 
-    @await Component.InvokeAsync("Widgets", new { minOrder = -10, maxOrder = -1 })
+    @await Component.InvokeAsync("Widgets", new { region = WidgetRegion.BeforeCategories, draft })
 
     @if (snapshot.GeneralSettings.WidgetsCategoryList)
     {
@@ -44,14 +47,14 @@
         </section>
     }
 
-    @await Component.InvokeAsync("Widgets", new { minOrder = 0, maxOrder = 999 })
+    @await Component.InvokeAsync("Widgets", new { region = WidgetRegion.AfterCategories, draft })
 
-    @if (snapshot.GeneralSettings.WidgetsSubscriptionButtons)
+    @if (snapshot.FeedSettings.EnableSubscription && snapshot.GeneralSettings.WidgetsSubscriptionButtons)
     {
         <section id="aside-subscription" class="text-center mb-4">
             <a class="btn btn-sm rounded-pill btn-outline-secondary me-2" href="#" data-bs-toggle="modal" data-bs-target="#subscriptionmodal">
                 <i class="bi-rss"></i>
-                RSS / Atom
+                @(snapshot.FeedSettings.FeedType switch { FeedType.Rss => "RSS", FeedType.Atom => "Atom", _ => "RSS / Atom" })
             </a>
 
             @if (snapshot.AdvancedSettings.EnableOpml)
@@ -62,7 +65,9 @@
                 </a>
             }
         </section>
-        <partial name="_SubscriptionModal" />
+        @if (draft is null)
+        {
+            <partial name="_SubscriptionModal" />
+        }
     }
 </aside>
-

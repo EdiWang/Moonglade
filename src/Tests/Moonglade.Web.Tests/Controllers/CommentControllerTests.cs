@@ -122,17 +122,17 @@ public class CommentControllerTests
     }
 
     [Fact]
-    public async Task Create_WhenSubmissionGuardRejectsRequest_ReturnsValidationProblem()
+    public async Task Create_WhenHoneypotIsFilled_ReturnsValidationProblem()
     {
         var controller = CreateController();
         var request = CreateCommentRequest();
-        request.FormRenderedUtc = null;
+        request.Source = "filled";
 
         var result = await controller.Create(Guid.NewGuid(), request);
 
         var problemResult = Assert.IsType<ObjectResult>(result);
         Assert.IsType<ValidationProblemDetails>(problemResult.Value);
-        Assert.True(controller.ModelState.ContainsKey(nameof(CommentRequest.FormRenderedUtc)));
+        Assert.True(controller.ModelState.ContainsKey(nameof(CommentRequest.Source)));
         Assert.Empty(_commandMediator.Commands);
     }
 
@@ -182,7 +182,7 @@ public class CommentControllerTests
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         Assert.False((bool)okResult.Value!.GetType().GetProperty(nameof(CommentSettings.RequireCommentReview))!.GetValue(okResult.Value)!);
-        Assert.True((long)okResult.Value.GetType().GetProperty(nameof(CommentRequest.FormRenderedUtc))!.GetValue(okResult.Value)! > 0);
+        Assert.True((long)okResult.Value.GetType().GetProperty("FormRenderedUtc")!.GetValue(okResult.Value)! > 0);
         var command = _commandMediator.Single<CreateCommentCommand>();
         Assert.Equal(postId, command.PostId);
         Assert.Same(request, command.Payload);
@@ -248,7 +248,7 @@ public class CommentControllerTests
         var controller = new CommentController(
             services.GetRequiredService<ICommandMediator>(), services.GetRequiredService<IQueryMediator>(),
             new MoongladeModeratorService(Mock.Of<IModerationKeywordProvider>()), store.Config,
-            new CommentSubmissionGuard(guardOptions.Object, TimeProvider.System),
+            new CommentSubmissionGuard(guardOptions.Object),
             services.GetRequiredService<IEventMediator>(), Mock.Of<ILogger<CommentController>>())
         {
             ControllerContext = new ControllerContext
@@ -674,7 +674,7 @@ public class CommentControllerTests
             _queryMediator.Object,
             _moderator.Object,
             _blogConfig,
-            new CommentSubmissionGuard(options.Object, TimeProvider.System),
+            new CommentSubmissionGuard(options.Object),
             _eventMediator.Object,
             Mock.Of<ILogger<CommentController>>());
         var httpContext = new DefaultHttpContext();
@@ -712,8 +712,7 @@ public class CommentControllerTests
         Username = "reader",
         Content = "Hello world",
         Email = email,
-        Source = string.Empty,
-        FormRenderedUtc = DateTimeOffset.UtcNow.AddSeconds(-10).ToUnixTimeMilliseconds()
+        Source = string.Empty
     };
 
     private sealed class RecordingCommandMediator : ICommandMediator

@@ -1,4 +1,5 @@
 using LiteBus.Commands.Abstractions;
+using LiteBus.Events.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Page;
@@ -7,7 +8,7 @@ public record DeletePageCommand(Guid Id, bool SoftDelete = false) : ICommand<Ope
 
 public class DeletePageCommandHandler(
     BlogDbContext db,
-    ICommandMediator commandMediator,
+    IEventMediator events,
     ILogger<DeletePageCommandHandler> logger) : ICommandHandler<DeletePageCommand, OperationCode>
 {
     public async Task<OperationCode> HandleAsync(DeletePageCommand request, CancellationToken ct)
@@ -21,15 +22,15 @@ public class DeletePageCommandHandler(
         }
         else
         {
-            if (!string.IsNullOrWhiteSpace(page.CssId))
-            {
-                await commandMediator.SendAsync(new DeleteStyleSheetCommand(new(page.CssId)), ct);
-            }
-
+            var styleSheet = await PageStyleSheet.FindAsync(db, page.CssId, ct);
+            if (styleSheet is not null) db.StyleSheet.Remove(styleSheet);
             db.BlogPage.Remove(page);
         }
 
-        await db.SaveChangesAsync(ct);
+        if (await db.SaveChangesAsync(ct) > 0)
+        {
+            await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
+        }
 
         if (request.SoftDelete)
         {
