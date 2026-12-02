@@ -54,12 +54,14 @@ public class ListPostSegmentQueryHandler(BlogDbContext db) :
         }
 
         var totalRows = await query.CountAsync(ct);
+        if (request.Offset >= totalRows) return ([], totalRows);
 
         var orderedQuery = request.Filter.SortDescending
             ? query.OrderByDescending(p => p.PubDateUtc)
             : query.OrderBy(p => p.PubDateUtc);
 
         var posts = await orderedQuery
+            .ThenBy(p => p.Id)
             .Skip(request.Offset)
             .Take(request.PageSize)
             .SelectToSegment()

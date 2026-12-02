@@ -4,6 +4,8 @@ namespace Moonglade.Features.Post;
 
 public static class PostQueryExtensions
 {
+    public const int MaxPageIndex = 2_000;
+
     public static IQueryable<PostEntity> FilterByStatus(this IQueryable<PostEntity> query, PostStatus status) =>
         status switch
         {

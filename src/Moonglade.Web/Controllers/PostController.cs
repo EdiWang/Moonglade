@@ -23,15 +23,16 @@ public class PostController(
 {
     [HttpGet("list")]
     public async Task<IActionResult> List(
-        [FromQuery][Range(1, int.MaxValue)] int pageIndex = 1,
+        [FromQuery][Range(1, PostQueryExtensions.MaxPageIndex)] int pageIndex = 1,
         [FromQuery][Range(1, 100)] int pageSize = 4,
         [FromQuery] PostFilter filter = null)
     {
         filter ??= new();
         var offset = (pageIndex - 1) * pageSize;
-        var (posts, totalRows) = await queryMediator.QueryAsync(new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
+        var (posts, totalRows) = await queryMediator.QueryAsync(
+            new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
 
-        return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows));
+        return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows, PostQueryExtensions.MaxPageIndex));
     }
 
     [HttpPost("createoredit")]

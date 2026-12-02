@@ -204,6 +204,58 @@ public class PostQueryTests
             p => Assert.Equal("b", p.Slug));
     }
 
+    [Theory]
+    [InlineData(SearchPostSort.Newest)]
+    [InlineData(SearchPostSort.Oldest)]
+    [InlineData(SearchPostSort.TitleAscending)]
+    [InlineData(SearchPostSort.TitleDescending)]
+    public async Task SearchPostQuery_OrdersTiedPostsByIdAcrossPages(SearchPostSort sort)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        await SeedPostsWithTiedSortFieldsAsync(db, ct);
+        var handler = new SearchPostQueryHandler(db);
+        var query = new SearchPostQuery("Azure", PageSize: 1, Sort: sort);
+
+        var first = await handler.HandleAsync(query, ct);
+        var second = await handler.HandleAsync(query with { PageIndex = 2 }, ct);
+
+        Assert.Equal("first", Assert.Single(first.Posts).Slug);
+        Assert.Equal("second", Assert.Single(second.Posts).Slug);
+    }
+
+    [Theory]
+    [InlineData(2, 10)]
+    [InlineData(2_000, 10)]
+    [InlineData(2_000, int.MaxValue)]
+    public async Task SearchPostQuery_PageBeyondTheResults_ReturnsEmptyPageAndFilteredTotal(int pageIndex, int pageSize)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        db.Post.AddRange(
+            CreatePost(Guid.NewGuid(), "azure", PostStatus.Published, DateTime.UtcNow),
+            CreatePost(Guid.NewGuid(), "unrelated", PostStatus.Published, DateTime.UtcNow));
+        await db.SaveChangesAsync(ct);
+
+        var result = await new SearchPostQueryHandler(db)
+            .HandleAsync(new SearchPostQuery("Azure", PageSize: pageSize, PageIndex: pageIndex), ct);
+
+        Assert.Empty(result.Posts);
+        Assert.Equal(1, result.TotalRows);
+    }
+
+    [Fact]
+    public async Task SearchPostQuery_PageAboveLimit_RejectsPageIndex()
+    {
+        using var db = CreateDbContext();
+        var handler = new SearchPostQueryHandler(db);
+
+        var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            handler.HandleAsync(new SearchPostQuery("Azure", PageIndex: 2_001), TestContext.Current.CancellationToken));
+
+        Assert.Equal(nameof(SearchPostQuery.PageIndex), exception.ParamName);
+    }
+
     [Fact]
     public async Task SearchPostQuery_FiltersByCategoryTagLanguageAndDate()
     {
@@ -294,6 +346,24 @@ public class PostQueryTests
             p => Assert.Equal("new", p.Slug));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListPostSegmentQuery_OrdersTiedPostsByIdAcrossPages(bool sortDescending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        await SeedPostsWithTiedSortFieldsAsync(db, ct);
+        var handler = new ListPostSegmentQueryHandler(db);
+        var filter = new PostFilter(SortDescending: sortDescending);
+
+        var (first, _) = await handler.HandleAsync(new ListPostSegmentQuery(PostStatus.Published, 0, 1, filter), ct);
+        var (second, _) = await handler.HandleAsync(new ListPostSegmentQuery(PostStatus.Published, 1, 1, filter), ct);
+
+        Assert.Equal("first", Assert.Single(first).Slug);
+        Assert.Equal("second", Assert.Single(second).Slug);
+    }
+
     [Fact]
     public async Task GetPostBySlugQuery_ReturnsOnlyPublishedNotDeletedPost()
     {
@@ -372,6 +442,15 @@ public class PostQueryTests
         Assert.Contains(result, a => a.Year == 2024 && a.Month == 1 && a.Count == 2);
         Assert.Contains(result, a => a.Year == 2024 && a.Month == 2 && a.Count == 1);
         Assert.Equal(2, result.Count);
+    }
+
+    private static async Task SeedPostsWithTiedSortFieldsAsync(BlogDbContext db, CancellationToken ct)
+    {
+        var published = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        db.Post.AddRange(
+            CreatePost(Guid.Parse("00000000-0000-0000-0000-000000000002"), "second", PostStatus.Published, published, title: "Azure"),
+            CreatePost(Guid.Parse("00000000-0000-0000-0000-000000000001"), "first", PostStatus.Published, published, title: "Azure"));
+        await db.SaveChangesAsync(ct);
     }
 
     private static PostEntity CreatePost(
