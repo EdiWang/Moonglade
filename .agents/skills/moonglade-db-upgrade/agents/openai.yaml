@@ -1,0 +1,4 @@
+interface:
+  display_name: "Moonglade Database Upgrade"
+  short_description: "Verify PostgreSQL and SQL Server migrations"
+  default_prompt: "Use $moonglade-db-upgrade to verify this Moonglade migration on both providers."
