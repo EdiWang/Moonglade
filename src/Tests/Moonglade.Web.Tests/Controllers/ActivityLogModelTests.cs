@@ -58,6 +58,8 @@ public partial class ActivityLogModelTests
             ("account.profile.updated", "Account", "Account profile updated"),
             ("account.password.updated", "Account", "Account password updated"),
             ("account.authenticator.reset", "Account", "Account authenticator reset"),
+            ("account.signed-in", "Account", "Account signed in"),
+            ("account.signed-out", "Account", "Account signed out"),
             ("account.collaborator.created", "Account", "Collaborator account created"),
             ("account.collaborator.email.changed", "Account", "Collaborator email changed"),
             ("account.collaborator.password.reset", "Account", "Collaborator password reset"),

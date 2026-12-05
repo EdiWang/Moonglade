@@ -10,6 +10,11 @@ namespace Moonglade.Auth;
 public sealed class LocalAccountCookieEvents(LocalAccountStore accounts, IOptions<AuthenticationSettings> options, BlogDbContext db)
     : CookieAuthenticationEvents
 {
+    public override Task SignedIn(CookieSignedInContext context) =>
+        context.Properties.GetParameter<bool>(LocalAccountSession.NewSessionParameter)
+            ? context.Options.Events.SignedIn(context)
+            : base.SignedIn(context);
+
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         var principal = context.Principal;

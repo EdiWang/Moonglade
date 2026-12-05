@@ -1935,6 +1935,8 @@
   <data name="Account authenticator reset" xml:space="preserve">
     <value>Authentification du compte réinitialisée</value>
   </data>
+  <data name="Account signed in" xml:space="preserve"><value>Connexion au compte</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>Déconnexion du compte</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>Profil du compte mis à jour</value>
   </data>

@@ -2,12 +2,14 @@
 
 using LiteBus.Commands.Abstractions;
 using Moonglade.ActivityLog;
+using System.Security.Claims;
 
 namespace Moonglade.Web.Services;
 
 internal enum ActivityLogDispatchSource
 {
     Controller,
+    Authentication,
     PostSave,
     ScheduledPublication
 }
@@ -21,14 +23,15 @@ internal static class ActivityLogDispatcher
         string eventKey,
         string? targetDisplayName,
         IReadOnlyDictionary<string, object?>? details = null,
-        string? targetId = null) =>
+        string? targetId = null,
+        ClaimsPrincipal? principal = null) =>
         SendAsync(
             commandMediator,
             logger,
             eventKey,
             () =>
             {
-                var actor = ActivityActor.FromPrincipal(context.User);
+                var actor = ActivityActor.FromPrincipal(principal ?? context.User);
                 return new CreateActivityLogCommand(
                     eventKey,
                     actor.Kind,
@@ -39,7 +42,7 @@ internal static class ActivityLogDispatcher
                     context.Connection.RemoteIpAddress?.ToString(),
                     context.Request.Headers.UserAgent.ToString()) { ActorAccountId = actor.AccountId };
             },
-            ActivityLogDispatchSource.Controller,
+            principal is null ? ActivityLogDispatchSource.Controller : ActivityLogDispatchSource.Authentication,
             context.TraceIdentifier);
 
     public static async Task SendAsync(
@@ -63,6 +66,11 @@ internal static class ActivityLogDispatcher
                 case ActivityLogDispatchSource.Controller:
                     logger.LogError(
                         "Changes saved, but activity logging failed for {EventKey}. Failure type: {FailureType}. Trace identifier: {TraceIdentifier}",
+                        safeEventKey, exception.GetType().Name, traceIdentifier);
+                    break;
+                case ActivityLogDispatchSource.Authentication:
+                    logger.LogError(
+                        "Account session activity logging failed for {EventKey}. Failure type: {FailureType}. Trace identifier: {TraceIdentifier}",
                         safeEventKey, exception.GetType().Name, traceIdentifier);
                     break;
                 case ActivityLogDispatchSource.PostSave:

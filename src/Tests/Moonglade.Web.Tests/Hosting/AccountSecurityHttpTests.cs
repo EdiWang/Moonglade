@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Moonglade.ActivityLog;
 using Moonglade.Auth;
+using Moonglade.Data.Entities;
 using Moonglade.Web.Tests.TestSupport;
 using System.Net;
 using System.Net.Http.Json;
@@ -12,6 +14,57 @@ namespace Moonglade.Web.Tests.Hosting;
 
 public partial class AccountSecurityHttpTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignInAndSignOut_RecordOnlySuccessfulSessionActions(bool auditFails)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await LocalAccountHttpFixture.CreateAsync();
+        fixture.Store.PersistActivityLogs = true;
+        if (auditFails) fixture.Store.ActivityLogFailure = new InvalidOperationException("Audit unavailable");
+        var account = await InitializeAsync(fixture);
+        var path = "/auth/signin";
+        var token = await fixture.FormTokenAsync(path);
+        using var invalid = await fixture.SendAsync(HttpMethod.Post, path, new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["Email"] = account.Email, ["Password"] = "WrongPassword123!" }), token);
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
+        Assert.Empty(fixture.Store.Commands);
+
+        using var signedIn = await fixture.SendAsync(HttpMethod.Post, path, new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["Email"] = account.Email, ["Password"] = LocalAccountPageFixture.Password }), token);
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        using var authorized = await fixture.SendAsync(HttpMethod.Get, "/admin/probe");
+        Assert.Equal(HttpStatusCode.OK, authorized.StatusCode);
+
+        using var signedOut = await fixture.SendAsync(HttpMethod.Get, "/auth/signout");
+        Assert.Equal(HttpStatusCode.Redirect, signedOut.StatusCode);
+        using var anonymousSignOut = await fixture.SendAsync(HttpMethod.Get, "/auth/signout");
+        Assert.Equal(HttpStatusCode.Redirect, anonymousSignOut.StatusCode);
+        using var denied = await fixture.SendAsync(HttpMethod.Get, "/admin/probe");
+        Assert.Equal(HttpStatusCode.Redirect, denied.StatusCode);
+
+        var expected = new[] { ActivityEvents.AccountSignedIn, ActivityEvents.AccountSignedOut };
+        var attempts = fixture.Store.Commands.OfType<CreateActivityLogCommand>().ToArray();
+        Assert.Equal(expected, attempts.Select(activity => activity.EventKey));
+        var logs = await fixture.Store.Db.ActivityLog.AsNoTracking().OrderBy(row => row.Id).ToListAsync(ct);
+        if (auditFails)
+        {
+            Assert.Empty(logs);
+            return;
+        }
+
+        Assert.Equal(expected, logs.Select(row => row.EventKey));
+        Assert.All(logs, row =>
+        {
+            Assert.Equal(account.Id, row.ActorAccountId);
+            Assert.Equal(ActivityActorKind.Administrator, row.ActorKind);
+            Assert.Equal(fixture.RemoteIpAddress.ToString(), row.IpAddress);
+            Assert.Equal(fixture.UserAgent, row.UserAgent);
+            Assert.Null(row.Details);
+        });
+    }
+
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
@@ -58,6 +111,7 @@ public partial class AccountSecurityHttpTests
         using var admin = await fixture.SendAsync(HttpMethod.Get, "/admin/probe");
         Assert.Equal(HttpStatusCode.Redirect, admin.StatusCode);
         Assert.Contains("/auth/signin", admin.Headers.Location!.OriginalString);
+        Assert.Empty(fixture.Store.Commands.OfType<CreateActivityLogCommand>());
     }
 
     [Theory]

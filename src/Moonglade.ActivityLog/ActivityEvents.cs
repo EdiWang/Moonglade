@@ -53,6 +53,8 @@ public static class ActivityEvents
     public const string AccountProfileUpdated = "account.profile.updated";
     public const string SettingsPasswordUpdated = "account.password.updated";
     public const string SettingsAuthenticatorReset = "account.authenticator.reset";
+    public const string AccountSignedIn = "account.signed-in";
+    public const string AccountSignedOut = "account.signed-out";
     public const string CollaboratorCreated = "account.collaborator.created";
     public const string CollaboratorEmailChanged = "account.collaborator.email.changed";
     public const string CollaboratorPasswordReset = "account.collaborator.password.reset";
@@ -117,6 +119,8 @@ public static class ActivityEvents
         Define(AccountProfileUpdated, "Account", "Account profile updated"),
         Define(SettingsPasswordUpdated, "Account", "Account password updated", "Username"),
         Define(SettingsAuthenticatorReset, "Account", "Account authenticator reset", "Username"),
+        Define(AccountSignedIn, "Account", "Account signed in"),
+        Define(AccountSignedOut, "Account", "Account signed out"),
         Define(CollaboratorCreated, "Account", "Collaborator account created"),
         Define(CollaboratorEmailChanged, "Account", "Collaborator email changed"),
         Define(CollaboratorPasswordReset, "Account", "Collaborator password reset"),

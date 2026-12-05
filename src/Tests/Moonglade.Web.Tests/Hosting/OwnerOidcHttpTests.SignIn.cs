@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Moonglade.ActivityLog;
 using Moonglade.Auth;
 using Moonglade.Auth.Oidc;
 using Moonglade.Web.Tests.TestSupport;
@@ -44,6 +45,13 @@ public partial class OwnerOidcHttpTests
         using var nextChallenge = await ChallengeSignInAsync(fixture);
         Assert.Equal(HttpStatusCode.Redirect, nextChallenge.StatusCode);
         Assert.Equal("login", QueryHelpers.ParseQuery(nextChallenge.Headers.Location!.Query)["prompt"].ToString());
+        var activities = fixture.Store.Commands.OfType<CreateActivityLogCommand>().ToArray();
+        Assert.Equal([ActivityEvents.AccountSignedIn, ActivityEvents.AccountSignedOut], activities.Select(command => command.EventKey));
+        Assert.All(activities, command =>
+        {
+            Assert.Equal(owner.Id, command.ActorAccountId);
+            Assert.Null(command.Details);
+        });
     }
 
     [Theory]
@@ -98,6 +106,7 @@ public partial class OwnerOidcHttpTests
         Assert.Equal(HttpStatusCode.Redirect, admin.StatusCode);
         Assert.Equal(owner, await fixture.Store.Accounts.ReadAsync(ct));
         Assert.Equal(scenario is "subject" or "issuer" ? 1 : 0, provider.Exchanges);
+        Assert.Empty(fixture.Store.Commands.OfType<CreateActivityLogCommand>());
     }
 
     [Theory]

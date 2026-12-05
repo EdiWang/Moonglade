@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -150,8 +149,7 @@ public class SetupAccountModel(
         await HttpContext.SignOutAsync(BlogAuthSchemas.InitialAccountSetup);
         await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
         await HttpContext.SignOutAsync(BlogAuthSchemas.LocalAccountTwoFactor);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            LocalAccountPrincipal.Create(account, CookieAuthenticationDefaults.AuthenticationScheme));
+        await HttpContext.SignInNewSessionAsync(LocalAccountPrincipal.Create(account, BlogAuthSchemas.Local));
         return RedirectToPage("/Index");
     }
 }

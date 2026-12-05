@@ -1,10 +1,12 @@
 using Edi.AspNetCore.Utils.Filters;
 using Edi.PasswordGenerator;
 using LiteBus.Commands;
+using LiteBus.Commands.Abstractions;
 using LiteBus.Events;
 using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
 using LiteBus.Queries;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -314,7 +316,7 @@ public static class ServiceCollectionExtensions
         services.AddSyndication()
                 .AddInMemoryCacheAside()
                 .AddBlogConfig()
-                .AddBlogAuthentication(configuration)
+                .AddMoongladeAuthentication(configuration)
                 .AddImageStorage(configuration);
 
         services.AddMoongladeEmail(configuration);
@@ -333,6 +335,21 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CannonService>();
         services.AddHostedService(sp => sp.GetRequiredService<CannonService>());
 
+        return services;
+    }
+
+    public static IServiceCollection AddMoongladeAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddBlogAuthentication(configuration);
+        services.Configure<CookieAuthenticationOptions>(BlogAuthSchemas.Local, options =>
+            options.Events.OnSignedIn = static context =>
+            {
+                var requestServices = context.HttpContext.RequestServices;
+                return ActivityLogDispatcher.SendForRequestAsync(
+                    requestServices.GetRequiredService<ICommandMediator>(),
+                    requestServices.GetRequiredService<ILogger<LocalAccountCookieEvents>>(),
+                    context.HttpContext, ActivityEvents.AccountSignedIn, null, principal: context.Principal);
+            });
         return services;
     }
 

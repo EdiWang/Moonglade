@@ -2038,6 +2038,8 @@
     <value>更改会唤醒定时发布任务。已经开始的发布不会被取消。</value>
   </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>账户验证器已重置</value></data>
+  <data name="Account signed in" xml:space="preserve"><value>账号已登录</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>账号已登出</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>账户资料已更新</value>
   </data>

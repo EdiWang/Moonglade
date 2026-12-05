@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using LiteBus.Commands.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moonglade.Auth;
 using Moonglade.Web.Controllers;
 using Moq;
@@ -83,7 +85,7 @@ public class AuthControllerTests
 
     private static AuthController CreateController(Action<DefaultHttpContext>? configure = null)
     {
-        var controller = new AuthController();
+        var controller = new AuthController(Mock.Of<ICommandMediator>(), NullLogger<AuthController>.Instance);
 
         var httpContext = new DefaultHttpContext();
         configure?.Invoke(httpContext);

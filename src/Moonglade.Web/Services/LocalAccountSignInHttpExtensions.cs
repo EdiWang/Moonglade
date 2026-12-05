@@ -15,7 +15,11 @@ internal static class LocalAccountSignInHttpExtensions
             LocalAccountSignInStep.Complete => (BlogAuthSchemas.Local, account.IsOwner ? "/Admin/Dashboard" : "/Admin/Post"),
             _ => throw new ArgumentOutOfRangeException(nameof(step), step, null)
         };
-        await context.SignInAsync(scheme, LocalAccountPrincipal.Create(account, scheme));
+        var principal = LocalAccountPrincipal.Create(account, scheme);
+        if (step == LocalAccountSignInStep.Complete)
+            await context.SignInNewSessionAsync(principal);
+        else
+            await context.SignInAsync(scheme, principal);
         return page;
     }
 }
