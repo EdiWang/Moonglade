@@ -5,6 +5,13 @@
     ViewBag.AdminBackUrl = Url.Page("/Admin/LocalAccount");
 }
 
+@section scripts {
+    @if (Model.Settings is not null && Model.Pending is null && !Model.CanReuseProof)
+    {
+        <script type="module" src="~/js/app/admin.owner-oidc.mjs" asp-append-version="true"></script>
+    }
+}
+
 <div class="admin-settings-page">
     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
     @if (Model.Failed)
@@ -77,71 +84,100 @@
         <div class="mb-3">
             <label for="ClientSecret" class="form-label">@SharedLocalizer["Client secret"]</label>
             <input id="ClientSecret" name="ClientSecret" type="password" class="form-control"
-                   autocomplete="new-password" maxlength="4000" required="@(Model.Settings is null)" />
+                   autocomplete="new-password" maxlength="4000" required="@(Model.Settings is null || Model.ReenterClientSecret)" />
             @if (Model.Settings is not null)
             {
-                <div class="form-text">@SharedLocalizer["Leave blank to keep the saved secret."]</div>
+                <div class="form-text">@SharedLocalizer[Model.ReenterClientSecret ? "Enter a client secret for this provider." : "Leave blank to keep the saved secret."]</div>
             }
         </div>
         <div class="mb-3">
             <label for="OidcCallbackUrl" class="form-label">@SharedLocalizer["Redirect URI"]</label>
             <input id="OidcCallbackUrl" class="form-control" value="@Model.CallbackUrl" readonly />
         </div>
-        @if (Model.Settings is not null)
-        {
-            <div class="mb-3">
-                <label for="CurrentPassword" class="form-label">@SharedLocalizer["Current password"]</label>
-                <input id="CurrentPassword" name="CurrentPassword" type="password" class="form-control" autocomplete="current-password" required />
-            </div>
-            @if (Model.RequireTotp)
-            {
-                <div class="mb-3">
-                    <label for="AuthenticatorCode" class="form-label">@SharedLocalizer["Authenticator code"]</label>
-                    <input id="AuthenticatorCode" name="AuthenticatorCode" class="form-control" autocomplete="one-time-code"
-                           inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required />
-                </div>
-            }
-        }
         <div class="d-flex flex-wrap gap-2">
-            <button type="submit" class="btn btn-outline-accent">@SharedLocalizer[Model.Settings is null ? "Continue" : "Save"]</button>
-            @if (Model.Settings is null)
-            {
-                <a asp-page="/Admin/LocalAccount" class="btn btn-outline-secondary">@SharedLocalizer["Cancel"]</a>
-            }
             @if (Model.Settings is { } current)
             {
+                <button type="submit" class="btn btn-outline-accent" data-oidc-verify aria-haspopup="dialog"
+                        aria-controls="verifyOidcChangeModal">@SharedLocalizer["Save"]</button>
                 @if (current.AccountLabel is not null)
                 {
-                    <button asp-page-handler="Manage" formnovalidate type="submit" name="operation" value="unbind"
-                            class="btn btn-outline-secondary">@SharedLocalizer["Unbind account"]</button>
+                    <button form="oidc-unbind-form" type="submit" class="btn btn-outline-secondary" data-oidc-verify
+                            aria-haspopup="dialog" aria-controls="verifyOidcChangeModal">@SharedLocalizer["Unbind account"]</button>
                 }
+                <button type="button" class="btn btn-outline-danger ms-auto" aria-haspopup="dialog"
+                        data-bs-toggle="modal" data-bs-target="#deleteOidcProviderModal">@SharedLocalizer["Delete provider"]</button>
+            }
+            else
+            {
+                <button type="submit" class="btn btn-outline-accent">@SharedLocalizer["Continue"]</button>
+                <a asp-page="/Admin/LocalAccount" class="btn btn-outline-secondary">@SharedLocalizer["Cancel"]</a>
             }
         </div>
-        @if (Model.Settings is not null)
-        {
-            <button type="button" class="btn btn-outline-danger mt-3" aria-haspopup="dialog"
-                    data-bs-toggle="modal" data-bs-target="#deleteOidcProviderModal">@SharedLocalizer["Delete provider"]</button>
-        }
     </form>
-    @if (Model.Settings is not null)
+    @if (Model.Settings is { } settings)
     {
+        @if (settings.AccountLabel is not null)
+        {
+            <form id="oidc-unbind-form" method="post" asp-page-handler="Manage" asp-route-operation="unbind">
+                <input asp-for="Revision" type="hidden" id="UnbindRevision" />
+            </form>
+        }
+        <div class="modal fade" id="verifyOidcChangeModal" tabindex="-1" aria-labelledby="verifyOidcChangeTitle" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="verifyOidcChangeTitle">@SharedLocalizer["Verify your identity"]</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (Model.IsTotpEnabled)
+                        {
+                            <label for="OidcChangeCode" class="form-label">@SharedLocalizer["Authenticator code"]</label>
+                            <input id="OidcChangeCode" name="AuthenticatorCode" class="form-control" autocomplete="one-time-code"
+                                   inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required />
+                        }
+                        else
+                        {
+                            <label for="OidcChangePassword" class="form-label">@SharedLocalizer["Current password"]</label>
+                            <input id="OidcChangePassword" name="CurrentPassword" type="password" class="form-control"
+                                   autocomplete="current-password" required />
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
+                        <button type="submit" class="btn btn-outline-accent">@SharedLocalizer["Verify"]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="modal fade" id="deleteOidcProviderModal" tabindex="-1" aria-labelledby="deleteOidcProviderTitle"
              aria-describedby="deleteOidcProviderDescription" aria-hidden="true">
             <div class="modal-dialog">
-                <div class="modal-content">
+                <form class="modal-content" method="post" asp-page-handler="Manage" asp-route-operation="delete">
+                    <input asp-for="Revision" type="hidden" id="DeleteRevision" />
                     <div class="modal-header">
                         <h5 class="modal-title" id="deleteOidcProviderTitle">@SharedLocalizer["Delete provider"]</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
                     </div>
-                    <div class="modal-body" id="deleteOidcProviderDescription">
-                        @SharedLocalizer["Delete the provider configuration and its account binding."]
+                    <div class="modal-body">
+                        <p id="deleteOidcProviderDescription">@SharedLocalizer["Delete the provider configuration and its account binding."]</p>
+                        <div class="@(Model.RequireTotp ? "mb-3" : null)">
+                            <label for="OidcDeletePassword" class="form-label">@SharedLocalizer["Current password"]</label>
+                            <input id="OidcDeletePassword" name="CurrentPassword" type="password" class="form-control"
+                                   autocomplete="current-password" required />
+                        </div>
+                        @if (Model.RequireTotp)
+                        {
+                            <label for="OidcDeleteCode" class="form-label">@SharedLocalizer["Authenticator code"]</label>
+                            <input id="OidcDeleteCode" name="AuthenticatorCode" class="form-control" autocomplete="one-time-code"
+                                   inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required />
+                        }
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                        <button asp-page-handler="Manage" asp-route-operation="delete" form="oidc-settings-form" formnovalidate
-                                type="submit" name="ConfirmDelete" value="true" class="btn btn-outline-danger">@SharedLocalizer["Delete provider"]</button>
+                        <button type="submit" name="ConfirmDelete" value="true" class="btn btn-outline-danger">@SharedLocalizer["Delete provider"]</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     }

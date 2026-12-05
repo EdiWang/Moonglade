@@ -45,6 +45,8 @@ Data Protection stores keys in `DataProtectionKeys` (`data_protection_keys` on P
 
 Under **Account Settings → Third-party sign-in**, configure one public HTTPS OpenID Connect provider, register the site's `/signin-oidc` callback, and confirm the owner binding. Choose a provider that honors `prompt=login` for reauthentication on each sign-in. A bound identity can sign in as the owner. Unbinding the account or deleting the provider revokes its Moonglade sessions. Unbinding retains the provider configuration for binding another identity.
 
+When saving changes to an existing provider or unbinding its account, enter your authenticator code in the verification dialog. If you haven't enrolled an authenticator, enter your current password.
+
 Preserve the key table when backing up or restoring the database. It also holds the keys needed to decrypt the OIDC client secret under `Moonglade.OidcCredentials`. If the OIDC key is lost, save the client secret again in Account Settings. Restrict database and backup access and use encryption at rest to protect the stored keys.
 
 ## Comments

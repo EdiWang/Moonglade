@@ -2389,4 +2389,5 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>共同編集者アカウントを無効にしました</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>共同編集者アカウントを有効にしました</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>共同編集者アカウントを削除しました</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>本人確認に失敗しました。もう一度お試しください。</value></data>
 </root>

@@ -2389,4 +2389,5 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>Konto für Mitwirkende deaktiviert</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>Konto für Mitwirkende aktiviert</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>Konto für Mitwirkende gelöscht</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>Die Identitätsprüfung ist fehlgeschlagen. Versuchen Sie es erneut.</value></data>
 </root>

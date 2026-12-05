@@ -2389,4 +2389,5 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>已停用協同編輯帳號</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>已啟用協同編輯帳號</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>已刪除協同編輯帳號</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>身分驗證失敗，請再試一次。</value></data>
 </root>
