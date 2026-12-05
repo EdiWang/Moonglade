@@ -50,6 +50,7 @@
 
 .admin-activity-table tbody tr {
     cursor: pointer;
+    font-size: 0.9rem;
 }
 
 .activity-log-select {
