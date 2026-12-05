@@ -1470,7 +1470,7 @@
   <data name="Delete {0} mentions?" xml:space="preserve">
     <value>{0} 件のメンションを削除しますか？</value>
   </data>
-  <data name="Delete tag" xml:space="preserve">
+  <data name="Delete Tag" xml:space="preserve">
     <value>タグを削除</value>
   </data>
   <data name="Delete this mention?" xml:space="preserve">

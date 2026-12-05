@@ -3,15 +3,16 @@ import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
 import { getLocalizedString } from './utils.module.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
+import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 
 Alpine.data('tagManager', () => ({
     tags: [],
     isLoading: true,
     isSaving: false,
-    isConfirmingDelete: false,
     saveError: '',
     tagFilter: '',
     editCanvas: null,
+    editTrigger: null,
     selectedTag: null,
     tagName: '',
 
@@ -75,27 +76,52 @@ Alpine.data('tagManager', () => ({
     },
 
     editTag(tag, trigger) {
+        this.editTrigger = trigger;
         this.selectedTag = tag;
         this.tagName = tag?.displayName ?? '';
-        this.isConfirmingDelete = false;
         this.saveError = '';
         this.editCanvas.show(trigger);
     },
 
-    get deleteMessage() {
-        return getLocalizedString('confirmDelete').replace('{tag}', () => this.selectedTag?.displayName ?? '');
-    },
+    async confirmDelete() {
+        const tag = this.selectedTag;
+        const canvas = this.$refs.editTagCanvas;
+        if (!tag || this.isSaving || !canvas.classList.contains('show') || canvas.classList.contains('hiding')) return;
 
-    confirmDelete() {
-        this.isConfirmingDelete = true;
-        this.saveError = '';
-        this.$nextTick(() => this.$refs.cancelDeleteButton.focus());
-    },
+        const modal = document.getElementById('adminSharedModal');
+        await new Promise(resolve => {
+            canvas.addEventListener('hidden.bs.offcanvas', resolve, { once: true });
+            this.editCanvas.hide();
+        });
 
-    cancelDelete() {
-        this.isConfirmingDelete = false;
-        this.saveError = '';
-        this.$nextTick(() => this.$refs.deleteTagButton.focus());
+        let shown = false;
+        let confirmed = false;
+        const shouldDelete = await new Promise(resolve => {
+            modal.addEventListener('shown.bs.modal', () => {
+                shown = true;
+                modal.querySelector('.modal-footer [data-bs-dismiss="modal"]').focus();
+            }, { once: true });
+            modal.addEventListener('hidden.bs.modal', () => resolve(confirmed), { once: true });
+
+            showConfirmModal({
+                title: getLocalizedString('confirmDeleteTitle'),
+                body: escapeHtml(getLocalizedString('confirmDelete').replace('{tag}', () => tag.displayName)),
+                confirmText: getLocalizedString('delete'),
+                onConfirm: () => {
+                    if (!shown) return;
+                    confirmed = true;
+                    hideConfirmModal();
+                }
+            });
+        });
+
+        if (shouldDelete && await this.saveTag(`/api/tags/${tag.id}`, 'DELETE', 'tagDeleted')) {
+            this.$refs.tagFilter.focus();
+            return;
+        }
+
+        canvas.addEventListener('shown.bs.offcanvas', () => this.$refs.deleteTagButton.focus(), { once: true });
+        this.editCanvas.show(this.editTrigger);
     },
 
     async handleSubmit() {
@@ -108,14 +134,9 @@ Alpine.data('tagManager', () => ({
             return;
         }
 
-        await this.saveTag(tag ? `/api/tags/${tag.id}` : '/api/tags',
+        const saved = await this.saveTag(tag ? `/api/tags/${tag.id}` : '/api/tags',
             tag ? 'PUT' : 'POST', tag ? 'tagUpdated' : 'tagAdded', tagName);
-    },
-
-    async deleteTag() {
-        if (this.isSaving || !this.selectedTag || !this.isConfirmingDelete) return;
-
-        await this.saveTag(`/api/tags/${this.selectedTag.id}`, 'DELETE', 'tagDeleted');
+        if (saved) this.editCanvas.hide();
     },
 
     async saveTag(uri, method, messageKey, tagName) {
@@ -124,10 +145,11 @@ Alpine.data('tagManager', () => ({
         try {
             await fetch2(uri, method, tagName);
             await this.loadTags();
-            this.editCanvas.hide();
             success(getLocalizedString(messageKey));
+            return true;
         } catch (err) {
             this.saveError = err.message ?? String(err);
+            return false;
         } finally {
             this.isSaving = false;
         }
