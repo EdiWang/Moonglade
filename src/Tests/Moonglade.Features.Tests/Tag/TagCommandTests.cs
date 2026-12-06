@@ -191,6 +191,57 @@ public class TagCommandTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnlinkTagPostCommand_RemovesOnlyRequestedLinkAndPublishesOnce(bool failAfterCommit)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var commitFailure = new FailAfterCommitInterceptor();
+        await using var db = CreateRelationalDbContext(connection, commitFailure);
+        await db.Database.EnsureCreatedAsync(ct);
+
+        var tag = new TagEntity { DisplayName = "Selected", NormalizedName = "selected" };
+        var otherTag = new TagEntity { DisplayName = "Other", NormalizedName = "other" };
+        var published = CreatePostEntity(Guid.NewGuid());
+        published.Tags.Add(tag);
+        published.Tags.Add(otherTag);
+        var recycledDraft = CreatePostEntity(Guid.NewGuid());
+        recycledDraft.Title = "Draft";
+        recycledDraft.PostStatus = PostStatus.Draft;
+        recycledDraft.IsDeleted = true;
+        recycledDraft.Tags.Add(tag);
+        db.Post.AddRange(published, recycledDraft);
+        await db.SaveChangesAsync(ct);
+
+        var queryHandler = new ListTagPostsQueryHandler(db);
+        var query = new ListTagPostsQuery(tag.Id);
+        var draftListItem = new TagPost(recycledDraft.Id, "Draft", null);
+        var publishedListItem = new TagPost(published.Id, "Test Post", published.RouteLink);
+        Assert.Equal([draftListItem, publishedListItem],
+            await queryHandler.HandleAsync(query, ct));
+
+        commitFailure.Enabled = failAfterCommit;
+        var events = new Mock<IEventMediator>(MockBehavior.Strict);
+        events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None))
+            .Callback(() => Assert.Null(db.Database.CurrentTransaction))
+            .Returns(Task.CompletedTask);
+        var handler = new UnlinkTagPostCommandHandler(db, events.Object);
+        var command = new UnlinkTagPostCommand(tag.Id, published.Id);
+
+        await handler.HandleAsync(command, ct);
+        await handler.HandleAsync(command, ct);
+
+        Assert.Equal(draftListItem, Assert.Single(await queryHandler.HandleAsync(query, ct)));
+        Assert.Equal(publishedListItem,
+            Assert.Single(await queryHandler.HandleAsync(new ListTagPostsQuery(otherTag.Id), ct)));
+        Assert.Equal(2, await db.Tag.CountAsync(ct));
+        Assert.Equal(2, await db.Post.CountAsync(ct));
+        events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Once);
+    }
+
     private static BlogDbContext CreateRelationalDbContext(SqliteConnection connection, params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()

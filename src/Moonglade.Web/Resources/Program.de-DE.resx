@@ -2392,4 +2392,16 @@
   <data name="Collaborator account enabled" xml:space="preserve"><value>Konto für Mitwirkende aktiviert</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>Konto für Mitwirkende gelöscht</value></data>
   <data name="Identity verification failed. Try again." xml:space="preserve"><value>Die Identitätsprüfung ist fehlgeschlagen. Versuchen Sie es erneut.</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>Beiträge konnten nicht geladen werden.</value>
+  </data>
+  <data name="Could not remove the tag from this post." xml:space="preserve">
+    <value>Das Tag konnte nicht von diesem Beitrag entfernt werden.</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>Tag von {0} entfernen</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>Mit diesem Tag sind keine Beiträge verknüpft.</value>
+  </data>
 </root>

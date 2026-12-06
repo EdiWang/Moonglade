@@ -1,0 +1,12 @@
+@media (hover: hover) and (pointer: fine) {
+    .tag-post-unlink {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .tag-post-link:is(:hover, :focus-visible) + .tag-post-unlink,
+    .tag-post-unlink:is(:hover, :focus-visible) {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}

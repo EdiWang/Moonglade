@@ -14,6 +14,9 @@
      data-tag-updated="@SharedLocalizer["Tag updated"]"
      data-tag-deleted="@SharedLocalizer["Tag deleted"]"
      data-tag-added="@SharedLocalizer["Tag added"]"
+     data-load-posts-error="@SharedLocalizer["Could not load posts."]"
+     data-unlink-post-error="@SharedLocalizer["Could not remove the tag from this post."]"
+     data-unlink-post-label="@SharedLocalizer["Remove tag from {0}", "{post}"]"
      data-confirm-delete-title="@SharedLocalizer["Confirm Delete"]"
      data-delete="@SharedLocalizer["Delete"]"
      data-confirm-delete="@SharedLocalizer["Are you sure you want to delete \"{0}\"?", "{tag}"]">
@@ -120,6 +123,30 @@
                 </div>
             </div>
         </form>
+        <section x-show="selectedTag" class="mt-4" aria-labelledby="tag-posts-heading">
+            <h6 id="tag-posts-heading" x-ref="tagPostsHeading" tabindex="-1">@SharedLocalizer["Posts"]</h6>
+            <p x-show="isLoadingPosts" class="text-body-secondary small mb-0" role="status">
+                @SharedLocalizer["Loading posts..."]
+            </p>
+            <p x-show="postsError" x-text="postsError" class="alert alert-danger py-2" role="alert"></p>
+            <p x-show="tagPosts?.length === 0" class="text-body-secondary small mb-0" role="status">
+                @SharedLocalizer["No posts are linked to this tag."]
+            </p>
+            <ul x-show="tagPosts?.length" class="list-group list-group-flush" role="list">
+                <template x-for="post in tagPosts ?? []" :key="post.id">
+                    <li class="list-group-item d-flex align-items-center px-0">
+                        <a class="tag-post-link flex-grow-1 pe-2 text-break" :href="post.url" target="_blank" rel="noopener" x-text="post.title"></a>
+                        <button type="button"
+                                class="tag-post-unlink btn btn-sm btn-outline-danger flex-shrink-0 p-1 lh-1"
+                                :aria-disabled="isSaving"
+                                :aria-label="unlinkPostLabel(post.title)"
+                                x-on:click="unlinkPost(post, $el)">
+                            <i class="bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </section>
     </div>
     <div class="border-top p-3 bg-body-tertiary flex-shrink-0">
         <div class="d-flex flex-wrap gap-2">

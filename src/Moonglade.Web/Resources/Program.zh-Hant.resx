@@ -2392,4 +2392,16 @@
   <data name="Collaborator account enabled" xml:space="preserve"><value>已啟用協同編輯帳號</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>已刪除協同編輯帳號</value></data>
   <data name="Identity verification failed. Try again." xml:space="preserve"><value>身分驗證失敗，請再試一次。</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>無法載入文章。</value>
+  </data>
+  <data name="Could not remove the tag from this post." xml:space="preserve">
+    <value>無法從這篇文章移除標籤。</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>從《{0}》移除標籤</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>此標籤未有關聯文章。</value>
+  </data>
 </root>

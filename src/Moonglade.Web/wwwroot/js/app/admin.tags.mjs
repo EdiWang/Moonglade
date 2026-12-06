@@ -15,6 +15,10 @@ Alpine.data('tagManager', () => ({
     editTrigger: null,
     selectedTag: null,
     tagName: '',
+    tagPosts: null,
+    isLoadingPosts: false,
+    postsError: '',
+    postListRequest: 0,
 
     async init() {
         this.editCanvas = createOffcanvas(this.$refs.editTagCanvas);
@@ -80,7 +84,50 @@ Alpine.data('tagManager', () => ({
         this.selectedTag = tag;
         this.tagName = tag?.displayName ?? '';
         this.saveError = '';
+        this.tagPosts = null;
+        this.postsError = '';
+        this.isLoadingPosts = Boolean(tag);
+        const request = ++this.postListRequest;
         this.editCanvas.show(trigger);
+        if (tag) this.loadTagPosts(tag, request);
+    },
+
+    async loadTagPosts(tag, request) {
+        try {
+            const posts = await fetch2(`/api/tags/${tag.id}/posts`, 'GET');
+            if (request !== this.postListRequest) return;
+            this.tagPosts = posts;
+            tag.postCount = posts.length;
+        } catch {
+            if (request === this.postListRequest) this.postsError = getLocalizedString('loadPostsError');
+        } finally {
+            if (request === this.postListRequest) this.isLoadingPosts = false;
+        }
+    },
+
+    unlinkPostLabel(title) {
+        return getLocalizedString('unlinkPostLabel').replace('{post}', () => title);
+    },
+
+    async unlinkPost(post, button) {
+        if (this.isSaving) return;
+        const tag = this.selectedTag;
+        this.isSaving = true;
+        this.postsError = '';
+        try {
+            await fetch2(`/api/tags/${tag.id}/posts/${post.id}`, 'DELETE');
+            if (document.activeElement === button) {
+                const row = button.closest('li');
+                const nextRow = row.nextElementSibling ?? row.previousElementSibling;
+                (nextRow?.querySelector('button') ?? this.$refs.tagPostsHeading).focus();
+            }
+            this.tagPosts = this.tagPosts.filter(item => item.id !== post.id);
+            tag.postCount = this.tagPosts.length;
+        } catch {
+            this.postsError = getLocalizedString('unlinkPostError');
+        } finally {
+            this.isSaving = false;
+        }
     },
 
     async confirmDelete() {

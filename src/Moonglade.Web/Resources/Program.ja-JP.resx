@@ -2392,4 +2392,16 @@
   <data name="Collaborator account enabled" xml:space="preserve"><value>共同編集者アカウントを有効にしました</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>共同編集者アカウントを削除しました</value></data>
   <data name="Identity verification failed. Try again." xml:space="preserve"><value>本人確認に失敗しました。もう一度お試しください。</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>記事を読み込めませんでした。</value>
+  </data>
+  <data name="Could not remove the tag from this post." xml:space="preserve">
+    <value>この記事からタグを外せませんでした。</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>「{0}」からタグを外す</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>このタグが付いた記事はありません。</value>
+  </data>
 </root>

@@ -2441,4 +2441,16 @@
   <data name="Collaborator account enabled" xml:space="preserve"><value>Compte collaborateur activé</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>Compte collaborateur supprimé</value></data>
   <data name="Identity verification failed. Try again." xml:space="preserve"><value>La vérification de votre identité a échoué. Réessayez.</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>Impossible de charger les articles.</value>
+  </data>
+  <data name="Could not remove the tag from this post." xml:space="preserve">
+    <value>Impossible de retirer cette étiquette de cet article.</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>Retirer l’étiquette de {0}</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>Aucun article n’est associé à cette étiquette.</value>
+  </data>
 </root>

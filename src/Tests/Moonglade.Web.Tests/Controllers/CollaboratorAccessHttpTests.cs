@@ -43,6 +43,7 @@ public class CollaboratorAccessHttpTests
         ("PUT", "/api/category/100"), ("DELETE", "/api/category/100"),
         ("GET", "/api/tags/names"), ("GET", "/api/tags/list"), ("GET", "/api/tags/list/count"),
         ("POST", "/api/tags"), ("PUT", "/api/tags/100"), ("DELETE", "/api/tags/100"),
+        ("GET", "/api/tags/100/posts"), ("DELETE", $"/api/tags/100/posts/{Id}"),
         ("GET", "/api/comment/list"), ("PUT", $"/api/comment/{Id}/approval/toggle"),
         ("POST", $"/api/comment/{Id}/reply"), ("DELETE", "/api/comment"), ("POST", "/image")
     ];

@@ -34,6 +34,24 @@ public class TagsController(
         return Ok(list);
     }
 
+    [HttpGet("{id:int}/posts")]
+    public async Task<IActionResult> ListPosts([Range(1, int.MaxValue)] int id, CancellationToken ct)
+    {
+        var posts = await queryMediator.QueryAsync(new ListTagPostsQuery(id), ct);
+        var links = posts.Select(post => new TagPostLink(post.Id, post.Title, Url.Content(
+            string.IsNullOrEmpty(post.PublicRouteLink)
+                ? $"~/admin/post/preview/{post.Id}"
+                : $"~/post/{post.PublicRouteLink}")));
+        return Ok(links);
+    }
+
+    [HttpDelete("{id:int}/posts/{postId:guid}")]
+    public async Task<IActionResult> UnlinkPost([Range(1, int.MaxValue)] int id, Guid postId, CancellationToken ct)
+    {
+        await CommandMediator.SendAsync(new UnlinkTagPostCommand(id, postId), ct);
+        return NoContent();
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([Required][FromBody] string name)
     {
@@ -78,4 +96,6 @@ public class TagsController(
 
         return NoContent();
     }
+
+    private sealed record TagPostLink(Guid Id, string Title, string Url);
 }
