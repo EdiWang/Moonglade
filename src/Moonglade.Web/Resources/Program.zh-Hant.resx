@@ -2341,6 +2341,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>上次預覽並非最新內容。</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>拖放或使用方向鍵調整選單項目的次序</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>拖放以移動小工具</value>
   </data>

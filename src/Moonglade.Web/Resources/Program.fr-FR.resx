@@ -2390,6 +2390,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>Le dernier aperçu n’est plus à jour.</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>Réorganiser l’élément du menu en le faisant glisser ou avec les touches fléchées</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>Faire glisser pour déplacer le widget</value>
   </data>

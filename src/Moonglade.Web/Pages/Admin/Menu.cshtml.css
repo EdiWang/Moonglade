@@ -10,6 +10,14 @@
     overflow-wrap: anywhere;
 }
 
+.menu-drop-before {
+    box-shadow: 0 -3px var(--accent-color1);
+}
+
+.menu-drop-after {
+    box-shadow: 0 3px var(--accent-color1);
+}
+
 .menu-item-header {
     position: relative;
     display: grid;
@@ -68,6 +76,20 @@
     --bs-btn-hover-bg: var(--bs-tertiary-bg);
     --bs-btn-active-bg: var(--bs-tertiary-bg);
     border-radius: var(--bs-border-radius-sm);
+}
+
+.menu-drag-handle[draggable="true"] {
+    cursor: grab;
+    user-select: none;
+}
+
+.menu-drag-handle[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.menu-drag-handle:focus-visible {
+    outline: 2px solid var(--accent-color1);
+    outline-offset: 2px;
 }
 
 .submenu-item {

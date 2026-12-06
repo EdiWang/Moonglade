@@ -10,7 +10,9 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 ## Saving Blog Settings
 
-Switches and selections save immediately. Use **Save** for edits in **Change** dialogs and on the menu page. In script editors, **Clear** empties the editor and **Save** applies it.
+Switches and selections save immediately. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+
+On **Menus**, drag a top-level item by its grip to reorder it. You can also focus the grip and press the Up or Down arrow key. Reordering and changing the enable switch save immediately. **Save** in a menu or submenu dialog applies that item. Deleting an item or clearing the list takes effect after confirmation.
 
 | Setting | When it takes effect |
 | --- | --- |
