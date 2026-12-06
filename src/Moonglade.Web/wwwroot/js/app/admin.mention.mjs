@@ -9,6 +9,7 @@ import { createOffcanvas } from './admin.offcanvas.mjs';
 Alpine.data('mentionManager', () => withPagination(10, {
 mentions: [],
 isLoading: true,
+isMultiSelectEnabled: false,
 selectedIds: [],
 domainFilter: '',
 sourceTitleFilter: '',
@@ -86,6 +87,11 @@ async init() {
 
     get mentionCount() {
         return this.totalRows;
+    },
+
+    toggleMultiSelect() {
+        this.isMultiSelectEnabled = !this.isMultiSelectEnabled;
+        if (!this.isMultiSelectEnabled) this.selectedIds = [];
     },
 
     deleteMention(mentionId) {

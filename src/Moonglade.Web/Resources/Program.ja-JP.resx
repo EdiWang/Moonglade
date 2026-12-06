@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>選択した項目を削除</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>複数選択</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>説明</value>
   </data>

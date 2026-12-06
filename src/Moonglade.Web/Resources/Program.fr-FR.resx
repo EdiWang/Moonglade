@@ -186,6 +186,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>Supprimer la sélection</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>Sélection multiple</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>

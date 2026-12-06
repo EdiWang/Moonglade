@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>Ausgewählte löschen</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>Mehrfachauswahl</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>Beschreibung</value>
   </data>

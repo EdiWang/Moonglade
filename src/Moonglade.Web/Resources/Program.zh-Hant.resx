@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>刪除已選取項目</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>多選</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>描述</value>
   </data>
