@@ -57,7 +57,7 @@
      data-confirm-clear-all-logs="@SharedLocalizer["Are you sure you want to clear all activity logs? This action will be recorded."]">
 </div>
 
-<div class="activity-log-layout">
+<div class="activity-log-layout" :style="{ '--activity-log-detail-width': `${detailWidth}px` }">
     <div class="activity-log-list">
         <div class="admin-panel p-0 overflow-hidden">
             <div x-show="isLoading"
@@ -75,7 +75,8 @@
 
             <div x-show="!isLoading && hasLogs" class="table-responsive" x-ref="logTable"
                  tabindex="0" role="region" aria-label="@SharedLocalizer["Activity Logs"]">
-                <table class="table table-sm table-hover admin-data-table admin-activity-table align-middle mb-0">
+                <table class="table table-sm table-hover admin-data-table admin-activity-table align-middle mb-0"
+                       :style="{ '--activity-log-time-width': `${columnWidths.time}px`, '--activity-log-actor-width': `${columnWidths.actor}px` }">
                     <colgroup>
                         <col class="activity-log-column-time" />
                         <col class="activity-log-column-actor" />
@@ -83,8 +84,19 @@
                     </colgroup>
                     <thead>
                         <tr>
-                            <th scope="col" class="px-3 py-2 fw-semibold text-body-secondary">@SharedLocalizer["Time"]</th>
-                            <th scope="col" class="px-3 py-2 fw-semibold text-body-secondary">@SharedLocalizer["Actor"]</th>
+                            @foreach (var (column, label) in new[] { ("time", "Time"), ("actor", "Actor") })
+                            {
+                                <th scope="col" class="position-relative px-3 py-2 fw-semibold text-body-secondary">
+                                    @SharedLocalizer[label]
+                                    <span class="activity-log-resize-handle activity-log-column-resize-handle"
+                                          role="separator" tabindex="0" aria-orientation="vertical" aria-label="@SharedLocalizer[label]"
+                                          :aria-valuemin="minColumnWidth" :aria-valuemax="maxColumnWidth" :aria-valuenow="columnWidths['@column']"
+                                          x-on:pointerdown="startResize($event, '@column')" x-on:pointermove="moveResize($event)"
+                                          x-on:lostpointercapture="endResize($event)"
+                                          x-on:keydown.left.prevent="setColumnWidth('@column', columnWidths['@column'] - 16)"
+                                          x-on:keydown.right.prevent="setColumnWidth('@column', columnWidths['@column'] + 16)"></span>
+                                </th>
+                            }
                             <th scope="col" class="px-3 py-2 fw-semibold text-body-secondary">@SharedLocalizer["Activity"]</th>
                         </tr>
                     </thead>
@@ -146,6 +158,16 @@
             </div>
         </div>
     </div>
+    <div class="activity-log-resize-handle" role="separator" tabindex="0"
+         aria-orientation="vertical" aria-controls="activityLogDetail" aria-label="@SharedLocalizer["Detail"]"
+         :aria-valuemin="minDetailWidth" :aria-valuemax="maxDetailWidth" :aria-valuenow="detailWidth"
+         x-show="hasLogs" x-cloak
+         x-on:pointerdown="startResize($event)" x-on:pointermove="moveResize($event)"
+         x-on:lostpointercapture="endResize($event)"
+         x-on:keydown.left.prevent="setDetailWidth(detailWidth + 16)"
+         x-on:keydown.right.prevent="setDetailWidth(detailWidth - 16)"
+         x-on:keydown.home.prevent="setDetailWidth(minDetailWidth)"
+         x-on:keydown.end.prevent="setDetailWidth(maxDetailWidth)"></div>
     <aside class="admin-panel activity-log-detail p-0" id="activityLogDetail"
            x-show.important="hasLogs" aria-labelledby="activityLogDetailLabel" :aria-busy="isDetailLoading">
         <div class="border-bottom p-3 flex-shrink-0">

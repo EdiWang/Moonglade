@@ -18,6 +18,13 @@ Alpine.data('activityLogManager', () => withPagination(10, {
     selectedLogId: null,
     isDetailLoading: false,
     detailRequestId: 0,
+    detailWidth: 350,
+    minDetailWidth: 200,
+    maxDetailWidth: 640,
+    columnWidths: { time: 224, actor: 208 },
+    minColumnWidth: 128,
+    maxColumnWidth: 640,
+    activeResize: null,
 
     async init() {
         this.initPageFromUrl();
@@ -115,6 +122,36 @@ Alpine.data('activityLogManager', () => withPagination(10, {
                 }
             }
         });
+    },
+
+    setDetailWidth(width) {
+        this.detailWidth = Math.max(this.minDetailWidth, Math.min(width, this.maxDetailWidth));
+    },
+
+    setColumnWidth(column, width) {
+        this.columnWidths[column] = Math.max(this.minColumnWidth, Math.min(width, this.maxColumnWidth));
+    },
+
+    startResize(event, column = null) {
+        if (event.button !== 0 || this.activeResize) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const width = column === null ? this.detailWidth : this.columnWidths[column];
+        this.activeResize = { pointerId: event.pointerId, x: event.clientX, width, column };
+    },
+
+    moveResize(event) {
+        const drag = this.activeResize;
+        if (drag?.pointerId !== event.pointerId) return;
+        const delta = event.clientX - drag.x;
+        if (drag.column === null) {
+            this.setDetailWidth(drag.width - delta);
+        } else {
+            this.setColumnWidth(drag.column, drag.width + delta);
+        }
+    },
+
+    endResize(event) {
+        if (this.activeResize?.pointerId === event.pointerId) this.activeResize = null;
     },
 
     async showDetail(logId) {
