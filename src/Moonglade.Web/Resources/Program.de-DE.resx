@@ -2395,8 +2395,8 @@
   <data name="Could not load posts." xml:space="preserve">
     <value>Beiträge konnten nicht geladen werden.</value>
   </data>
-  <data name="Could not remove the tag from this post." xml:space="preserve">
-    <value>Das Tag konnte nicht von diesem Beitrag entfernt werden.</value>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>Speichern Sie, um das Tag von den ausgewählten Beiträgen zu entfernen.</value>
   </data>
   <data name="Remove tag from {0}" xml:space="preserve">
     <value>Tag von {0} entfernen</value>

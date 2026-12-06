@@ -242,6 +242,73 @@ public class TagCommandTests
         events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateTagCommand_SavesNameAndOnlySelectedLinksWithOneNotification(bool failAfterCommit)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var commitFailure = new FailAfterCommitInterceptor();
+        await using var db = CreateRelationalDbContext(connection, commitFailure);
+        await db.Database.EnsureCreatedAsync(ct);
+
+        var tag = new TagEntity { DisplayName = "Selected", NormalizedName = "selected" };
+        var otherTag = new TagEntity { DisplayName = "Other", NormalizedName = "other" };
+        var first = CreatePostEntity(Guid.NewGuid());
+        var second = CreatePostEntity(Guid.NewGuid());
+        var keep = CreatePostEntity(Guid.NewGuid());
+        first.Tags.Add(tag);
+        first.Tags.Add(otherTag);
+        second.Tags.Add(tag);
+        keep.Tags.Add(tag);
+        db.Post.AddRange(first, second, keep);
+        await db.SaveChangesAsync(ct);
+
+        commitFailure.Enabled = failAfterCommit;
+        var events = new Mock<IEventMediator>();
+        var handler = new UpdateTagCommandHandler(db, Mock.Of<ILogger<UpdateTagCommandHandler>>(), events.Object);
+        var command = new UpdateTagCommand(tag.Id, "Renamed Tag", [first.Id, second.Id, first.Id]);
+
+        Assert.Equal(OperationCode.Done, await handler.HandleAsync(command, ct));
+        Assert.Equal(OperationCode.Done, await handler.HandleAsync(command, ct));
+
+        var savedTag = await db.Tag.AsNoTracking().SingleAsync(row => row.Id == tag.Id, ct);
+        Assert.Equal("Renamed Tag", savedTag.DisplayName);
+        Assert.Equal("renamed-tag", savedTag.NormalizedName);
+        Assert.Equal(keep.Id, (await db.PostTag.SingleAsync(link => link.TagId == tag.Id, ct)).PostId);
+        Assert.Equal(first.Id, (await db.PostTag.SingleAsync(link => link.TagId == otherTag.Id, ct)).PostId);
+        Assert.Equal(3, await db.Post.CountAsync(ct));
+        events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateTagCommand_RenameFailureRollsBackUnlinksWithoutPublishing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        await using var db = CreateRelationalDbContext(connection);
+        await db.Database.EnsureCreatedAsync(ct);
+
+        var tag = new TagEntity { DisplayName = "Selected", NormalizedName = "selected" };
+        var post = CreatePostEntity(Guid.NewGuid());
+        post.Tags.Add(tag);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER reject_tag_update BEFORE UPDATE ON Tag BEGIN SELECT RAISE(ABORT, 'Update rejected'); END;", ct);
+        var events = new Mock<IEventMediator>();
+        var handler = new UpdateTagCommandHandler(db, Mock.Of<ILogger<UpdateTagCommandHandler>>(), events.Object);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => handler.HandleAsync(new UpdateTagCommand(tag.Id, "Rejected", [post.Id]), ct));
+
+        Assert.Equal("Selected", (await db.Tag.AsNoTracking().SingleAsync(ct)).DisplayName);
+        Assert.Equal(post.Id, (await db.PostTag.SingleAsync(ct)).PostId);
+        Assert.Empty(events.Invocations);
+    }
+
     private static BlogDbContext CreateRelationalDbContext(SqliteConnection connection, params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()

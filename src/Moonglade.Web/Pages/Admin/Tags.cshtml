@@ -15,7 +15,6 @@
      data-tag-deleted="@SharedLocalizer["Tag deleted"]"
      data-tag-added="@SharedLocalizer["Tag added"]"
      data-load-posts-error="@SharedLocalizer["Could not load posts."]"
-     data-unlink-post-error="@SharedLocalizer["Could not remove the tag from this post."]"
      data-unlink-post-label="@SharedLocalizer["Remove tag from {0}", "{post}"]"
      data-confirm-delete-title="@SharedLocalizer["Confirm Delete"]"
      data-delete="@SharedLocalizer["Delete"]"
@@ -96,11 +95,11 @@
             <span x-show="!selectedTag">@SharedLocalizer["Create Tag"]</span>
             <span x-show="selectedTag">@SharedLocalizer["Edit tag"]</span>
         </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" :disabled="isSaving" aria-label="@SharedLocalizer["Close"]"></button>
     </div>
-    <div class="offcanvas-body">
+    <div class="offcanvas-body d-flex flex-column overflow-hidden">
         <p class="alert alert-danger" role="alert" x-show="saveError" x-text="saveError"></p>
-        <form id="edit-tag-form" x-on:submit.prevent="handleSubmit()">
+        <form id="edit-tag-form" class="flex-shrink-0" x-on:submit.prevent="handleSubmit()">
             <div class="mb-3">
                 <label for="input-tag-name" class="form-label">
                     @SharedLocalizer["Name"] <span class="text-danger">*</span>
@@ -123,16 +122,19 @@
                 </div>
             </div>
         </form>
-        <section x-show="selectedTag" class="mt-4" aria-labelledby="tag-posts-heading">
+        <section x-show="selectedTag" class="tag-posts mt-4" aria-labelledby="tag-posts-heading">
             <h6 id="tag-posts-heading" x-ref="tagPostsHeading" tabindex="-1">@SharedLocalizer["Posts"]</h6>
             <p x-show="isLoadingPosts" class="text-body-secondary small mb-0" role="status">
                 @SharedLocalizer["Loading posts..."]
             </p>
             <p x-show="postsError" x-text="postsError" class="alert alert-danger py-2" role="alert"></p>
-            <p x-show="tagPosts?.length === 0" class="text-body-secondary small mb-0" role="status">
+            <p x-show="postIdsToUnlink.length" class="text-body-secondary small" role="status">
+                @SharedLocalizer["Save to remove the selected posts from this tag."]
+            </p>
+            <p x-show="tagPosts?.length === 0 && !postIdsToUnlink.length" class="text-body-secondary small mb-0" role="status">
                 @SharedLocalizer["No posts are linked to this tag."]
             </p>
-            <ul x-show="tagPosts?.length" class="list-group list-group-flush" role="list">
+            <ul x-show="tagPosts?.length" class="tag-post-list list-group list-group-flush" role="list">
                 <template x-for="post in tagPosts ?? []" :key="post.id">
                     <li class="list-group-item d-flex align-items-center px-0">
                         <a class="tag-post-link flex-grow-1 pe-2 text-break" :href="post.url" target="_blank" rel="noopener" x-text="post.title"></a>
@@ -140,7 +142,7 @@
                                 class="tag-post-unlink btn btn-sm btn-outline-danger flex-shrink-0 p-1 lh-1"
                                 :aria-disabled="isSaving"
                                 :aria-label="unlinkPostLabel(post.title)"
-                                x-on:click="unlinkPost(post, $el)">
+                                x-on:click="stageUnlink(post, $el)">
                             <i class="bi-x-lg" aria-hidden="true"></i>
                         </button>
                     </li>
@@ -154,7 +156,7 @@
                 <span x-show="!selectedTag">@SharedLocalizer["Submit"]</span>
                 <span x-show="selectedTag">@SharedLocalizer["Save"]</span>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="offcanvas">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="offcanvas" :disabled="isSaving">
                 @SharedLocalizer["Cancel"]
             </button>
             <button type="button"

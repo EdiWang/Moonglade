@@ -2395,8 +2395,8 @@
   <data name="Could not load posts." xml:space="preserve">
     <value>記事を読み込めませんでした。</value>
   </data>
-  <data name="Could not remove the tag from this post." xml:space="preserve">
-    <value>この記事からタグを外せませんでした。</value>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>選択した記事からこのタグを外すには、保存してください。</value>
   </data>
   <data name="Remove tag from {0}" xml:space="preserve">
     <value>「{0}」からタグを外す</value>

@@ -16,12 +16,17 @@ Alpine.data('tagManager', () => ({
     selectedTag: null,
     tagName: '',
     tagPosts: null,
+    postIdsToUnlink: [],
     isLoadingPosts: false,
     postsError: '',
     postListRequest: 0,
 
     async init() {
-        this.editCanvas = createOffcanvas(this.$refs.editTagCanvas);
+        const canvas = this.$refs.editTagCanvas;
+        this.editCanvas = createOffcanvas(canvas);
+        canvas.addEventListener('hide.bs.offcanvas', event => {
+            if (this.isSaving) event.preventDefault();
+        });
         await this.loadTags();
     },
 
@@ -85,6 +90,7 @@ Alpine.data('tagManager', () => ({
         this.tagName = tag?.displayName ?? '';
         this.saveError = '';
         this.tagPosts = null;
+        this.postIdsToUnlink = [];
         this.postsError = '';
         this.isLoadingPosts = Boolean(tag);
         const request = ++this.postListRequest;
@@ -109,25 +115,15 @@ Alpine.data('tagManager', () => ({
         return getLocalizedString('unlinkPostLabel').replace('{post}', () => title);
     },
 
-    async unlinkPost(post, button) {
+    stageUnlink(post, button) {
         if (this.isSaving) return;
-        const tag = this.selectedTag;
-        this.isSaving = true;
-        this.postsError = '';
-        try {
-            await fetch2(`/api/tags/${tag.id}/posts/${post.id}`, 'DELETE');
-            if (document.activeElement === button) {
-                const row = button.closest('li');
-                const nextRow = row.nextElementSibling ?? row.previousElementSibling;
-                (nextRow?.querySelector('button') ?? this.$refs.tagPostsHeading).focus();
-            }
-            this.tagPosts = this.tagPosts.filter(item => item.id !== post.id);
-            tag.postCount = this.tagPosts.length;
-        } catch {
-            this.postsError = getLocalizedString('unlinkPostError');
-        } finally {
-            this.isSaving = false;
+        if (document.activeElement === button) {
+            const row = button.closest('li');
+            const nextRow = row.nextElementSibling ?? row.previousElementSibling;
+            (nextRow?.querySelector('button') ?? this.$refs.tagPostsHeading).focus();
         }
+        this.postIdsToUnlink.push(post.id);
+        this.tagPosts = this.tagPosts.filter(item => item.id !== post.id);
     },
 
     async confirmDelete() {
@@ -176,6 +172,15 @@ Alpine.data('tagManager', () => ({
         if (this.isSaving || !tagName) return;
 
         const tag = this.selectedTag;
+        if (tag && this.postIdsToUnlink.length) {
+            const edit = {
+                name: tagName === tag.displayName ? null : tagName,
+                postIdsToUnlink: this.postIdsToUnlink
+            };
+            if (await this.saveTag(`/api/tags/${tag.id}`, 'PATCH', 'tagUpdated', edit)) this.editCanvas.hide();
+            return;
+        }
+
         if (tagName === tag?.displayName) {
             this.editCanvas.hide();
             return;
@@ -186,11 +191,11 @@ Alpine.data('tagManager', () => ({
         if (saved) this.editCanvas.hide();
     },
 
-    async saveTag(uri, method, messageKey, tagName) {
+    async saveTag(uri, method, messageKey, payload) {
         this.isSaving = true;
         this.saveError = '';
         try {
-            await fetch2(uri, method, tagName);
+            await fetch2(uri, method, payload);
             await this.loadTags();
             success(getLocalizedString(messageKey));
             return true;

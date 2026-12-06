@@ -2444,8 +2444,8 @@
   <data name="Could not load posts." xml:space="preserve">
     <value>Impossible de charger les articles.</value>
   </data>
-  <data name="Could not remove the tag from this post." xml:space="preserve">
-    <value>Impossible de retirer cette étiquette de cet article.</value>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>Enregistrez pour retirer cette étiquette des articles sélectionnés.</value>
   </data>
   <data name="Remove tag from {0}" xml:space="preserve">
     <value>Retirer l’étiquette de {0}</value>

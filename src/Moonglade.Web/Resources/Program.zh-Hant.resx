@@ -2395,8 +2395,8 @@
   <data name="Could not load posts." xml:space="preserve">
     <value>無法載入文章。</value>
   </data>
-  <data name="Could not remove the tag from this post." xml:space="preserve">
-    <value>無法從這篇文章移除標籤。</value>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>按下儲存後，才會移除所選文章的這個標籤。</value>
   </data>
   <data name="Remove tag from {0}" xml:space="preserve">
     <value>從《{0}》移除標籤</value>

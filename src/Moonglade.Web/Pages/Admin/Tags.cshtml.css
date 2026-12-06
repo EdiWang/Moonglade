@@ -1,3 +1,14 @@
+.tag-posts {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.tag-post-list {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
 @media (hover: hover) and (pointer: fine) {
     .tag-post-unlink {
         opacity: 0;

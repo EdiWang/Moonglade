@@ -2395,8 +2395,8 @@
   <data name="Could not load posts." xml:space="preserve">
     <value>无法加载文章。</value>
   </data>
-  <data name="Could not remove the tag from this post." xml:space="preserve">
-    <value>无法从这篇文章移除标签。</value>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>点击保存后，才会解除所选文章与此标签的关联。</value>
   </data>
   <data name="Remove tag from {0}" xml:space="preserve">
     <value>从《{0}》移除标签</value>
