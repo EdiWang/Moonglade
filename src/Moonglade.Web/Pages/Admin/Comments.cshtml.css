@@ -37,6 +37,7 @@
 }
 
 .comment-inbox {
+    --comment-accent-emphasis: color-mix(in srgb, var(--accent-color1) 45%, var(--bs-emphasis-color));
     display: grid;
     grid-template-columns: minmax(20rem, 34%) minmax(0, 1fr);
     height: 100%;
@@ -74,8 +75,8 @@
 }
 
 .comment-row.is-current {
-    box-shadow: inset .2rem 0 var(--bs-primary);
-    background: var(--bs-primary-bg-subtle);
+    box-shadow: inset .2rem 0 var(--accent-color1);
+    background: color-mix(in srgb, var(--accent-color1) 9%, var(--bs-body-bg));
 }
 
 .comment-check {
@@ -97,11 +98,11 @@
 }
 
 .comment-select:hover {
-    background: color-mix(in srgb, var(--bs-primary) 8%, transparent);
+    background: color-mix(in srgb, var(--accent-color1) 8%, transparent);
 }
 
 .comment-select:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--comment-accent-emphasis);
     outline-offset: -2px;
 }
 
@@ -180,7 +181,7 @@
 
 .comment-contact summary {
     width: fit-content;
-    color: var(--bs-link-color);
+    color: var(--comment-accent-emphasis);
     cursor: pointer;
 }
 
