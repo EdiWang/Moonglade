@@ -198,7 +198,8 @@ public class CommentController(
     [HttpPost("{commentId:guid}/reply")]
     public async Task<IActionResult> Reply(
         [NotEmpty] Guid commentId,
-        [Required][FromBody] string replyContent)
+        [Required][FromBody] string replyContent,
+        [FromQuery] Guid? replyId = null)
     {
         var settings = blogConfig.Capture();
         if (string.IsNullOrWhiteSpace(replyContent))
@@ -209,44 +210,48 @@ public class CommentController(
         if (!settings.CommentSettings.EnableComments)
             return Forbid();
 
-        try
+        if (replyId == Guid.Empty)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The reply ID must be a non-empty GUID.");
+
+        // Complete an accepted submission and its post-commit effects even if the client disconnects.
+        var result = await CommandMediator.SendAsync(
+            new ReplyCommentCommand(commentId, replyContent, replyId) { Snapshot = settings });
+        switch (result.Outcome)
         {
-            var reply = await CommandMediator.SendAsync(new ReplyCommentCommand(commentId, replyContent) { Snapshot = settings });
+            case ReplyCommentOutcome.NotFound:
+                return NotFound($"Comment with ID {commentId} not found.");
+            case ReplyCommentOutcome.NotApproved:
+                return Problem(statusCode: StatusCodes.Status409Conflict, detail: "Approve this comment before replying.");
+            case ReplyCommentOutcome.ReplyIdConflict:
+                return Problem(statusCode: StatusCodes.Status409Conflict, detail: "The reply ID is already in use.");
+            case ReplyCommentOutcome.AlreadySaved:
+                return Ok(result.Reply);
+        }
 
-            await LogActivityAsync(
-                ActivityEvents.CommentReplied,
-                reply.Title,
-                ActivityLogDetails.Create(("CommentId", commentId)),
-                targetId: commentId.ToString());
+        var reply = result.Reply;
+        await LogActivityAsync(
+            ActivityEvents.CommentReplied,
+            reply.Title,
+            ActivityLogDetails.Create(("CommentId", commentId)),
+            targetId: commentId.ToString());
 
-            // Send email notification
-            if (settings.NotificationSettings.SendEmailOnCommentReply && !string.IsNullOrWhiteSpace(reply.Email))
+        if (settings.NotificationSettings.SendEmailOnCommentReply && !string.IsNullOrWhiteSpace(reply.Email))
+        {
+            try
             {
                 var postLink = UrlHelper.GetPostUrl(HttpContext, reply.RouteLink);
-                try
-                {
-                    await eventMediator.PublishAsync(
-                        new CommentReplyEvent(
-                            reply.Email,
-                            reply.CommentContent,
-                            reply.Title,
-                            reply.ReplyContentHtml,
-                            postLink)
-                        { Snapshot = settings },
-                        cancellationToken: HttpContext.RequestAborted);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to enqueue comment reply email notification for comment {CommentId}.", commentId);
-                }
+                await eventMediator.PublishAsync(
+                    new CommentReplyEvent(reply.Email, reply.CommentContent, reply.Title, reply.ReplyContentHtml, postLink)
+                    { Snapshot = settings },
+                    cancellationToken: CancellationToken.None);
             }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to enqueue comment reply email notification for comment {CommentId}.", commentId);
+            }
+        }
 
-            return Ok(reply);
-        }
-        catch (ArgumentException)
-        {
-            return NotFound($"Comment with ID {commentId} not found.");
-        }
+        return Ok(reply);
     }
 
     #region Private Methods

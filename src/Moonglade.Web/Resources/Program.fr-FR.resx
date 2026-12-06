@@ -2561,4 +2561,22 @@
   <data name="Select all on this page" xml:space="preserve">
     <value>Tout sélectionner sur cette page</value>
   </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>Approuvez ce commentaire avant d’y répondre.</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>L’envoi de cette réponse peut avertir le visiteur par e-mail.</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>Réponse enregistrée.</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>La réponse a été refusée. Vérifiez le statut du commentaire avant de réessayer.</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>Impossible de confirmer l’enregistrement de la réponse. Vous pouvez réessayer sans risque.</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>Réessayer l’envoi</value>
+  </data>
 </root>

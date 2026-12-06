@@ -1,5 +1,5 @@
 import { Alpine } from './alpine-init.mjs';
-import { fetch2 } from './httpService.mjs?v=1500';
+import { fetch2 } from './httpService.mjs?v=1501';
 import { getLocalizedString, localDateBoundaryToUtcIso, parseUtcDate } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
@@ -37,7 +37,10 @@ Alpine.data('commentManager', () => withPagination(5, {
     selectedId: null,
     isMultiSelectEnabled: false,
     selectedCommentIds: [],
-    replyContent: '',
+    replyDrafts: {},
+    pendingReplyIds: {},
+    beforeUnloadHandler: null,
+    pageHideHandler: null,
     contactExpanded: false,
     isLoading: true,
     loadFailed: false,
@@ -70,6 +73,7 @@ Alpine.data('commentManager', () => withPagination(5, {
         this.listRequestId++;
         this.articleRequestId++;
         window.removeEventListener('popstate', this.popStateHandler);
+        this.removeDraftListeners();
     },
 
     readPageFromUrl() {
@@ -80,6 +84,47 @@ Alpine.data('commentManager', () => withPagination(5, {
 
     get selectedComment() {
         return this.comments.find(comment => comment.id === this.selectedId);
+    },
+
+    get replyContent() {
+        return this.replyDrafts[this.selectedId] ?? '';
+    },
+
+    set replyContent(content) {
+        if (!this.selectedId || this.pendingReplyIds[this.selectedId]) return;
+        if (content) this.replyDrafts[this.selectedId] = content;
+        else delete this.replyDrafts[this.selectedId];
+        this.syncDraftWarning();
+    },
+
+    get isReplyPending() {
+        return Boolean(this.pendingReplyIds[this.selectedId]);
+    },
+
+    syncDraftWarning() {
+        if (Object.keys(this.replyDrafts).length) {
+            if (this.beforeUnloadHandler) return;
+            this.beforeUnloadHandler = event => {
+                event.preventDefault();
+                event.returnValue = '';
+            };
+            this.pageHideHandler = () => {
+                this.replyDrafts = {};
+                this.pendingReplyIds = {};
+                this.removeDraftListeners();
+            };
+            window.addEventListener('beforeunload', this.beforeUnloadHandler);
+            window.addEventListener('pagehide', this.pageHideHandler);
+        } else {
+            this.removeDraftListeners();
+        }
+    },
+
+    removeDraftListeners() {
+        window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+        window.removeEventListener('pagehide', this.pageHideHandler);
+        this.beforeUnloadHandler = null;
+        this.pageHideHandler = null;
     },
 
     get selectedPageIds() {
@@ -162,7 +207,6 @@ Alpine.data('commentManager', () => withPagination(5, {
     selectComment(id) {
         if (id === this.selectedId) return;
         this.selectedId = id;
-        this.replyContent = '';
         this.contactExpanded = false;
         this.$refs.detailPane?.scrollTo(0, 0);
     },
@@ -328,6 +372,11 @@ Alpine.data('commentManager', () => withPagination(5, {
                 this.isMutating = true;
                 try {
                     await fetch2('/api/comment', 'DELETE', targets);
+                    for (const id of targets) {
+                        delete this.replyDrafts[id];
+                        delete this.pendingReplyIds[id];
+                    }
+                    this.syncDraftWarning();
                     this.selectedCommentIds = this.selectedCommentIds.filter(id => !targets.includes(id));
                     await this.refreshAfterMutation();
                     success(getLocalizedString(isBatch ? 'commentsDeleted' : 'commentDeleted'));
@@ -343,20 +392,34 @@ Alpine.data('commentManager', () => withPagination(5, {
     },
 
     async sendReply(comment) {
-        if (this.isMutating || !this.replyContent.trim()) return;
-        const content = this.replyContent;
+        if (this.isMutating || this.isLoading || this.loadFailed || !comment?.isApproved) return;
+        const id = comment.id;
+        const content = this.replyDrafts[id];
+        if (!content?.trim()) return;
+        const replyId = this.pendingReplyIds[id] ?? crypto.randomUUID();
+        this.pendingReplyIds[id] = replyId;
         this.isMutating = true;
         try {
-            const reply = await fetch2(`/api/comment/${comment.id}/reply`, 'POST', content);
-            if (reply) {
-                this.comments.find(item => item.id === comment.id)?.replies.push(reply);
-                if (this.selectedId === comment.id) this.replyContent = '';
-                success(getLocalizedString('replyPosted'));
-            }
+            const reply = await fetch2(`/api/comment/${id}/reply?replyId=${replyId}`, 'POST', content, { includeStatus: true });
+            if (reply?.id !== replyId) throw new Error('Missing reply confirmation');
+            delete this.replyDrafts[id];
+            delete this.pendingReplyIds[id];
+            this.syncDraftWarning();
+            success(getLocalizedString('replySaved'));
+            await this.refreshAfterMutation();
         } catch (err) {
-            error(err);
+            if (err.status === 409) {
+                delete this.pendingReplyIds[id];
+                await this.refreshAfterMutation();
+                error(getLocalizedString('replyRefused'));
+            } else if (this.selectedId !== id) {
+                error(getLocalizedString('replyUnconfirmed'));
+            }
         } finally {
             this.isMutating = false;
+            if (this.selectedId === id && document.activeElement === document.body) {
+                this.focusAfterUpdate(this.$refs.replyEditor);
+            }
         }
     }
 }, pageSizes));

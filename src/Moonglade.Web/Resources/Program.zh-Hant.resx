@@ -2512,4 +2512,22 @@
   <data name="Select all on this page" xml:space="preserve">
     <value>選取本頁所有留言</value>
   </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>請先核准這則留言，再傳送回覆。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>傳送回覆時，可能會以電子郵件通知訪客。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>回覆已儲存。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>回覆遭拒絕，請確認留言狀態後再試。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>無法確認回覆是否已儲存，你可以安全地重試。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>重試傳送回覆</value>
+  </data>
 </root>

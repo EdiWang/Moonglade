@@ -5,11 +5,12 @@ import test from 'node:test';
 const moduleUrl = new URL('../../../Moonglade.Web/wwwroot/js/app/admin.comments.mjs', import.meta.url).href;
 const stubs = new Map([
     ['./alpine-init.mjs', 'export const Alpine = { data: (name, factory) => { globalThis.commentInboxTest.factory = factory; } };'],
-    ['./httpService.mjs?v=1500', 'export const fetch2 = (...args) => globalThis.commentInboxTest.fetch(...args);'],
+    ['./httpService.mjs?v=1501', 'export const fetch2 = (...args) => globalThis.commentInboxTest.fetch(...args);'],
     ['./adminModal.mjs', `export const escapeHtml = String;
         export const showConfirmModal = options => { globalThis.commentInboxTest.dialog = options; };
         export const hideConfirmModal = () => globalThis.commentInboxTest.hidden?.();`],
-    ['./toastService.mjs', 'export const success = () => {}; export const error = err => { globalThis.commentInboxTest.errors.push(err); };']
+    ['./toastService.mjs', `export const success = message => globalThis.commentInboxTest.successes.push(message);
+        export const error = err => globalThis.commentInboxTest.errors.push(err);`]
 ]);
 globalThis.commentInboxTest = {};
 const hooks = registerHooks({
@@ -24,12 +25,18 @@ hooks.deregister();
 function createInbox(fetch) {
     globalThis.commentInboxTest.fetch = fetch;
     globalThis.commentInboxTest.errors = [];
+    globalThis.commentInboxTest.successes = [];
+    const events = new EventTarget();
+    globalThis.window = events;
     globalThis.document = {
         getElementById: id => id === 'adminSharedModal' ? {
             addEventListener: (event, handler) => {
                 if (event === 'hidden.bs.modal') globalThis.commentInboxTest.hidden = handler;
             }
-        } : { dataset: { selectedOnPage: 'Selected on this page ({0})' } },
+        } : { dataset: {
+            selectedOnPage: 'Selected on this page ({0})',
+            replySaved: 'Saved', replyRefused: 'Refused', replyUnconfirmed: 'Unconfirmed'
+        } },
         createElement: () => ({
             content: { querySelectorAll: () => [], textContent: 'A short comment' }
         })
@@ -92,6 +99,96 @@ test('reply history orders whole and fractional UTC timestamps chronologically',
         .map(reply => reply.replyTimeUtc), [...replies].reverse());
 });
 
+test('drafts follow their comment across inbox navigation and are discarded on page exit', async () => {
+    const inbox = createInbox(async uri => {
+        const query = new URL(uri, 'https://example.test').searchParams;
+        return { ...items(...(query.get('pageIndex') === '2' ? ['c'] : query.has('search') ? ['b'] : ['a', 'b'])),
+            pageCount: 2, totalItemCount: 6 };
+    });
+    const wouldUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    assert.equal(wouldUnload(), true);
+    await inbox.loadData();
+    inbox.replyContent = 'First';
+    inbox.selectComment('b');
+    inbox.replyContent = 'Second';
+    await inbox.goToPage(2);
+    assert.equal(inbox.replyContent, '');
+    assert.equal(wouldUnload(), false);
+    inbox.searchInput = 'b';
+    await inbox.submitSearch();
+    assert.equal(inbox.replyContent, 'Second');
+    await inbox.removeCriterion('search');
+    inbox.selectComment('a');
+    assert.equal(inbox.replyContent, 'First');
+    inbox.replyContent = '';
+    assert.equal(wouldUnload(), false);
+    window.dispatchEvent(new Event('pagehide'));
+    assert.deepEqual(inbox.replyDrafts, {});
+    assert.equal(wouldUnload(), true);
+    inbox.replyContent = 'New draft after restoring the page';
+    assert.equal(wouldUnload(), false);
+    inbox.destroy();
+    assert.equal(wouldUnload(), true);
+});
+
+test('unconfirmed sends reuse the same reply ID and clear only the confirmed draft', async () => {
+    const attempts = [];
+    const inbox = createInbox(async (uri, method, content, options) => {
+        if (method === 'POST') {
+            const id = new URL(uri, 'https://example.test').searchParams.get('replyId');
+            attempts.push({ id, content, options });
+            if (attempts.length === 1) throw new TypeError('Connection interrupted');
+            return { id };
+        }
+        const response = items('a', 'b');
+        response.items[0].isApproved = true;
+        return response;
+    });
+    await inbox.loadData();
+    inbox.selectComment('b');
+    inbox.replyContent = 'Another draft';
+    await inbox.sendReply(inbox.selectedComment);
+    assert.deepEqual(attempts, []);
+    inbox.selectComment('a');
+    inbox.replyContent = 'Reply draft';
+    await inbox.sendReply(inbox.selectedComment);
+    assert.equal(inbox.replyContent, 'Reply draft');
+    assert.equal(inbox.isReplyPending, true);
+    assert.deepEqual(globalThis.commentInboxTest.errors, []);
+    inbox.replyContent = 'Edited';
+    await inbox.sendReply(inbox.selectedComment);
+    assert.deepEqual(attempts, [
+        { id: attempts[0].id, content: 'Reply draft', options: { includeStatus: true } },
+        attempts[0]
+    ]);
+    assert.deepEqual(globalThis.commentInboxTest.successes, ['Saved']);
+    assert.equal(inbox.replyContent, '');
+    inbox.selectComment('b');
+    assert.equal(inbox.replyContent, 'Another draft');
+});
+
+test('a stale approval refreshes the pane, preserves the draft and blocks another send', async () => {
+    let posts = 0;
+    const inbox = createInbox(async (uri, method) => {
+        if (method === 'POST') {
+            posts++;
+            throw Object.assign(new Error('Conflict'), { status: 409 });
+        }
+        const response = items('a');
+        response.items[0].isApproved = posts === 0;
+        return response;
+    });
+    await inbox.loadData();
+    inbox.replyContent = 'Still here';
+    await inbox.sendReply(inbox.selectedComment);
+    assert.equal(inbox.selectedComment.isApproved, false);
+    assert.equal(inbox.isReplyPending, false);
+    assert.equal(inbox.replyContent, 'Still here');
+    assert.deepEqual(globalThis.commentInboxTest.errors, ['Refused']);
+    await inbox.sendReply(inbox.selectedComment);
+    assert.equal(posts, 1);
+});
+
 test('multi-select is independent of the detail, limited to the current page and cleared by scope changes', async () => {
     let deleted = false;
     const inbox = createInbox(async (uri, method) => {
@@ -148,10 +245,12 @@ test('approval sends an explicit target and refreshes confirmed state after a lo
 
 test('deleting the only item on the final page reloads the previous page and selects a visible comment', async () => {
     let deleted = false;
+    let failDelete = true;
     const readPages = [];
     const inbox = createInbox(async (uri, method, payload) => {
         if (method === 'DELETE') {
             assert.deepEqual(payload, ['a']);
+            if (failDelete) throw new Error('Delete failed');
             deleted = true;
             return payload;
         }
@@ -162,9 +261,17 @@ test('deleting the only item on the final page reloads the previous page and sel
     });
     inbox.currentPage = 2;
     await inbox.loadData();
+    inbox.replyContent = 'Draft on a';
     inbox.confirmDelete(null);
     await globalThis.commentInboxTest.dialog.onConfirm();
-    assert.deepEqual(readPages, ['2', '2', '1']);
+    assert.equal(inbox.replyContent, 'Draft on a');
+    assert.equal(window.dispatchEvent(new Event('beforeunload', { cancelable: true })), false);
+    failDelete = false;
+    inbox.confirmDelete(null);
+    await globalThis.commentInboxTest.dialog.onConfirm();
+    assert.deepEqual(readPages, ['2', '2', '2', '1']);
     assert.equal(inbox.currentPage, 1);
     assert.equal(inbox.selectedId, 'previous');
+    assert.equal(inbox.replyDrafts.a, undefined);
+    assert.equal(window.dispatchEvent(new Event('beforeunload', { cancelable: true })), true);
 });

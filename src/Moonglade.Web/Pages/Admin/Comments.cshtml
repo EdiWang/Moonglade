@@ -1,8 +1,13 @@
 @page "/admin/comments"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
+@using Moonglade.Email.Core
+@inject EmailCapabilityStatus EmailCapabilityStatus
 @{
     ViewBag.Title = "Comments";
     ViewBag.XData = "commentManager";
+    var notificationSettings = ViewData.CaptureSettings(SettingsReader).NotificationSettings;
+    var mayNotifyVisitor = EmailCapabilityStatus.IsAvailable && notificationSettings.EnableEmailSending &&
+                           notificationSettings.SendEmailOnCommentReply;
 }
 
 <div id="localizedStrings" hidden
@@ -12,7 +17,9 @@
      data-confirm-delete-selected="@SharedLocalizer["Permanently delete this selection and all of its replies?"]"
      data-selected-on-page="@SharedLocalizer["Selected on this page ({0})"]"
      data-delete="@SharedLocalizer["Delete"]"
-     data-reply-posted="@SharedLocalizer["Reply posted"]"
+     data-reply-saved="@SharedLocalizer["Reply saved."]"
+     data-reply-refused="@SharedLocalizer["Reply refused. Check the comment status before trying again."]"
+     data-reply-unconfirmed="@SharedLocalizer["Could not confirm that the reply was saved. You can safely retry."]"
      data-search="@SharedLocalizer["Search"]"
      data-username="@SharedLocalizer["Username"]"
      data-email="@SharedLocalizer["Email"]"
@@ -220,9 +227,24 @@
 
                 <form class="comment-detail-section" x-on:submit.prevent="sendReply(selectedComment)">
                     <label for="comment-reply-content" class="form-label fw-semibold">@SharedLocalizer["Reply"]</label>
-                    <textarea id="comment-reply-content" class="form-control mb-2" rows="3" x-model="replyContent"
-                              :disabled="isMutating" placeholder="@SharedLocalizer["Write a reply"]"></textarea>
-                    <button type="submit" class="btn btn-sm btn-accent" :disabled="!replyContent.trim() || isMutating || isLoading">@SharedLocalizer["Send reply"]</button>
+                    <textarea id="comment-reply-content" class="form-control mb-2" rows="3" x-ref="replyEditor" x-model="replyContent"
+                              :readonly="!selectedComment.isApproved || isMutating || isReplyPending"
+                              aria-describedby="comment-reply-hint" placeholder="@SharedLocalizer["Write a reply"]"></textarea>
+                    <div id="comment-reply-hint" class="small text-body-secondary" aria-live="polite">
+                        <p class="mb-2" x-show="!selectedComment.isApproved">@SharedLocalizer["Approve this comment before replying."]</p>
+                        <p class="mb-2" x-show="isReplyPending && !isMutating">@SharedLocalizer["Could not confirm that the reply was saved. You can safely retry."]</p>
+                        @if (mayNotifyVisitor)
+                        {
+                            <p class="mb-2" x-show="selectedComment.isApproved && selectedComment.email?.trim()">
+                                @SharedLocalizer["Sending this reply may notify the visitor by email."]
+                            </p>
+                        }
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-accent"
+                            :disabled="!selectedComment.isApproved || !replyContent.trim() || isMutating || isLoading || loadFailed">
+                        <span x-show="!isReplyPending || isMutating">@SharedLocalizer["Send reply"]</span>
+                        <span x-show="isReplyPending && !isMutating">@SharedLocalizer["Retry reply"]</span>
+                    </button>
                 </form>
             </article>
         </template>

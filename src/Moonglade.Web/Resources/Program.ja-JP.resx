@@ -2512,4 +2512,22 @@
   <data name="Select all on this page" xml:space="preserve">
     <value>このページのすべてを選択</value>
   </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>返信する前に、このコメントを承認してください。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>返信を送信すると、コメント投稿者にメールで通知される場合があります。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>返信を保存しました。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>返信は拒否されました。コメントの状態を確認してから再試行してください。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>返信が保存されたか確認できませんでした。安全に再試行できます。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>返信を再試行</value>
+  </data>
 </root>
