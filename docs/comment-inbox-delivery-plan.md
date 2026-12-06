@@ -2,7 +2,7 @@
 
 ## Current status
 
-The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 and B1 are accepted. B2 verification passed and awaits owner acceptance.** B3 is the next batch. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0, B1, and B2 are accepted.** B3 awaits the owner's instruction to start. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -126,7 +126,7 @@ B2 retains the existing approval, reply, and deletion business behavior while re
 | --- | --- | --- | --- |
 | B0 | Accepted | `4c03a6425` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
 | B1 | Accepted | `1998a9c99` | Features, Web, Release build, and query probes on both providers passed. See B1 verification evidence above. |
-| B2 | Awaiting owner acceptance | `0170e925d`, `64fba2cdd`, and `Use site accent in the comment inbox` | Automated checks and both provider query paths passed. Layout and accent follow-ups were verified in Edge with real comments. |
+| B2 | Accepted | `0170e925d`, `64fba2cdd`, and `Use site accent in the comment inbox` | Automated checks and both provider query paths passed. Layout and accent follow-ups were verified in Edge with real comments. |
 | B3 | Planned | — | Unrun |
 | B4 | Planned | — | Unrun |
 | B5 | Planned | — | Unrun |
