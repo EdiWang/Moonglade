@@ -2,7 +2,7 @@
 
 ## Current status
 
-The owner selected the two-pane Comment Inbox for `/admin/comments` and confirmed the product and API scope below. The plan specifies the corresponding acceptance details for review. Implementation has not started. The next batch is **B0**, pending the owner's instruction to start execution. The planning reference is `2f67c69df`. Recheck the active branch, revision, and working tree before execution.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 verification passed and awaits owner acceptance.** B1 is the next implementation batch and has not started. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -45,7 +45,7 @@ Batches run in order on an implementation branch. B1 through B4 are reviewable b
 
 ### Verification commands
 
-Run from the repository root under the pinned .NET SDK. Use the [test guide](../src/Tests/README.md#run-tests) for project or solution commands and [Build & Run](../README.md#build--run) for the regular local host.
+Run from the repository root with a .NET SDK that supports the `net10.0` target. The root `global.json` selects Microsoft.Testing.Platform. Use the [test guide](../src/Tests/README.md#run-tests) for project or solution commands and [Build & Run](../README.md#build--run) for the regular local host.
 
 ```powershell
 dotnet test --project src/Tests/Moonglade.Features.Tests/Moonglade.Features.Tests.csproj
@@ -68,11 +68,31 @@ Use `TestContext.Current.CancellationToken` in async xUnit tests. Keep presentat
 
 Each cell requires healthy startup and restart, the example journey, public visibility checks, owner and collaborator access, anonymous denial for admin surfaces, expected activity entries and email behavior, and preservation of unrelated content. Upgrade entries also require existing-data and restore evidence. Browser coverage should include current light/dark themes, default English and all five resource cultures, 1440 and 1920 CSS pixels, keyboard controls, long Markdown and reply histories, empty and error states, and unsent drafts. Use synthetic names and content, approved and unpublished comments, replies predating the new approval rule, two posts with the same title, a withdrawn article, and enough results to page. Record the actual coverage per environment. An unrun or blocked required check leaves integrated acceptance open.
 
+### B0 baseline evidence
+
+The clean execution starting point was `84e1dab06`. Only the plan differs from application revision `2f67c69df`. B0 ran on Windows x64 with SDK `11.0.100`, ASP.NET Core runtime `10.0.15`, and Node `26.14.0`.
+
+| Check | Result |
+| --- | --- |
+| Features tests | 151 passed, 0 failed, 0 skipped. |
+| Web tests | 914 passed, 0 failed, 0 skipped. |
+| Web Node tests | 92 passed, 0 failed, 0 skipped. |
+| Web Release build and baseline publish | Build passed with 0 warnings and 0 errors. Release publish passed. The private development override was absent. |
+| Existing Comments page in Edge | Read-only at 1912 × 867 CSS pixels in English and light theme. The host showed 790 comments and a five-row page, with three complete rows above the fold. Two of the five rows included an expanded reply. Approvals used icon styling with no action labels. Article titles had no public link. The filter panel exposed author, email, content, date range, and creation-time sort. It was closed after inspection. No comment actions were submitted. |
+| PostgreSQL 18 and SQL Server 2022 Developer | Each disposable database initialized from the published baseline's Production-mode host. Loopback HTTPS `/health/ready` returned 200 for both. Native queries verified the synthetic fixture counts on both providers. |
+| Local SMTP sink | Mailpit captured one synthetic SMTP probe on loopback. Product reply enqueue and delivery were outside the B0 smoke check. |
+
+The smoke fixture used the seeded article and three synthetic comments. One was approved, one unpublished comment shared the approved comment's UTC creation timestamp, and one unpublished comment had a historical reply. One synthetic visitor had an email address. These states are reproducible without copying personal data. Extend B1 and B5 fixtures with duplicate-title posts, a withdrawn article, search terms in each of the three fields, literal wildcard characters, and multiple pages. Use independent database, host-port and image roots per test environment. B0 used `postgres:18-alpine`, `mcr.microsoft.com/mssql/server:2022-latest`, and `axllent/mailpit:latest` in local disposable containers. The hosts, test containers, databases, certificate, and scratch files were removed after the check.
+
+Use repository release tag `v16.11.1` (`2c07a3d57`) as the previous application for B5's representative upgrade. It is an ancestor of the baseline. Its provider data projects and database scripts match the B0 source, including scripts 12 and 13. Create the representative fixture from that release on both providers, take and prove a restorable backup, and confirm actual schema before applying any prerequisites. B0 tested readiness and fixture storage only. The B5 install, upgrade, restore, release browser and product notification checks remain unrun.
+
+The baseline application still uses the current boolean approval toggle and allows replies before approval. Replies are only presented publicly when their parent comment is approved. Reply activity and eligible email dispatch follow persistence. Deletion removes the comment and its replies, and the existing list keeps checkbox selections when paging. These behaviors identify the B3 and B4 regression boundaries. There were no failing baseline checks.
+
 ## Progress tracker
 
 | Batch | Current state | Implementation or evidence commit | Verification and owner acceptance |
 | --- | --- | --- | --- |
-| B0 | Awaiting start authorization | — | Unrun |
+| B0 | Awaiting owner acceptance | `Record comment inbox baseline` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
 | B1 | Planned | — | Unrun |
 | B2 | Planned | — | Unrun |
 | B3 | Planned | — | Unrun |
