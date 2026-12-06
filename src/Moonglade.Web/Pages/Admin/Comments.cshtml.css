@@ -84,6 +84,7 @@
 
 .comment-select {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: .25rem;
     width: 100%;
@@ -127,6 +128,7 @@
 }
 
 .comment-visibility {
+    flex: none;
     padding: .15rem .45rem;
     border-radius: var(--bs-border-radius-sm);
     font-size: .75rem;
@@ -146,7 +148,6 @@
 }
 
 .comment-detail-content {
-    max-width: 58rem;
     padding: 1.25rem 1.5rem;
     overflow-wrap: anywhere;
 }

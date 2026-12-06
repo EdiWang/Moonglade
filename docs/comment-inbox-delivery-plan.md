@@ -112,6 +112,7 @@ On both providers the synthetic wildcard search returned three comments, one fro
 | --- | --- |
 | Automated tests and build | Features 154 passed, Web 915 passed, and Node 95 passed. Web Release build and publish passed without warnings or errors. Tests cover the protected article lookup, duplicate titles, articles without comments, stale list requests, applied filter isolation, and chronological reply timestamps. |
 | Browser presentation | Playwright drove Edge at 1440 × 900 CSS pixels in light mode and 1920 × 1080 in dark mode. The published Release host used loopback HTTPS, a disposable PostgreSQL 18 database, a synthetic owner, and seven synthetic comments. The page was populated and console checks passed except for the intentionally injected 503. Verified the English page and localized search labels in all five resource cultures. Captured light and dark screenshots with synthetic data. |
+| Real-data layout follow-up | Verified the CSS correction on the owner's local Edge session without changing comment data. At 1920 CSS pixels the list's scroll width dropped from 579 to 570 pixels, matching its client width. All five status labels and timestamps aligned inside their rows, and the detail content filled the full 1109-pixel pane instead of stopping 181 pixels short. At 1440 × 700, the list and detail had zero horizontal overflow and both retained vertical scrolling. Restored the original viewport and selected comment. |
 | Reading and filtering | Verified default All with first-result selection, keyboard navigation, focus after changes, article links opening separately, chronological replies, visitor disclosure, exact filtering of the withdrawn article among two with the same title, pagination, page-size focus, and long or empty comments. The newer search stayed selected after an older response arrived. The error state recovered on Retry after the injected 503. |
 | Existing moderation controls | Verified approval, withdrawal, reply, cancellation, single deletion and batch deletion through the real endpoints against synthetic comments. Returning focus on cancel and reopening the dialog worked. |
 | Article picker on SQL Server 2022 Developer | The real handler passed a separate disposable provider probe with a case-sensitive collation, matching same-title articles with comments, slug search, and withdrawn metadata. |
@@ -124,7 +125,7 @@ B2 retains the existing approval, reply, and deletion business behavior while re
 | --- | --- | --- | --- |
 | B0 | Accepted | `4c03a6425` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
 | B1 | Accepted | `1998a9c99` | Features, Web, Release build, and query probes on both providers passed. See B1 verification evidence above. |
-| B2 | Awaiting owner acceptance | `Build the comment inbox layout` | Automated checks, both provider query paths and desktop Edge acceptance passed. See B2 verification evidence above. |
+| B2 | Awaiting owner acceptance | `0170e925d` and `Fix comment inbox layout overflow` | Automated checks, both provider query paths and desktop Edge checks passed. The layout follow-up was verified with real comments at 1920 and 1440 CSS pixels. |
 | B3 | Planned | — | Unrun |
 | B4 | Planned | — | Unrun |
 | B5 | Planned | — | Unrun |
