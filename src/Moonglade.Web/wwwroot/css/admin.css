@@ -925,6 +925,10 @@
     background-color: var(--bs-white);
 }
 
+.mention-item-entry {
+    cursor: pointer;
+}
+
 [data-bs-theme="dark"] .navbar-brand {
     color: var(--bs-white);
 }
@@ -968,6 +972,11 @@
 [data-bs-theme="dark"] .admin-comment-entry,
 [data-bs-theme="dark"] .admin-post-entry {
     background-color: var(--bs-body-bg);
+}
+
+.mention-item-entry.is-selected {
+    border-color: var(--accent-color1);
+    background-color: var(--bs-tertiary-bg);
 }
 
 /* tagify override */
