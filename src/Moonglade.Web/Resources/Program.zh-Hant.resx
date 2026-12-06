@@ -2410,4 +2410,94 @@
   <data name="No posts are linked to this tag." xml:space="preserve">
     <value>此標籤未有關聯文章。</value>
   </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>已套用的篩選條件</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>已批准</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>文章</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>文章無法存取</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>作者、留言或文章</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>留言詳情</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>留言結果</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>留言狀態</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>無法載入文章。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>無法載入留言。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>搜尋文章</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>第一頁</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>前往留言詳情</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最後一頁</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>下一頁</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>沒有相符的文章</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>暫無回覆</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>在新分頁開啟</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>分頁導覽</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>上一頁</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>移除篩選條件</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>回覆紀錄</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>重試</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>搜尋留言</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>請選取一則留言</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>選取留言</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>傳送回覆</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>訪客資料</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>撰寫回覆</value>
+  </data>
 </root>

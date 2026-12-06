@@ -2410,4 +2410,94 @@
   <data name="No posts are linked to this tag." xml:space="preserve">
     <value>此标签未关联任何文章。</value>
   </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>已应用的筛选条件</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>已批准</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>文章</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>文章不可访问</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>作者、评论或文章</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>评论详情</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>评论结果</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>评论状态</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>无法加载文章。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>无法加载评论。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>查找文章</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>第一页</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>转到评论详情</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最后一页</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>没有匹配的文章</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>暂无回复</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>在新标签页打开</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>分页导航</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>移除筛选条件</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>回复记录</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>搜索评论</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>请选择一条评论</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>选中评论</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>发送回复</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>访客信息</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>撰写回复</value>
+  </data>
 </root>

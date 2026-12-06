@@ -130,6 +130,36 @@ public class ListCommentsQueryTests
         Assert.Null(recycledRow.PublicPostRoute);
     }
 
+    [Fact]
+    public async Task ArticleLookup_PagesSameTitleArticlesWithCommentsAndIncludesWithdrawnArticles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var utc = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        var firstId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        var secondId = Guid.Parse("10000000-0000-0000-0000-000000000002");
+        db.Post.AddRange(
+            new PostEntity { Id = secondId, Title = "Shared title", Slug = "would-be-public", CreateTimeUtc = utc,
+                RouteLink = "2026/11/1/would-be-public", PostStatus = PostStatus.Published, IsDeleted = true },
+            new PostEntity { Id = firstId, Title = "Shared title", Slug = "public-article", CreateTimeUtc = utc,
+                RouteLink = "2026/11/1/public-article", PostStatus = PostStatus.Published },
+            new PostEntity { Id = Guid.NewGuid(), Title = "Shared title", CreateTimeUtc = utc });
+        AddComment(db, firstId, utc, "Reader", "Feedback");
+        AddComment(db, secondId, utc, "Reader", "Feedback");
+        await db.SaveChangesAsync(ct);
+
+        var handler = new ListCommentArticlesQueryHandler(db);
+        var (first, total) = await handler.HandleAsync(new ListCommentArticlesQuery(1, 1, "SHARED"), ct);
+        var (second, _) = await handler.HandleAsync(new ListCommentArticlesQuery(1, 2, "SHARED"), ct);
+        Assert.Equal(2, total);
+        Assert.Equal(new CommentArticle(firstId, "Shared title", "public-article", true), Assert.Single(first));
+        Assert.Equal(new CommentArticle(secondId, "Shared title", "would-be-public", false), Assert.Single(second));
+
+        var (slugMatches, slugCount) = await handler.HandleAsync(new ListCommentArticlesQuery(5, 1, "WOULD-BE"), ct);
+        Assert.Equal(1, slugCount);
+        Assert.Equal(secondId, Assert.Single(slugMatches).Id);
+    }
+
     private static Guid AddComment(BlogDbContext db, Guid postId, DateTime utc, string? author, string body,
         bool isApproved = false, Guid? id = null, string email = "reader@example.test")
     {

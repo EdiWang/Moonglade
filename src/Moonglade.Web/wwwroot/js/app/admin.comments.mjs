@@ -1,200 +1,321 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { formatUtcTime, getLocalizedString, localDateBoundaryToUtcIso } from './utils.module.mjs';
+import { getLocalizedString, localDateBoundaryToUtcIso, parseUtcDate } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
-import { showDeleteConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
 
+const pageSizes = [5, 10, 20, 40];
+const filterKeys = ['username', 'email', 'commentContent', 'startDate', 'endDate'];
+const emptyFilters = { username: '', email: '', commentContent: '', startDate: '', endDate: '', post: null, sortDescending: true };
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function commentExcerpt(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    for (const block of template.content.querySelectorAll('p, li, pre, blockquote, br, h1, h2, h3, h4, h5, h6')) {
+        block.after(' ');
+    }
+    return template.content.textContent.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+function replyTimeKey(utc) {
+    return utc.replace(/(?:\.(\d+))?Z$/, (_, ticks = '') => `.${ticks.padEnd(7, '0')}Z`);
+}
+
 Alpine.data('commentManager', () => withPagination(5, {
     comments: [],
-    isLoading: true,
-    selectedCommentIds: [],
-    usernameFilter: '',
-    emailFilter: '',
-    commentContentFilter: '',
-    startDate: '',
-    endDate: '',
-    sortBy: 'createTimeUtc',
-    sortDescending: 'true',
+    statusCounts: { all: 0, approved: 0, unpublished: 0 },
+    status: 'all',
+    searchInput: '',
+    search: '',
+    filters: { ...emptyFilters },
+    filterDraft: { ...emptyFilters },
     filterCanvas: null,
-    sortByOptions: [
-        { value: 'createTimeUtc', label: getLocalizedString('createTime') }
-    ],
+    selectedId: null,
+    selectedCommentIds: [],
+    replyContent: '',
+    contactExpanded: false,
+    isLoading: true,
+    loadFailed: false,
+    listRequestId: 0,
+    isMutating: false,
+    deleteDialogOpen: false,
+    articleSearchInput: '',
+    articleSearch: '',
+    articles: [],
+    articlePage: 1,
+    articlePageCount: 0,
+    articleRequestId: 0,
+    articleLoading: false,
+    articleFailed: false,
+    popStateHandler: null,
 
     async init() {
-        this.initPageFromUrl();
+        this.readPageFromUrl();
         this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
+        this.popStateHandler = () => {
+            this.readPageFromUrl();
+            return this.loadData();
+        };
+        window.addEventListener('popstate', this.popStateHandler);
         await this.loadData();
+    },
+
+    destroy() {
+        this.listRequestId++;
+        this.articleRequestId++;
+        window.removeEventListener('popstate', this.popStateHandler);
+    },
+
+    readPageFromUrl() {
+        this.pageSize = pageSizes[0];
+        this.initPageFromUrl();
+        if (this.currentPage < 1 || (this.currentPage - 1) * this.pageSize > 2147483647) this.currentPage = 1;
+    },
+
+    get selectedComment() {
+        return this.comments.find(comment => comment.id === this.selectedId);
+    },
+
+    get activeCriteria() {
+        const criteria = filterKeys.filter(key => this.filters[key]).map(key => ({
+            key, label: getLocalizedString(key), value: this.filters[key]
+        }));
+        if (this.filters.post) {
+            criteria.push({ key: 'post', label: getLocalizedString('article'), value: this.filters.post.title });
+        }
+        if (!this.filters.sortDescending) {
+            criteria.push({ key: 'sortDescending', label: getLocalizedString('sortOrder'), value: getLocalizedString('ascending') });
+        }
+        if (this.search) criteria.unshift({ key: 'search', label: getLocalizedString('search'), value: this.search });
+        return criteria;
     },
 
     async loadData() {
+        const requestId = ++this.listRequestId;
         this.isLoading = true;
+        this.loadFailed = false;
         try {
-            const params = new URLSearchParams({
-                pageIndex: this.currentPage,
-                pageSize: this.pageSize
-            });
-
-            if (this.usernameFilter) {
-                params.append('username', this.usernameFilter);
+            const params = new URLSearchParams({ inbox: 'true', pageIndex: this.currentPage,
+                pageSize: this.pageSize, sortDescending: this.filters.sortDescending });
+            if (this.status !== 'all') params.set('isApproved', this.status === 'approved');
+            if (this.search) params.set('search', this.search);
+            if (this.filters.post) params.set('postId', this.filters.post.id);
+            for (const key of ['username', 'email', 'commentContent']) {
+                if (this.filters[key]) params.set(key, this.filters[key]);
             }
+            const start = localDateBoundaryToUtcIso(this.filters.startDate);
+            const end = localDateBoundaryToUtcIso(this.filters.endDate, true);
+            if (start) params.set('startTimeUtc', start);
+            if (end) params.set('endTimeUtc', end);
 
-            if (this.emailFilter) {
-                params.append('email', this.emailFilter);
+            const data = await fetch2(`/api/comment/list?${params}`, 'GET');
+            if (requestId !== this.listRequestId) return false;
+            const lastPage = Math.max(1, data.pageCount);
+            if (this.currentPage > lastPage) {
+                this.currentPage = lastPage;
+                this.updateUrl();
+                return await this.loadData();
             }
-
-            if (this.commentContentFilter) {
-                params.append('commentContent', this.commentContentFilter);
-            }
-
-            if (this.startDate) {
-                const startUtc = localDateBoundaryToUtcIso(this.startDate);
-                if (startUtc) params.append('startTimeUtc', startUtc);
-            }
-
-            if (this.endDate) {
-                const endUtc = localDateBoundaryToUtcIso(this.endDate, true);
-                if (endUtc) params.append('endTimeUtc', endUtc);
-            }
-
-            if (this.sortBy) {
-                params.append('sortBy', this.sortBy);
-            }
-            params.append('sortDescending', this.sortDescending === 'true');
-
-            const data = await fetch2(`/api/comment/list?${params.toString()}`, 'GET');
-            this.comments = (data.items ?? []).map(comment => ({
-                ...comment,
-                showReplyForm: false,
-                replyContent: ''
-            }));
-            this.totalRows = data.totalItemCount ?? 0;
-
-            this.$nextTick(() => {
-                formatUtcTime();
-            });
-        } catch (err) {
-            error(err);
+            this.comments = data.items.map(comment => ({ ...comment, excerpt: commentExcerpt(comment.commentContent) }));
+            this.totalRows = data.totalItemCount;
+            this.statusCounts = data.statusCounts;
+            if (!this.selectedComment) this.selectComment(this.comments[0]?.id ?? null);
+            return true;
+        } catch {
+            if (requestId === this.listRequestId) this.loadFailed = true;
+            return false;
         } finally {
-            this.isLoading = false;
+            if (requestId === this.listRequestId) this.isLoading = false;
         }
     },
 
-    updateUrl() {
-        const params = new URLSearchParams();
-        params.set('pageIndex', this.currentPage);
-        params.set('pageSize', this.pageSize);
-        window.history.pushState({}, '', `?${params.toString()}`);
+    selectComment(id) {
+        if (id === this.selectedId) return;
+        this.selectedId = id;
+        this.replyContent = '';
+        this.contactExpanded = false;
+        this.$refs.detailPane?.scrollTo(0, 0);
+    },
+
+    focusComment(event, offset) {
+        const buttons = Array.from(this.$refs.commentRows?.querySelectorAll('.comment-select') ?? []);
+        const target = buttons[buttons.indexOf(event.currentTarget) + offset];
+        target?.focus();
+    },
+
+    focusAfterUpdate(trigger) {
+        this.$nextTick(() => {
+            if (trigger?.isConnected && !trigger.disabled && trigger.getClientRects().length) {
+                trigger.focus();
+                return;
+            }
+            const selected = this.$refs.commentRows?.querySelector('.comment-select[aria-current="true"]');
+            (selected ?? this.$refs.searchInput)?.focus();
+        });
+    },
+
+    formatTime(utc) {
+        const date = parseUtcDate(utc);
+        return date ? timeFormat.format(date) : utc;
+    },
+
+    orderedReplies(comment) {
+        return comment.replies.toSorted((left, right) => replyTimeKey(left.replyTimeUtc).localeCompare(replyTimeKey(right.replyTimeUtc)));
+    },
+
+    async resetPage() {
+        this.currentPage = 1;
+        this.selectedCommentIds = [];
+        if (await this.loadData()) this.updateUrl();
+    },
+
+    async goToPage(page, trigger) {
+        if (page < 1 || page > this.totalPages || page === this.currentPage) return;
+        this.currentPage = page;
+        if (await this.loadData()) {
+            this.updateUrl();
+            this.$refs.commentList.scrollTo(0, 0);
+            this.focusAfterUpdate(trigger);
+        }
+    },
+
+    async changePageSize(size) {
+        this.pageSize = Number(size);
+        this.currentPage = 1;
+        if (await this.loadData()) this.updateUrl();
+    },
+
+    setStatus(status) {
+        if (this.status === status) return;
+        this.status = status;
+        return this.resetPage();
+    },
+
+    submitSearch() {
+        this.search = this.searchInput.trim();
+        return this.resetPage();
+    },
+
+    removeCriterion(key, trigger) {
+        if (key === 'search') this.search = this.searchInput = '';
+        else this.filters[key] = emptyFilters[key];
+        this.focusAfterUpdate(trigger);
+        return this.resetPage();
     },
 
     openFilter() {
+        this.filterDraft = { ...this.filters };
         this.filterCanvas.show();
+        this.articleSearch = this.articleSearchInput = '';
+        return this.loadArticles(1);
     },
 
-    async handleFilter() {
-        this.currentPage = 1;
-        this.selectedCommentIds = [];
-        await this.loadData();
-        this.updateUrl();
+    applyFilters() {
+        this.filters = { ...this.filterDraft };
         this.filterCanvas.hide();
+        return this.resetPage();
     },
 
-    async clearFilter() {
-        this.usernameFilter = '';
-        this.emailFilter = '';
-        this.commentContentFilter = '';
-        this.startDate = '';
-        this.endDate = '';
-        this.sortBy = 'createTimeUtc';
-        this.sortDescending = 'true';
-        this.currentPage = 1;
-        this.selectedCommentIds = [];
-        await this.loadData();
-        this.updateUrl();
-        this.filterCanvas.hide();
+    clearFilters() {
+        this.filterDraft = { ...emptyFilters };
+        return this.applyFilters();
     },
 
-    get activeFilterCount() {
-        let count = 0;
-        if (this.usernameFilter) count++;
-        if (this.emailFilter) count++;
-        if (this.commentContentFilter) count++;
-        if (this.startDate) count++;
-        if (this.endDate) count++;
-        if (this.sortBy !== 'createTimeUtc' || this.sortDescending !== 'true') count++;
-        return count;
+    searchArticles() {
+        this.articleSearch = this.articleSearchInput.trim();
+        return this.loadArticles(1);
     },
 
-    get commentCount() {
-        return this.totalRows;
-    },
-
-    async deleteComment(commentId) {
-        showDeleteConfirmModal(getLocalizedString('confirmDelete'), async () => {
-            try {
-                await fetch2('/api/comment', 'DELETE', [commentId]);
-                await this.loadData();
-                success(getLocalizedString('commentDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
-    },
-
-    async deleteSelectedComments() {
-        if (this.selectedCommentIds.length === 0) return;
-
-        showDeleteConfirmModal(getLocalizedString('confirmDeleteSelected'), async () => {
-            try {
-                await fetch2('/api/comment', 'DELETE', this.selectedCommentIds);
-                this.selectedCommentIds = [];
-                await this.loadData();
-                success(getLocalizedString('commentsDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
-    },
-
-    async toggleApproval(commentId) {
+    async loadArticles(page) {
+        const requestId = ++this.articleRequestId;
+        this.articlePage = page;
+        this.articleLoading = true;
+        this.articleFailed = false;
         try {
-            await fetch2(`/api/comment/${commentId}/approval/toggle`, 'PUT', {});
-            const comment = this.comments.find(c => c.id === commentId);
-            if (comment) {
-                comment.isApproved = !comment.isApproved;
-            }
-        } catch (err) {
-            error(err);
+            const params = new URLSearchParams({ articleLookup: 'true', articleSearch: this.articleSearch,
+                pageIndex: page, pageSize: 5 });
+            const data = await fetch2(`/api/comment/list?${params}`, 'GET');
+            if (requestId !== this.articleRequestId) return;
+            this.articles = data.items;
+            this.articlePageCount = data.pageCount;
+        } catch {
+            if (requestId === this.articleRequestId) this.articleFailed = true;
+        } finally {
+            if (requestId === this.articleRequestId) this.articleLoading = false;
         }
     },
 
-    async replyComment(commentId) {
-        const comment = this.comments.find(c => c.id === commentId);
-        if (!comment || !comment.replyContent) return;
-
+    async toggleApproval(comment, trigger) {
+        if (this.isMutating) return;
+        this.isMutating = true;
         try {
-            const reply = await fetch2(`/api/comment/${commentId}/reply`, 'POST', comment.replyContent);
+            await fetch2(`/api/comment/${comment.id}/approval/toggle`, 'PUT', {});
+            await this.loadData();
+        } catch (err) {
+            error(err);
+        } finally {
+            this.isMutating = false;
+            this.focusAfterUpdate(trigger);
+        }
+    },
 
+    confirmDelete(ids, trigger, isBatch = false) {
+        if (!ids.length || this.isMutating || this.deleteDialogOpen) return;
+        const targets = [...ids];
+        const modal = document.getElementById('adminSharedModal');
+        this.deleteDialogOpen = true;
+        modal.addEventListener('shown.bs.modal', () => {
+            modal.querySelector('.modal-footer [data-bs-dismiss="modal"]')?.focus();
+        }, { once: true });
+        modal.addEventListener('hide.bs.modal', () => {
+            if (modal.contains(document.activeElement)) document.activeElement.blur();
+        }, { once: true });
+        modal.addEventListener('hidden.bs.modal', () => {
+            this.deleteDialogOpen = false;
+            this.focusAfterUpdate(trigger);
+        }, { once: true });
+        showConfirmModal({
+            title: getLocalizedString('delete'),
+            body: escapeHtml(getLocalizedString(isBatch ? 'confirmDeleteSelected' : 'confirmDelete')),
+            confirmText: getLocalizedString('delete'),
+            confirmClass: 'btn-outline-danger',
+            confirmIcon: 'bi-trash',
+            onConfirm: async () => {
+                if (this.isMutating) return;
+                this.isMutating = true;
+                try {
+                    await fetch2('/api/comment', 'DELETE', targets);
+                    this.selectedCommentIds = this.selectedCommentIds.filter(id => !targets.includes(id));
+                    await this.loadData();
+                    success(getLocalizedString(isBatch ? 'commentsDeleted' : 'commentDeleted'));
+                } catch (err) {
+                    error(err);
+                } finally {
+                    this.isMutating = false;
+                    hideConfirmModal();
+                }
+            }
+        });
+    },
+
+    async sendReply(comment) {
+        if (this.isMutating || !this.replyContent.trim()) return;
+        const content = this.replyContent;
+        this.isMutating = true;
+        try {
+            const reply = await fetch2(`/api/comment/${comment.id}/reply`, 'POST', content);
             if (reply) {
-                comment.replies.push(reply);
-                comment.showReplyForm = false;
-                comment.replyContent = '';
-                this.$nextTick(() => {
-                    formatUtcTime();
-                });
+                this.comments.find(item => item.id === comment.id)?.replies.push(reply);
+                if (this.selectedId === comment.id) this.replyContent = '';
                 success(getLocalizedString('replyPosted'));
             }
         } catch (err) {
             error(err);
+        } finally {
+            this.isMutating = false;
         }
-    },
-
-    get hasComments() {
-        return this.comments.length > 0;
     }
-}, [5, 10, 20, 40]));
+}, pageSizes));

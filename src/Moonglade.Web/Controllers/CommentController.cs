@@ -127,17 +127,25 @@ public class CommentController(
     public async Task<IActionResult> List(
         [FromQuery] int pageIndex = 1,
         [FromQuery] int pageSize = 5,
-        [FromQuery] CommentFilter filter = null)
+        [FromQuery] CommentFilter filter = null,
+        [FromQuery] bool articleLookup = false,
+        [FromQuery] string articleSearch = null)
     {
-        var settings = blogConfig.Capture();
         filter ??= new();
         var useInbox = filter.UseInbox;
-        if (useInbox && (pageIndex < 1 || pageSize is < 1 or > 100 || ((long)pageIndex - 1) * pageSize > int.MaxValue))
+        if ((useInbox || articleLookup) && (pageIndex < 1 || pageSize is < 1 or > 100 || ((long)pageIndex - 1) * pageSize > int.MaxValue))
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid comment inbox pagination.");
         }
 
         var ct = HttpContext.RequestAborted;
+        if (articleLookup)
+        {
+            var (articles, totalCount) = await queryMediator.QueryAsync(new ListCommentArticlesQuery(pageSize, pageIndex, articleSearch), ct);
+            return Ok(new PagedResult<CommentArticle>(articles, pageIndex, pageSize, totalCount));
+        }
+
+        var settings = blogConfig.Capture();
         var comments = await queryMediator.QueryAsync(new ListCommentsQuery(pageSize, pageIndex, filter), ct);
 
         // Convert markdown to HTML for display

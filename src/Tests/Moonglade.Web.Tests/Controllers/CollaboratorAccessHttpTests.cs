@@ -45,7 +45,8 @@ public class CollaboratorAccessHttpTests
         ("POST", "/api/tags"), ("PUT", "/api/tags/100"), ("DELETE", "/api/tags/100"),
         ("PATCH", "/api/tags/100"),
         ("GET", "/api/tags/100/posts"), ("DELETE", $"/api/tags/100/posts/{Id}"),
-        ("GET", "/api/comment/list"), ("GET", "/api/comment/list?inbox=true"), ("PUT", $"/api/comment/{Id}/approval/toggle"),
+        ("GET", "/api/comment/list"), ("GET", "/api/comment/list?inbox=true"),
+        ("GET", "/api/comment/list?articleLookup=true"), ("PUT", $"/api/comment/{Id}/approval/toggle"),
         ("POST", $"/api/comment/{Id}/reply"), ("DELETE", "/api/comment"), ("POST", "/image")
     ];
 
@@ -192,6 +193,13 @@ public class CollaboratorAccessHttpTests
         Assert.Equal(1, statusCounts.GetProperty("all").GetInt32());
         Assert.Equal(1, statusCounts.GetProperty("unpublished").GetInt32());
         Assert.Equal(0, statusCounts.GetProperty("approved").GetInt32());
+
+        using var articles = JsonDocument.Parse(await collaborator.GetStringAsync(
+            "/api/comment/list?articleLookup=true&articleSearch=SHARED-DRAFT", ct));
+        var article = Assert.Single(articles.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(postId, article.GetProperty("id").GetGuid());
+        Assert.Equal("shared-draft", article.GetProperty("slug").GetString());
+        Assert.False(article.GetProperty("isPublic").GetBoolean());
 
         using var invalidPage = await collaborator.GetAsync("/api/comment/list?inbox=true&pageIndex=0", ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);

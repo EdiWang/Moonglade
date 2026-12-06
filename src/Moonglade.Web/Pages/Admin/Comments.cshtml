@@ -1,262 +1,295 @@
-﻿@page "/admin/comments"
+@page "/admin/comments"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
 @{
     ViewBag.Title = "Comments";
     ViewBag.XData = "commentManager";
 }
 
-<div id="localizedStrings" style="display:none"
+<div id="localizedStrings" hidden
      data-comment-deleted="@SharedLocalizer["Comment deleted"]"
      data-comments-deleted="@SharedLocalizer["Comments deleted"]"
      data-confirm-delete="@SharedLocalizer["Are you sure you want to delete this comment?"]"
      data-confirm-delete-selected="@SharedLocalizer["Are you sure you want to delete selected comments?"]"
-     data-create-time="@SharedLocalizer["Create Time"]"
-     data-reply-posted="@SharedLocalizer["Reply posted"]">
-</div>
+     data-delete="@SharedLocalizer["Delete"]"
+     data-reply-posted="@SharedLocalizer["Reply posted"]"
+     data-search="@SharedLocalizer["Search"]"
+     data-username="@SharedLocalizer["Username"]"
+     data-email="@SharedLocalizer["Email"]"
+     data-comment-content="@SharedLocalizer["Comment Content"]"
+     data-start-date="@SharedLocalizer["Start Date"]"
+     data-end-date="@SharedLocalizer["End Date"]"
+     data-article="@SharedLocalizer["Article"]"
+     data-sort-order="@SharedLocalizer["Sort Order"]"
+     data-ascending="@SharedLocalizer["Ascending"]"></div>
 
 @Html.AntiForgeryToken()
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.comments.mjs"></script>
+    <script type="module" src="~/js/app/admin.comments.mjs" asp-append-version="true"></script>
 }
 
-@section head {
-    <style>
-        .mdrendered-comment-content img {
-            max-width: min(720px, 100%);
-        }
-
-        .reply-container {
-            padding-left: 10px;
-            border-left: 4px solid #CECECE;
-        }
-    </style>
-}
 @section admintoolbar {
-    <div class="admin-toolbar admin-toolbar-row">
-        <div class="admin-toolbar-group">
-            <button type="button"
-                    x-on:click="deleteSelectedComments()"
-                    class="btn btn-sm btn-outline-danger btn-delete-selected"
-                    x-show="selectedCommentIds.length > 0">
-                <i class="bi-trash" aria-hidden="true"></i>
-                <span x-text="`@SharedLocalizer["Delete selected"] (${selectedCommentIds.length})`"></span>
-            </button>
-        </div>
-        <div class="admin-toolbar-group ms-auto">
-            <div class="text-muted admin-toolbar-text">
-                <span x-text="commentCount"></span> @SharedLocalizer["item(s)"]
+    <div class="admin-toolbar comment-toolbar">
+        <h1 class="h4 mb-3">@SharedLocalizer["Comments"]</h1>
+        <div class="admin-toolbar-row justify-content-between">
+            <div class="comment-status-views" role="group" aria-label="@SharedLocalizer["Comment status"]">
+                <button class="btn btn-sm" type="button" x-on:click="setStatus('all')"
+                        :class="status === 'all' ? 'btn-accent' : 'btn-outline-secondary'" :aria-pressed="status === 'all'">
+                    @SharedLocalizer["All"] <span x-show="!isLoading && !loadFailed" x-text="statusCounts.all"></span>
+                </button>
+                <button class="btn btn-sm" type="button" x-on:click="setStatus('unpublished')"
+                        :class="status === 'unpublished' ? 'btn-accent' : 'btn-outline-secondary'" :aria-pressed="status === 'unpublished'">
+                    @SharedLocalizer["Unpublished"] <span x-show="!isLoading && !loadFailed" x-text="statusCounts.unpublished"></span>
+                </button>
+                <button class="btn btn-sm" type="button" x-on:click="setStatus('approved')"
+                        :class="status === 'approved' ? 'btn-accent' : 'btn-outline-secondary'" :aria-pressed="status === 'approved'">
+                    @SharedLocalizer["Approved"] <span x-show="!isLoading && !loadFailed" x-text="statusCounts.approved"></span>
+                </button>
             </div>
-            <button type="button" x-on:click="openFilter()" class="btn btn-sm btn-outline-accent">
-                <i class="bi-funnel" aria-hidden="true"></i>
-                @SharedLocalizer["Filter"]
-                <span x-show="activeFilterCount > 0" class="badge bg-danger ms-1" x-text="activeFilterCount"></span>
-            </button>
+            <div class="admin-toolbar-group comment-toolbar-actions">
+                <div class="comment-search">
+                    <form class="input-group input-group-sm" role="search" x-on:submit.prevent="submitSearch()">
+                        <label for="comment-search" class="visually-hidden">@SharedLocalizer["Search comments"]</label>
+                        <input id="comment-search" class="form-control" type="search" x-ref="searchInput" x-model="searchInput"
+                               placeholder="@SharedLocalizer["Author, comment, or article"]" autocomplete="off" />
+                        <button class="btn btn-outline-secondary" type="submit" aria-label="@SharedLocalizer["Search comments"]">
+                            <i class="bi-search" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="openFilter()">
+                    <i class="bi-funnel me-1" aria-hidden="true"></i>@SharedLocalizer["Filter"]
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" x-cloak x-show="selectedCommentIds.length > 0"
+                        :disabled="isMutating || isLoading || loadFailed || deleteDialogOpen" x-on:click="confirmDelete(selectedCommentIds, $event.currentTarget, true)">
+                    <i class="bi-trash me-1" aria-hidden="true"></i>@SharedLocalizer["Delete selected"] (<span x-text="selectedCommentIds.length"></span>)
+                </button>
+            </div>
+        </div>
+        <div class="comment-criteria" x-cloak x-show="activeCriteria.length > 0" aria-label="@SharedLocalizer["Applied filters"]">
+            <template x-for="criterion in activeCriteria" :key="criterion.key">
+                <button type="button" class="btn btn-sm btn-outline-secondary comment-criterion" x-on:click="removeCriterion(criterion.key, $event.currentTarget)">
+                    <span class="visually-hidden">@SharedLocalizer["Remove filter"]</span>
+                    <span class="text-truncate" x-text="`${criterion.label}: ${criterion.value}`" :title="criterion.value"></span>
+                    <i class="bi-x" aria-hidden="true"></i>
+                </button>
+            </template>
         </div>
     </div>
 }
 
-<div class="admin-panel">
-    <div x-show="isLoading"
-         class="text-muted"
-         :class="{ 'd-flex align-items-center': isLoading }">
-        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-        <span>@SharedLocalizer["Loading..."]</span>
-    </div>
-
-    <div x-show="!isLoading && !hasComments">
-        <div class="alert alert-info mb-0">
-            @SharedLocalizer["No Comments"]
-        </div>
-    </div>
-
-    <div x-show="!isLoading && hasComments" class="admin-list">
-        <template x-for="item in comments" :key="item.id">
-            <div :id="`panel-comment-${item.id}`" class="admin-comment-entry admin-list-item d-flex gap-3">
-                <div class="form-check flex-shrink-0">
-                    <input type="checkbox"
-                           class="form-check-input chk-cid"
-                           :id="`comment-item-chk-${item.id}`"
-                           :value="item.id"
-                           x-model="selectedCommentIds" />
-                    <label class="form-check-label" :for="`comment-item-chk-${item.id}`"></label>
-                </div>
-
-                <div class="admin-list-content flex-grow-1">
-                    <h6>
-                        <span x-text="item.username"></span>
-                        <template x-if="item.email">
-                            <span>
-                                (<a :href="`mailto:${item.email}`" x-text="item.email"></a>)
+<div class="comment-inbox" x-cloak>
+    <section class="comment-inbox-list" aria-label="@SharedLocalizer["Comment results"]" :aria-busy="isLoading">
+        <div class="comment-list-scroll" x-ref="commentList">
+            <p class="px-3 pt-3 mb-0 text-body-secondary" role="status" x-show="isLoading">@SharedLocalizer["Loading..."]</p>
+            <div class="m-3" x-show="loadFailed" role="alert">
+                <p class="mb-2">@SharedLocalizer["Could not load comments."]</p>
+                <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="loadData().then(loaded => loaded && focusAfterUpdate())">@SharedLocalizer["Retry"]</button>
+            </div>
+            <p class="m-3 text-body-secondary" role="status" x-show="!isLoading && !loadFailed && comments.length === 0">@SharedLocalizer["No Comments"]</p>
+            <a href="#comment-detail-heading" class="visually-hidden-focusable" x-show="selectedComment && !loadFailed"
+               x-on:click.prevent="$refs.detailHeading.focus()">@SharedLocalizer["Go to comment details"]</a>
+            <ul class="list-unstyled mb-0" x-ref="commentRows" x-show="!loadFailed">
+                <template x-for="item in comments" :key="item.id">
+                    <li class="comment-row" :class="{ 'is-current': selectedId === item.id }">
+                        <label class="comment-check">
+                            <input type="checkbox" class="form-check-input" :value="item.id" x-model="selectedCommentIds" :disabled="isLoading || isMutating" />
+                            <span class="visually-hidden">@SharedLocalizer["Select comment"] <span x-text="item.username || item.postTitle"></span></span>
+                        </label>
+                        <button type="button" class="comment-select" :aria-current="selectedId === item.id ? 'true' : null"
+                                x-on:click="selectComment(item.id)" x-on:keydown.arrow-up.prevent="focusComment($event, -1)"
+                                x-on:keydown.arrow-down.prevent="focusComment($event, 1)">
+                            <span class="comment-row-top">
+                                <strong class="text-truncate" x-text="item.username || '\u2014'"></strong>
+                                <span class="comment-visibility" :class="item.isApproved ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'">
+                                    <span x-show="item.isApproved">@SharedLocalizer["Approved"]</span>
+                                    <span x-show="!item.isApproved">@SharedLocalizer["Unpublished"]</span>
+                                </span>
                             </span>
-                        </template>
-                    </h6>
-                    <div class="mdrendered-comment-content" x-html="item.commentContent"></div>
-                    <div class="text-muted" x-text="item.postTitle"></div>
+                            <span class="comment-excerpt" x-show="item.excerpt" x-text="item.excerpt"></span>
+                            <span class="comment-row-context small text-body-secondary">
+                                <span class="text-truncate" x-text="item.postTitle" :title="item.postTitle"></span>
+                                <time :datetime="item.createTimeUtc" x-text="formatTime(item.createTimeUtc)"></time>
+                            </span>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+        <div class="comment-list-footer" x-show="!loadFailed && (totalRows > 0 || pageSize !== 5)">
+            <nav aria-label="@SharedLocalizer["Page navigation"]" x-show="totalPages > 1">
+                <ul class="pagination pagination-sm mb-0 flex-wrap">
+                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === 1 || isLoading"
+                            aria-label="@SharedLocalizer["First page"]" x-on:click="goToPage(1, $event.currentTarget)"><i class="bi-chevron-double-left" aria-hidden="true"></i></button></li>
+                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === 1 || isLoading"
+                            aria-label="@SharedLocalizer["Previous page"]" x-on:click="goToPage(currentPage - 1, $event.currentTarget)"><i class="bi-chevron-left" aria-hidden="true"></i></button></li>
+                    <template x-for="page in paginationPages" :key="page">
+                        <li class="page-item" :class="{ active: page === currentPage }">
+                            <button type="button" class="page-link" :aria-current="page === currentPage ? 'page' : null"
+                                    :disabled="isLoading" x-on:click="goToPage(page, $event.currentTarget)" x-text="page"></button>
+                        </li>
+                    </template>
+                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === totalPages || isLoading"
+                            aria-label="@SharedLocalizer["Next page"]" x-on:click="goToPage(currentPage + 1, $event.currentTarget)"><i class="bi-chevron-right" aria-hidden="true"></i></button></li>
+                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === totalPages || isLoading"
+                            aria-label="@SharedLocalizer["Last page"]" x-on:click="goToPage(totalPages, $event.currentTarget)"><i class="bi-chevron-double-right" aria-hidden="true"></i></button></li>
+                </ul>
+            </nav>
+            <div class="d-flex align-items-center gap-2">
+                <label class="small text-body-secondary text-nowrap" for="comment-page-size">@SharedLocalizer["Page Size"]</label>
+                <select id="comment-page-size" class="form-select form-select-sm w-auto" x-on:change="changePageSize($event.target.value)">
+                    <template x-for="size in pageSizeOptions" :key="size">
+                        <option :value="size" :selected="size === pageSize" x-text="size"></option>
+                    </template>
+                </select>
+            </div>
+        </div>
+    </section>
 
-                    <small class="text-muted">
-                        <span>
-                            <time :data-utc-label="item.createTimeUtc" x-text="item.createTimeUtc"></time>
+    <section class="comment-inbox-detail" x-ref="detailPane" aria-label="@SharedLocalizer["Comment details"]">
+        <template x-if="selectedComment && !loadFailed">
+            <article class="comment-detail-content">
+                <header class="comment-detail-header">
+                    <div class="comment-row-top">
+                        <h2 id="comment-detail-heading" class="h5 mb-0" x-ref="detailHeading" tabindex="-1" x-text="selectedComment.username || '\u2014'"></h2>
+                        <span class="comment-visibility" :class="selectedComment.isApproved ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'">
+                            <span x-show="selectedComment.isApproved">@SharedLocalizer["Approved"]</span>
+                            <span x-show="!selectedComment.isApproved">@SharedLocalizer["Unpublished"]</span>
                         </span>
-                        <span class="text-muted">(<span x-text="item.ipAddress"></span>)</span>
-                    </small>
-
-                    <div class="reply-ui mt-3" x-show="item.showReplyForm">
-                        <form x-on:submit.prevent="replyComment(item.id)">
-                            <div class="mb-2">
-                                <textarea class="form-control"
-                                          :id="`replycontent-${item.id}`"
-                                          x-model="item.replyContent"
-                                          placeholder="@SharedLocalizer["Content"]"
-                                          type="text"></textarea>
-                            </div>
-
-                            <button type="submit" class="btn btn-sm btn-outline-accent">
-                                @SharedLocalizer["Reply"]
-                            </button>
-                        </form>
                     </div>
-                    <div class="reply-list">
-                        <template x-for="(reply, index) in item.replies.slice().reverse()" :key="index">
-                            <div>
-                                <hr />
-                                <div class="reply-container">
-                                    <div x-html="reply.replyContentHtml"></div>
-                                    <small class="text-muted">
-                                        <time :data-utc-label="reply.replyTimeUtc" x-text="reply.replyTimeUtc"></time>
-                                    </small>
-                                </div>
-                            </div>
+                    <div class="comment-detail-meta small text-body-secondary">
+                        <template x-if="selectedComment.postUrl">
+                            <a :href="selectedComment.postUrl" target="_blank" rel="noopener noreferrer">
+                                <span x-text="selectedComment.postTitle"></span>
+                                <i class="bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+                                <span class="visually-hidden">@SharedLocalizer["Opens in a new tab"]</span>
+                            </a>
                         </template>
+                        <span x-show="!selectedComment.postUrl"><span x-text="selectedComment.postTitle"></span> · @SharedLocalizer["Article unavailable"]</span>
+                        <time :datetime="selectedComment.createTimeUtc" x-text="formatTime(selectedComment.createTimeUtc)"></time>
                     </div>
-                </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-accent" :disabled="isMutating || isLoading"
+                                x-on:click="toggleApproval(selectedComment, $event.currentTarget)">
+                            <span x-show="!selectedComment.isApproved">@SharedLocalizer["Approve"]</span>
+                            <span x-show="selectedComment.isApproved">@SharedLocalizer["Unpublish"]</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" :disabled="isMutating || isLoading || deleteDialogOpen"
+                                x-on:click="confirmDelete([selectedId], $event.currentTarget)">@SharedLocalizer["Delete"]</button>
+                    </div>
+                </header>
 
-                <div class="admin-list-actions flex-shrink-0">
-                    <a href="javascript:void(0);"
-                       class="btn btn-sm"
-                       :class="item.isApproved ? 'btn-success' : 'btn-outline-success'"
-                       x-on:click="toggleApproval(item.id)">
-                        <i class="bi-check2"></i>
-                    </a>
-                    <button class="btn btn-sm btn-outline-accent"
-                            x-on:click="item.showReplyForm = !item.showReplyForm">
-                        <i class="bi-reply-fill"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger"
-                            x-on:click="deleteComment(item.id)">
-                        <i class="bi-trash"></i>
-                    </button>
-                </div>
-            </div>
+                <div class="comment-body" x-html="selectedComment.commentContent"></div>
+                <details class="comment-contact" :open="contactExpanded" x-on:toggle="contactExpanded = $el.open">
+                    <summary>@SharedLocalizer["Visitor information"]</summary>
+                    <dl class="mb-0 mt-2">
+                        <dt>@SharedLocalizer["Email"]</dt>
+                        <dd><a x-show="selectedComment.email" :href="`mailto:${selectedComment.email}`" x-text="selectedComment.email"></a><span x-show="!selectedComment.email">&mdash;</span></dd>
+                        <dt>@SharedLocalizer["IP Address"]</dt>
+                        <dd class="mb-0" x-text="selectedComment.ipAddress || '\u2014'"></dd>
+                    </dl>
+                </details>
+
+                <section class="comment-detail-section" aria-labelledby="comment-reply-history">
+                    <h3 class="h6" id="comment-reply-history">@SharedLocalizer["Reply history"]</h3>
+                    <p class="small text-body-secondary mb-0" x-show="selectedComment.replies.length === 0">@SharedLocalizer["No replies yet"]</p>
+                    <ol class="comment-replies list-unstyled mb-0">
+                        <template x-for="(reply, index) in orderedReplies(selectedComment)" :key="index">
+                            <li class="comment-reply">
+                                <time class="small text-body-secondary" :datetime="reply.replyTimeUtc" x-text="formatTime(reply.replyTimeUtc)"></time>
+                                <div class="comment-body" x-html="reply.replyContentHtml"></div>
+                            </li>
+                        </template>
+                    </ol>
+                </section>
+
+                <form class="comment-detail-section" x-on:submit.prevent="sendReply(selectedComment)">
+                    <label for="comment-reply-content" class="form-label fw-semibold">@SharedLocalizer["Reply"]</label>
+                    <textarea id="comment-reply-content" class="form-control mb-2" rows="3" x-model="replyContent"
+                              :disabled="isMutating" placeholder="@SharedLocalizer["Write a reply"]"></textarea>
+                    <button type="submit" class="btn btn-sm btn-accent" :disabled="!replyContent.trim() || isMutating || isLoading">@SharedLocalizer["Send reply"]</button>
+                </form>
+            </article>
         </template>
-    </div>
-
+        <p class="m-3 text-body-secondary" x-show="!selectedComment && !isLoading && !loadFailed && totalRows > 0">@SharedLocalizer["Select a comment"]</p>
+    </section>
 </div>
 
-<div x-show.important="hasComments" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-    <nav x-show="totalPages > 1" aria-label="Page navigation">
-        <ul class="pagination pagination-sm mb-0">
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(1)">
-                    <span aria-hidden="true">&laquo;&laquo;</span>
-                </a>
-            </li>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage - 1)">
-                    <span aria-hidden="true">&laquo;</span>
-                </a>
-            </li>
-
-            <template x-for="page in paginationPages" :key="page">
-                <li class="page-item" :class="{ 'active': page === currentPage }">
-                    <a class="page-link" href="#" x-on:click.prevent="goToPage(page)" x-text="page"></a>
-                </li>
-            </template>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage + 1)">
-                    <span aria-hidden="true">&raquo;</span>
-                </a>
-            </li>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(totalPages)">
-                    <span aria-hidden="true">&raquo;&raquo;</span>
-                </a>
-            </li>
-        </ul>
-    </nav>
-
-    <div class="d-flex align-items-center gap-2 ms-auto">
-        <label class="form-label mb-0 text-nowrap">@SharedLocalizer["Page Size"]</label>
-        <select class="form-select form-select-sm" style="width: auto;"
-                x-on:change="changePageSize($event.target.value)">
-            <template x-for="size in pageSizeOptions" :key="size">
-                <option :value="size" x-text="size" :selected="size === pageSize"></option>
-            </template>
-        </select>
-    </div>
-</div>
-
-<!-- Filter Offcanvas -->
-<div class="offcanvas offcanvas-end" tabindex="-1" x-ref="filterCanvas" aria-labelledby="filterCanvasLabel">
+<div class="offcanvas offcanvas-end" tabindex="-1" x-ref="filterCanvas" aria-labelledby="comment-filter-title">
     <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="filterCanvasLabel">@SharedLocalizer["Filter"]</h5>
-        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
+        <h2 class="h5 offcanvas-title" id="comment-filter-title">@SharedLocalizer["Filter"]</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
     </div>
-    <div class="offcanvas-body d-flex flex-column p-0">
-        <form x-on:submit.prevent="handleFilter()" class="d-flex flex-column h-100">
-            <div class="flex-grow-1 p-3 pb-0" style="min-height: 0; overflow-y: auto;">
-                <div class="mb-3">
-                    <label class="form-label" for="filterUsername">@SharedLocalizer["Username"]</label>
-                    <input type="text" class="form-control" id="filterUsername" x-model="usernameFilter" maxlength="128" />
+    <form class="offcanvas-body p-0 d-flex flex-column" x-on:submit.prevent="applyFilters()">
+        <div class="comment-filter-fields">
+            <fieldset class="mb-3">
+                <legend class="h6">@SharedLocalizer["Article"]</legend>
+                <div class="input-group input-group-sm mb-2">
+                    <label class="visually-hidden" for="comment-article-search">@SharedLocalizer["Find an article"]</label>
+                    <input id="comment-article-search" type="search" class="form-control" x-model="articleSearchInput"
+                           x-on:keydown.enter.prevent="searchArticles()" placeholder="@SharedLocalizer["Find an article"]" />
+                    <button type="button" class="btn btn-outline-secondary" x-on:click="searchArticles()">@SharedLocalizer["Search"]</button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterEmail">@SharedLocalizer["Email"]</label>
-                    <input type="text" class="form-control" id="filterEmail" x-model="emailFilter" maxlength="128" />
+                <div class="comment-picked-article small mb-2" x-show="filterDraft.post">
+                    <strong x-text="filterDraft.post?.title"></strong>
+                    <button type="button" class="btn btn-sm btn-link" x-on:click="filterDraft.post = null">@SharedLocalizer["Clear"]</button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterCommentContent">@SharedLocalizer["Comment Content"]</label>
-                    <input type="text" class="form-control" id="filterCommentContent" x-model="commentContentFilter" maxlength="256" />
+                <p class="small mb-2 text-body-secondary" x-show="articleLoading" role="status">@SharedLocalizer["Loading..."]</p>
+                <div class="small mb-2" x-show="!articleLoading && articleFailed" role="alert">
+                    <span>@SharedLocalizer["Could not load articles."]</span>
+                    <button type="button" class="btn btn-sm btn-link" x-on:click="loadArticles(articlePage)">@SharedLocalizer["Retry"]</button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterStartDate">@SharedLocalizer["Start Date"]</label>
-                    <input type="date" class="form-control" id="filterStartDate" x-model="startDate" />
+                <p class="small mb-2 text-body-secondary" x-show="!articleLoading && !articleFailed && !articles.length">@SharedLocalizer["No matching articles"]</p>
+                <div class="list-group" x-show="!articleLoading && !articleFailed">
+                    <template x-for="post in articles" :key="post.id">
+                        <button type="button" class="list-group-item list-group-item-action comment-article-option"
+                                :class="{ 'list-group-item-primary': filterDraft.post?.id === post.id }" :aria-pressed="filterDraft.post?.id === post.id"
+                                x-on:click="filterDraft.post = post">
+                            <span class="d-block" x-text="post.title"></span>
+                            <small class="d-block text-body-secondary" x-text="post.slug ? `${post.slug} · ${post.id}` : post.id"></small>
+                            <small x-show="!post.isPublic" class="d-block text-body-secondary">@SharedLocalizer["Article unavailable"]</small>
+                        </button>
+                    </template>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterEndDate">@SharedLocalizer["End Date"]</label>
-                    <input type="date" class="form-control" id="filterEndDate" x-model="endDate" />
+                <div class="d-flex gap-2 align-items-center mt-2" x-show="!articleLoading && !articleFailed && articlePageCount > 1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="articlePage === 1"
+                            aria-label="@SharedLocalizer["Previous page"]" x-on:click="loadArticles(articlePage - 1)"><i class="bi-chevron-left" aria-hidden="true"></i></button>
+                    <small class="text-body-secondary" x-text="`${articlePage} / ${articlePageCount}`"></small>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="articlePage === articlePageCount"
+                            aria-label="@SharedLocalizer["Next page"]" x-on:click="loadArticles(articlePage + 1)"><i class="bi-chevron-right" aria-hidden="true"></i></button>
                 </div>
-                <hr />
-                <div class="mb-3">
-                    <label class="form-label" for="filterSortBy">@SharedLocalizer["Sort By"]</label>
-                    <select class="form-select" id="filterSortBy" x-model="sortBy">
-                        <template x-for="opt in sortByOptions" :key="opt.value">
-                            <option :value="opt.value" x-text="opt.label" :selected="opt.value === sortBy"></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterSortOrder">@SharedLocalizer["Sort Order"]</label>
-                    <select class="form-select" id="filterSortOrder" x-model="sortDescending">
-                        <option value="true">@SharedLocalizer["Descending"]</option>
-                        <option value="false">@SharedLocalizer["Ascending"]</option>
-                    </select>
-                </div>
+            </fieldset>
+            <div class="mb-3">
+                <label class="form-label" for="filterUsername">@SharedLocalizer["Username"]</label>
+                <input type="text" class="form-control" id="filterUsername" x-model="filterDraft.username" maxlength="128" />
             </div>
-
-            <!-- Fixed Bottom Buttons -->
-            <div class="border-top p-3 bg-light">
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-sm btn-accent">
-                        <i class="bi-funnel"></i> @SharedLocalizer["Apply Filter"]
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearFilter()">
-                        <i class="bi-x-circle"></i> @SharedLocalizer["Clear"]
-                    </button>
-                </div>
+            <div class="mb-3">
+                <label class="form-label" for="filterEmail">@SharedLocalizer["Email"]</label>
+                <input type="text" class="form-control" id="filterEmail" x-model="filterDraft.email" maxlength="128" />
             </div>
-        </form>
-    </div>
+            <div class="mb-3">
+                <label class="form-label" for="filterCommentContent">@SharedLocalizer["Comment Content"]</label>
+                <input type="text" class="form-control" id="filterCommentContent" x-model="filterDraft.commentContent" maxlength="256" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="filterStartDate">@SharedLocalizer["Start Date"]</label>
+                <input type="date" class="form-control" id="filterStartDate" x-model="filterDraft.startDate" :max="filterDraft.endDate || null" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="filterEndDate">@SharedLocalizer["End Date"]</label>
+                <input type="date" class="form-control" id="filterEndDate" x-model="filterDraft.endDate" :min="filterDraft.startDate || null" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="filterSortOrder">@SharedLocalizer["Create Time"]</label>
+                <select class="form-select" id="filterSortOrder" x-model.boolean="filterDraft.sortDescending">
+                    <option value="true">@SharedLocalizer["Descending"]</option>
+                    <option value="false">@SharedLocalizer["Ascending"]</option>
+                </select>
+            </div>
+        </div>
+        <div class="border-top p-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-accent">@SharedLocalizer["Apply Filter"]</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearFilters()">@SharedLocalizer["Clear"]</button>
+        </div>
+    </form>
 </div>
