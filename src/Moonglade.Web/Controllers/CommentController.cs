@@ -8,6 +8,7 @@ using Moonglade.Email;
 using Moonglade.Moderation;
 using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Controllers;
 
@@ -130,8 +131,14 @@ public class CommentController(
     {
         var settings = blogConfig.Capture();
         filter ??= new();
-        var comments = await queryMediator.QueryAsync(new ListCommentsQuery(pageSize, pageIndex, filter));
-        var count = await queryMediator.QueryAsync(new CountCommentsQuery(filter));
+        var useInbox = filter.UseInbox;
+        if (useInbox && (pageIndex < 1 || pageSize is < 1 or > 100 || ((long)pageIndex - 1) * pageSize > int.MaxValue))
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid comment inbox pagination.");
+        }
+
+        var ct = HttpContext.RequestAborted;
+        var comments = await queryMediator.QueryAsync(new ListCommentsQuery(pageSize, pageIndex, filter), ct);
 
         // Convert markdown to HTML for display
         var enableLinks = settings.CommentSettings.EnableMarkdownLinks;
@@ -147,8 +154,27 @@ public class CommentController(
             c.Replies.Select(r => new CommentReplyListItem(
                 r.ReplyTimeUtc,
                 r.ReplyContent,
-                ContentProcessor.MarkdownToCommentHtml(r.ReplyContent, enableLinks))).ToList())).ToList();
+                ContentProcessor.MarkdownToCommentHtml(r.ReplyContent, enableLinks))).ToList())
+        {
+            PostId = useInbox ? c.PostId : null,
+            PostUrl = useInbox && !string.IsNullOrWhiteSpace(c.PublicPostRoute)
+                ? HttpContext.Request.PathBase.Add(new PathString($"/post/{c.PublicPostRoute}")).ToUriComponent()
+                : null
+        }).ToList();
 
+        if (useInbox)
+        {
+            var statusCounts = await queryMediator.QueryAsync(new CountCommentStatusesQuery(filter), ct);
+            var visibleCount = filter.IsApproved switch
+            {
+                true => statusCounts.Approved,
+                false => statusCounts.Unpublished,
+                null => statusCounts.All
+            };
+            return Ok(new CommentInboxResult(commentsWithHtml, pageIndex, pageSize, visibleCount, statusCounts));
+        }
+
+        var count = await queryMediator.QueryAsync(new CountCommentsQuery(filter), ct);
         return Ok(new PagedResult<CommentListItem>(commentsWithHtml, pageIndex, pageSize, count));
     }
 
@@ -260,7 +286,21 @@ file sealed record CommentListItem(
     string IpAddress,
     string PostTitle,
     bool IsApproved,
-    IReadOnlyList<CommentReplyListItem> Replies);
+    IReadOnlyList<CommentReplyListItem> Replies)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? PostId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string PostUrl { get; init; }
+}
+
+file sealed class CommentInboxResult(
+    IEnumerable<CommentListItem> items, int pageIndex, int pageSize, int totalItemCount, CommentStatusCounts statusCounts)
+    : PagedResult<CommentListItem>(items, pageIndex, pageSize, totalItemCount)
+{
+    public CommentStatusCounts StatusCounts { get; } = statusCounts;
+}
 
 file sealed record CommentReplyListItem(
     DateTime ReplyTimeUtc,

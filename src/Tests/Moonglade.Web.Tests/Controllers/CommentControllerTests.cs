@@ -544,6 +544,32 @@ public class CommentControllerTests
     }
 
     [Fact]
+    public async Task List_InboxReturnsArticleLinkUnderTheApplicationPathBase()
+    {
+        var postId = Guid.NewGuid();
+        _queryMediator
+            .Setup(x => x.QueryAsync(It.IsAny<ListCommentsQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CommentDetailedItem
+            {
+                Id = Guid.NewGuid(), PostId = postId, PostTitle = "Public article",
+                PublicPostRoute = "2026/11/1/article", CommentContent = "Feedback", Replies = []
+            }]);
+        _queryMediator
+            .Setup(x => x.QueryAsync(It.IsAny<CountCommentStatusesQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CommentStatusCounts(2, 1));
+        var controller = CreateController(configureHttpContext: context => context.Request.PathBase = "/blog");
+
+        var result = await controller.List(1, 1, new CommentFilter { Inbox = true, IsApproved = false });
+        var response = System.Text.Json.JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(result).Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        var row = Assert.Single(response.GetProperty("items").EnumerateArray());
+        Assert.Equal(postId, row.GetProperty("postId").GetGuid());
+        Assert.Equal("/blog/post/2026/11/1/article", row.GetProperty("postUrl").GetString());
+        Assert.Equal(1, response.GetProperty("totalItemCount").GetInt32());
+        Assert.Equal(3, response.GetProperty("statusCounts").GetProperty("all").GetInt32());
+    }
+
+    [Fact]
     public async Task Reply_WhenReplyContentIsEmpty_ReturnsBadRequest()
     {
         var controller = CreateController();

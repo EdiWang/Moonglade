@@ -2,7 +2,7 @@
 
 ## Current status
 
-The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 verification passed and awaits owner acceptance.** B1 is the next implementation batch and has not started. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 is accepted. B1 verification passed and awaits owner acceptance.** B2 is the next batch. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -29,6 +29,12 @@ In **All**, search for `Deployment` and narrow to the exact *Deploy a site* arti
 - **Reply contract.** Keep `POST /api/comment/{commentId}/reply` and its successful response. Return a distinct conflict outcome for an existing unapproved comment through the existing HTTP conventions. Map a missing comment to not found and keep replies forbidden while comments are disabled. Enforce approval as part of the reply write so a withdrawal serialized before the reply prevents the save. The supported providers must enforce the same rule against concurrent writes. Publish activity and enqueue eligible email only after the reply commits. Keep pending submit controls disabled and reconcile an unknown outcome before offering a retry that could create duplicates.
 - **Rendering and access.** Keep the shared Markdown policy for comment and reply bodies. Render excerpts and other user-authored metadata as text. Protect admin reads and writes through the current content-management policy and antiforgery rules. Use the localization convention and the five resource cultures. Verify focus, keyboard behavior, and layout in the browser at the supported desktop sizes.
 - **Change boundaries.** Changes to schema, roles, public URLs, moderation policy beyond the approved reply rule, reply recovery semantics, production data, or external services require an explicit owner decision. If a schema change becomes necessary, stop the affected work for a decision and update the plan. Approved schema changes require paired, idempotent upgrade scripts and disposable rehearsal on both providers.
+
+### Inbox list contract for B2
+
+Continue to use `GET /api/comment/list`. Send `inbox=true` for the unfiltered inbox. A nonblank `search`, a `postId`, or an `isApproved` value also opts in. Use the existing `pageIndex`, `pageSize`, `sortDescending`, `username`, `email`, `commentContent`, `startTimeUtc`, and `endTimeUtc` arguments. Inbox page sizes are 1–100. Send `isApproved=true` for **Approved**, `false` for **Unpublished**, and omit it for **All**. `postId` matches the article GUID. `search` matches a literal, case-insensitive substring in any of the author, stored comment body, or article title. Trim outer whitespace and combine the search with the other filters.
+
+`totalItemCount` and `pageCount` apply to the selected status. `statusCounts.all`, `.approved`, and `.unpublished` apply to all matches across pages with the other filters, independent of the selected status. Rows are ordered by creation time with comment ID as the inbox tie-breaker. An inbox row adds `postId` and, for a public article with a route, `postUrl`. It keeps `postTitle`, sanitized comment and reply HTML, and the existing detail fields. A withdrawn or unpublished article retains its title and ID and has no `postUrl`. Requests without inbox inputs retain their original response shape.
 
 ## Batch sequence
 
@@ -88,12 +94,22 @@ Use repository release tag `v16.11.1` (`2c07a3d57`) as the previous application 
 
 The baseline application still uses the current boolean approval toggle and allows replies before approval. Replies are only presented publicly when their parent comment is approved. Reply activity and eligible email dispatch follow persistence. Deletion removes the comment and its replies, and the existing list keeps checkbox selections when paging. These behaviors identify the B3 and B4 regression boundaries. There were no failing baseline checks.
 
+### B1 verification evidence
+
+| Check | Result |
+| --- | --- |
+| Features and Web test projects | Features 153 passed and Web 915 passed, with zero failures or skips. The HTTP tests exercise content-management access, unchanged legacy response fields, optional filters, unavailable article URLs, and invalid inbox paging. Web tests also verify public links under an application path base. |
+| Web Release build | Passed with 0 warnings and 0 errors. |
+| Disposable PostgreSQL 18 and SQL Server 2022 Developer | The real feature handlers passed the same fixture on both providers. SQL Server used the case-sensitive `Latin1_General_100_CS_AS` collation. The fixture checked literal `%`, `_`, brackets, and backslash, case-insensitive author/body/title matches, exact article identity, inclusive UTC dates, status counts, stable pagination, historical reply projection, and public article metadata. |
+
+On both providers the synthetic wildcard search returned three comments, one from each searchable field. The exact filter on an article with a duplicate title returned two approved and one unpublished comment across its status views. The two approved comments shared a timestamp and appeared on distinct one-item pages. The withdrawn article still resolved by its ID and had no public route. The provider probes ran outside the repository on loopback and the disposable fixtures were removed. This batch changes no Razor views or browser assets. B2 covers the page integration and browser presentation.
+
 ## Progress tracker
 
 | Batch | Current state | Implementation or evidence commit | Verification and owner acceptance |
 | --- | --- | --- | --- |
-| B0 | Awaiting owner acceptance | `Record comment inbox baseline` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
-| B1 | Planned | — | Unrun |
+| B0 | Accepted | `4c03a6425` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
+| B1 | Awaiting owner acceptance | `Extend comment listing for the inbox` | Features, Web, Release build, and query probes on both providers passed. See B1 verification evidence above. |
 | B2 | Planned | — | Unrun |
 | B3 | Planned | — | Unrun |
 | B4 | Planned | — | Unrun |

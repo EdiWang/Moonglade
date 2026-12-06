@@ -45,7 +45,7 @@ public class CollaboratorAccessHttpTests
         ("POST", "/api/tags"), ("PUT", "/api/tags/100"), ("DELETE", "/api/tags/100"),
         ("PATCH", "/api/tags/100"),
         ("GET", "/api/tags/100/posts"), ("DELETE", $"/api/tags/100/posts/{Id}"),
-        ("GET", "/api/comment/list"), ("PUT", $"/api/comment/{Id}/approval/toggle"),
+        ("GET", "/api/comment/list"), ("GET", "/api/comment/list?inbox=true"), ("PUT", $"/api/comment/{Id}/approval/toggle"),
         ("POST", $"/api/comment/{Id}/reply"), ("DELETE", "/api/comment"), ("POST", "/image")
     ];
 
@@ -178,6 +178,23 @@ public class CollaboratorAccessHttpTests
         var comment = Assert.Single(comments.RootElement.GetProperty("items").EnumerateArray());
         Assert.Equal("visitor@example.test", comment.GetProperty("email").GetString());
         Assert.Equal("192.0.2.13", comment.GetProperty("ipAddress").GetString());
+        Assert.False(comment.TryGetProperty("postId", out _));
+        Assert.False(comments.RootElement.TryGetProperty("statusCounts", out _));
+
+        using var inbox = JsonDocument.Parse(await collaborator.GetStringAsync(
+            $"/api/comment/list?search=VISITOR&postId={postId}&isApproved=false", ct));
+        var inboxResult = inbox.RootElement;
+        var inboxComment = Assert.Single(inboxResult.GetProperty("items").EnumerateArray());
+        Assert.Equal(postId, inboxComment.GetProperty("postId").GetGuid());
+        Assert.False(inboxComment.TryGetProperty("postUrl", out _));
+        Assert.Equal(1, inboxResult.GetProperty("totalItemCount").GetInt32());
+        var statusCounts = inboxResult.GetProperty("statusCounts");
+        Assert.Equal(1, statusCounts.GetProperty("all").GetInt32());
+        Assert.Equal(1, statusCounts.GetProperty("unpublished").GetInt32());
+        Assert.Equal(0, statusCounts.GetProperty("approved").GetInt32());
+
+        using var invalidPage = await collaborator.GetAsync("/api/comment/list?inbox=true&pageIndex=0", ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);
 
         var rows = await fixture.Store.ReadLogsAsync(ct);
         Assert.Equal(2, rows.Count(row => row.ActorKind == ActivityActorKind.Collaborator));

@@ -17,42 +17,21 @@ public class ListCommentsQueryHandler(BlogDbContext db) : IQueryHandler<ListComm
 
         var startRow = (request.PageIndex - 1) * request.PageSize;
         var filter = request.Filter;
+        var useInbox = filter.UseInbox;
 
-        IQueryable<CommentEntity> query = db.Comment.AsNoTracking()
-            .Include(c => c.Post)
-            .Include(c => c.Replies);
-
-        if (!string.IsNullOrWhiteSpace(filter.Username))
+        var query = db.Comment.AsNoTracking().ApplyFilters(filter);
+        if (filter.IsApproved is bool isApproved)
         {
-            query = query.Where(c => c.Username.Contains(filter.Username));
+            query = query.Where(c => c.IsApproved == isApproved);
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.Email))
+        var orderedQuery = filter.SortDescending
+            ? query.OrderByDescending(c => c.CreateTimeUtc)
+            : query.OrderBy(c => c.CreateTimeUtc);
+        if (useInbox)
         {
-            query = query.Where(c => c.Email.Contains(filter.Email));
+            orderedQuery = orderedQuery.ThenBy(c => c.Id);
         }
-
-        if (!string.IsNullOrWhiteSpace(filter.CommentContent))
-        {
-            query = query.Where(c => c.CommentContent.Contains(filter.CommentContent));
-        }
-
-        if (filter.StartTimeUtc.HasValue)
-        {
-            query = query.Where(c => c.CreateTimeUtc >= filter.StartTimeUtc.Value);
-        }
-
-        if (filter.EndTimeUtc.HasValue)
-        {
-            query = query.Where(c => c.CreateTimeUtc <= filter.EndTimeUtc.Value);
-        }
-
-        IOrderedQueryable<CommentEntity> orderedQuery = filter.SortBy?.ToLowerInvariant() switch
-        {
-            _ => filter.SortDescending
-                ? query.OrderByDescending(c => c.CreateTimeUtc)
-                : query.OrderBy(c => c.CreateTimeUtc)
-        };
 
         return orderedQuery
             .Skip(startRow)
@@ -66,7 +45,11 @@ public class ListCommentsQueryHandler(BlogDbContext db) : IQueryHandler<ListComm
                 IpAddress = c.IPAddress,
                 Username = c.Username,
                 IsApproved = c.IsApproved,
+                PostId = c.PostId,
                 PostTitle = c.Post.Title,
+                PublicPostRoute = useInbox && c.Post.PostStatus == PostStatus.Published && !c.Post.IsDeleted
+                    ? c.Post.RouteLink
+                    : null,
                 Replies = c.Replies.Select(cr => new CommentReplyDigest
                 {
                     ReplyContent = cr.ReplyContent,
