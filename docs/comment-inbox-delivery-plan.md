@@ -2,7 +2,7 @@
 
 ## Current status
 
-The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 through B3 are accepted. B4 verification passed and awaits owner acceptance.** The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 through B4 are accepted. B5 is planned and awaits authorization to start.** The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -147,7 +147,7 @@ The browser fixture ended with three comments, one preserved historical reply, t
 | B1 | Accepted | `1998a9c99` | Features, Web, Release build, and query probes on both providers passed. See B1 verification evidence above. |
 | B2 | Accepted | `0170e925d`, `64fba2cdd`, and `79fb998a3` | Automated checks and both provider query paths passed. Layout and accent follow-ups were verified in Edge with real comments. |
 | B3 | Accepted | `417eccd6c` | Automated checks, both real providers, and isolated Edge checks passed. See B3 verification evidence above. |
-| B4 | Awaiting owner acceptance | `42bd48f1a` | Automated checks, both provider concurrency probes, isolated Edge, and Mailpit passed. See B4 verification evidence above. |
+| B4 | Accepted | `42bd48f1a` | Automated checks, both provider concurrency probes, isolated Edge, and Mailpit passed. See B4 verification evidence above. |
 | B5 | Planned | — | Unrun |
 
 1. In a fresh chat, read this file and [AGENTS.md](../AGENTS.md). Check `git status --short`, the branch, and the relevant commits. Resume the first authorized batch that is not accepted. Ask the owner with a recommendation if a material UX, scope, API, architecture, or data question has no current answer here. Continue independent work where authorized.
