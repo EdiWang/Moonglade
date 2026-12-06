@@ -10,6 +10,7 @@ const pageSizes = [5, 10, 20, 40];
 const filterKeys = ['username', 'email', 'commentContent', 'startDate', 'endDate'];
 const emptyFilters = { username: '', email: '', commentContent: '', startDate: '', endDate: '', post: null, sortDescending: true };
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const numberFormat = new Intl.NumberFormat();
 
 function commentExcerpt(html) {
     const template = document.createElement('template');
@@ -34,6 +35,7 @@ Alpine.data('commentManager', () => withPagination(5, {
     filterDraft: { ...emptyFilters },
     filterCanvas: null,
     selectedId: null,
+    isMultiSelectEnabled: false,
     selectedCommentIds: [],
     replyContent: '',
     contactExpanded: false,
@@ -57,6 +59,7 @@ Alpine.data('commentManager', () => withPagination(5, {
         this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
         this.popStateHandler = () => {
             this.readPageFromUrl();
+            this.selectedCommentIds = [];
             return this.loadData();
         };
         window.addEventListener('popstate', this.popStateHandler);
@@ -79,6 +82,28 @@ Alpine.data('commentManager', () => withPagination(5, {
         return this.comments.find(comment => comment.id === this.selectedId);
     },
 
+    get selectedPageIds() {
+        if (!this.isMultiSelectEnabled) return [];
+        return this.comments.filter(comment => this.selectedCommentIds.includes(comment.id)).map(comment => comment.id);
+    },
+
+    get isPageSelected() {
+        return this.comments.length > 0 && this.selectedPageIds.length === this.comments.length;
+    },
+
+    toggleMultiSelect() {
+        this.isMultiSelectEnabled = !this.isMultiSelectEnabled;
+        this.selectedCommentIds = [];
+    },
+
+    selectPage(checked) {
+        this.selectedCommentIds = checked ? this.comments.map(comment => comment.id) : [];
+    },
+
+    selectionLabel(count) {
+        return getLocalizedString('selectedOnPage').replace('{0}', numberFormat.format(count));
+    },
+
     get activeCriteria() {
         const criteria = filterKeys.filter(key => this.filters[key]).map(key => ({
             key, label: getLocalizedString(key), value: this.filters[key]
@@ -93,7 +118,7 @@ Alpine.data('commentManager', () => withPagination(5, {
         return criteria;
     },
 
-    async loadData() {
+    async loadData(selectionIndex = 0) {
         const requestId = ++this.listRequestId;
         this.isLoading = true;
         this.loadFailed = false;
@@ -116,13 +141,15 @@ Alpine.data('commentManager', () => withPagination(5, {
             const lastPage = Math.max(1, data.pageCount);
             if (this.currentPage > lastPage) {
                 this.currentPage = lastPage;
+                this.selectedCommentIds = [];
                 this.updateUrl();
                 return await this.loadData();
             }
             this.comments = data.items.map(comment => ({ ...comment, excerpt: commentExcerpt(comment.commentContent) }));
+            this.selectedCommentIds = this.selectedPageIds;
             this.totalRows = data.totalItemCount;
             this.statusCounts = data.statusCounts;
-            if (!this.selectedComment) this.selectComment(this.comments[0]?.id ?? null);
+            if (!this.selectedComment) this.selectComment(this.comments[Math.min(selectionIndex, this.comments.length - 1)]?.id ?? null);
             return true;
         } catch {
             if (requestId === this.listRequestId) this.loadFailed = true;
@@ -175,6 +202,7 @@ Alpine.data('commentManager', () => withPagination(5, {
     async goToPage(page, trigger) {
         if (page < 1 || page > this.totalPages || page === this.currentPage) return;
         this.currentPage = page;
+        this.selectedCommentIds = [];
         if (await this.loadData()) {
             this.updateUrl();
             this.$refs.commentList.scrollTo(0, 0);
@@ -184,8 +212,7 @@ Alpine.data('commentManager', () => withPagination(5, {
 
     async changePageSize(size) {
         this.pageSize = Number(size);
-        this.currentPage = 1;
-        if (await this.loadData()) this.updateUrl();
+        await this.resetPage();
     },
 
     setStatus(status) {
@@ -248,23 +275,30 @@ Alpine.data('commentManager', () => withPagination(5, {
         }
     },
 
-    async toggleApproval(comment, trigger) {
-        if (this.isMutating) return;
+    refreshAfterMutation() {
+        return this.loadData(Math.max(0, this.comments.findIndex(comment => comment.id === this.selectedId)));
+    },
+
+    async setApproval(comment, trigger) {
+        if (this.isMutating || this.isLoading || this.loadFailed) return;
+        const target = !comment.isApproved;
         this.isMutating = true;
         try {
-            await fetch2(`/api/comment/${comment.id}/approval/toggle`, 'PUT', {});
-            await this.loadData();
+            await fetch2(`/api/comment/${comment.id}/approval/toggle?isApproved=${target}`, 'PUT', {});
+            await this.refreshAfterMutation();
         } catch (err) {
+            await this.refreshAfterMutation();
             error(err);
         } finally {
             this.isMutating = false;
-            this.focusAfterUpdate(trigger);
+            this.focusAfterUpdate(this.selectedId === comment.id ? trigger : null);
         }
     },
 
-    confirmDelete(ids, trigger, isBatch = false) {
-        if (!ids.length || this.isMutating || this.deleteDialogOpen) return;
-        const targets = [...ids];
+    confirmDelete(trigger, isBatch = false) {
+        const commentId = this.selectedId;
+        const targets = isBatch ? this.selectedPageIds : (this.selectedComment ? [commentId] : []);
+        if (!targets.length || this.isLoading || this.loadFailed || this.isMutating || this.deleteDialogOpen) return;
         const modal = document.getElementById('adminSharedModal');
         this.deleteDialogOpen = true;
         modal.addEventListener('shown.bs.modal', () => {
@@ -275,23 +309,30 @@ Alpine.data('commentManager', () => withPagination(5, {
         }, { once: true });
         modal.addEventListener('hidden.bs.modal', () => {
             this.deleteDialogOpen = false;
-            this.focusAfterUpdate(trigger);
+            this.focusAfterUpdate(isBatch || this.selectedId === commentId ? trigger : null);
         }, { once: true });
         showConfirmModal({
             title: getLocalizedString('delete'),
-            body: escapeHtml(getLocalizedString(isBatch ? 'confirmDeleteSelected' : 'confirmDelete')),
+            body: isBatch
+                ? `<strong>${escapeHtml(this.selectionLabel(targets.length))}</strong><p class="mt-2 mb-0">${escapeHtml(getLocalizedString('confirmDeleteSelected'))}</p>`
+                : escapeHtml(getLocalizedString('confirmDelete')),
             confirmText: getLocalizedString('delete'),
             confirmClass: 'btn-outline-danger',
             confirmIcon: 'bi-trash',
             onConfirm: async () => {
                 if (this.isMutating) return;
+                if (this.isLoading || this.loadFailed || (isBatch && targets.some(id => !this.selectedPageIds.includes(id)))) {
+                    hideConfirmModal();
+                    return;
+                }
                 this.isMutating = true;
                 try {
                     await fetch2('/api/comment', 'DELETE', targets);
                     this.selectedCommentIds = this.selectedCommentIds.filter(id => !targets.includes(id));
-                    await this.loadData();
+                    await this.refreshAfterMutation();
                     success(getLocalizedString(isBatch ? 'commentsDeleted' : 'commentDeleted'));
                 } catch (err) {
+                    await this.refreshAfterMutation();
                     error(err);
                 } finally {
                     this.isMutating = false;

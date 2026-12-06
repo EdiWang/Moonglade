@@ -68,10 +68,24 @@
     flex: 1;
 }
 
+.comment-selection-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .75rem .9rem;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+}
+
 .comment-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.comment-row.is-multi-select {
+    grid-template-columns: auto minmax(0, 1fr);
 }
 
 .comment-row.is-current {

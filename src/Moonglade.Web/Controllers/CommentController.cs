@@ -83,11 +83,20 @@ public class CommentController(
     }
 
     [HttpPut("{commentId:guid}/approval/toggle")]
-    public async Task<IActionResult> Approval([NotEmpty] Guid commentId)
+    public async Task<IActionResult> Approval([NotEmpty] Guid commentId, [FromQuery] bool? isApproved = null)
     {
         try
         {
-            await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]));
+            if (isApproved is bool target)
+            {
+                var outcome = await CommandMediator.SendAsync(new SetCommentApprovalCommand(commentId, target), HttpContext.RequestAborted);
+                if (outcome == CommentApprovalOutcome.NotFound) return NotFound($"Comment with ID {commentId} not found.");
+                if (outcome == CommentApprovalOutcome.Unchanged) return Ok(commentId);
+            }
+            else
+            {
+                await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]), HttpContext.RequestAborted);
+            }
 
             await LogActivityAsync(
                 ActivityEvents.CommentApprovalToggled,
@@ -108,7 +117,7 @@ public class CommentController(
     {
         try
         {
-            await CommandMediator.SendAsync(new DeleteCommentsCommand(commentIds));
+            await CommandMediator.SendAsync(new DeleteCommentsCommand(commentIds), HttpContext.RequestAborted);
 
             await LogActivityAsync(
                 ActivityEvents.CommentDeleted,

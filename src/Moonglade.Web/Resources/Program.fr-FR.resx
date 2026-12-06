@@ -2549,4 +2549,16 @@
   <data name="Write a reply" xml:space="preserve">
     <value>Écrire une réponse</value>
   </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>Supprimer définitivement ce commentaire et ses réponses ?</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>Supprimer définitivement les commentaires sélectionnés et toutes leurs réponses ?</value>
+  </data>
+  <data name="Selected on this page ({0})" xml:space="preserve">
+    <value>Sélection sur cette page ({0})</value>
+  </data>
+  <data name="Select all on this page" xml:space="preserve">
+    <value>Tout sélectionner sur cette page</value>
+  </data>
 </root>

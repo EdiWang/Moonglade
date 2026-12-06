@@ -8,8 +8,9 @@
 <div id="localizedStrings" hidden
      data-comment-deleted="@SharedLocalizer["Comment deleted"]"
      data-comments-deleted="@SharedLocalizer["Comments deleted"]"
-     data-confirm-delete="@SharedLocalizer["Are you sure you want to delete this comment?"]"
-     data-confirm-delete-selected="@SharedLocalizer["Are you sure you want to delete selected comments?"]"
+     data-confirm-delete="@SharedLocalizer["Permanently delete this comment and its replies?"]"
+     data-confirm-delete-selected="@SharedLocalizer["Permanently delete this selection and all of its replies?"]"
+     data-selected-on-page="@SharedLocalizer["Selected on this page ({0})"]"
      data-delete="@SharedLocalizer["Delete"]"
      data-reply-posted="@SharedLocalizer["Reply posted"]"
      data-search="@SharedLocalizer["Search"]"
@@ -60,9 +61,13 @@
                 <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="openFilter()">
                     <i class="bi-funnel me-1" aria-hidden="true"></i>@SharedLocalizer["Filter"]
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger" x-cloak x-show="selectedCommentIds.length > 0"
-                        :disabled="isMutating || isLoading || loadFailed || deleteDialogOpen" x-on:click="confirmDelete(selectedCommentIds, $event.currentTarget, true)">
-                    <i class="bi-trash me-1" aria-hidden="true"></i>@SharedLocalizer["Delete selected"] (<span x-text="selectedCommentIds.length"></span>)
+                <button type="button" class="btn btn-sm" :class="isMultiSelectEnabled ? 'btn-accent' : 'btn-outline-accent'"
+                        :aria-pressed="isMultiSelectEnabled" :disabled="isMutating || deleteDialogOpen" x-on:click="toggleMultiSelect()">
+                    <i class="bi-check2-square me-1" aria-hidden="true"></i>@SharedLocalizer["Multi-select"]
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" x-cloak x-show="selectedPageIds.length > 0"
+                        :disabled="isMutating || isLoading || loadFailed || deleteDialogOpen" x-on:click="confirmDelete($event.currentTarget, true)">
+                    <i class="bi-trash me-1" aria-hidden="true"></i>@SharedLocalizer["Delete selected"] (<span x-text="selectedPageIds.length"></span>)
                 </button>
             </div>
         </div>
@@ -80,6 +85,16 @@
 
 <div class="comment-inbox" x-cloak>
     <section class="comment-inbox-list" aria-label="@SharedLocalizer["Comment results"]" :aria-busy="isLoading">
+        <div class="comment-selection-bar" x-show="isMultiSelectEnabled">
+            <label class="form-check-label d-flex align-items-center gap-2">
+                <input type="checkbox" class="form-check-input mt-0" :checked="isPageSelected"
+                       x-effect="$el.indeterminate = selectedPageIds.length > 0 && !isPageSelected"
+                       :disabled="isLoading || isMutating || loadFailed || comments.length === 0"
+                       x-on:change="selectPage($event.currentTarget.checked)" />
+                @SharedLocalizer["Select all on this page"]
+            </label>
+            <small class="text-body-secondary" aria-live="polite" x-text="selectionLabel(selectedPageIds.length)"></small>
+        </div>
         <div class="comment-list-scroll" x-ref="commentList">
             <p class="px-3 pt-3 mb-0 text-body-secondary" role="status" x-show="isLoading">@SharedLocalizer["Loading..."]</p>
             <div class="m-3" x-show="loadFailed" role="alert">
@@ -91,8 +106,8 @@
                x-on:click.prevent="$refs.detailHeading.focus()">@SharedLocalizer["Go to comment details"]</a>
             <ul class="list-unstyled mb-0" x-ref="commentRows" x-show="!loadFailed">
                 <template x-for="item in comments" :key="item.id">
-                    <li class="comment-row" :class="{ 'is-current': selectedId === item.id }">
-                        <label class="comment-check">
+                    <li class="comment-row" :class="{ 'is-current': selectedId === item.id, 'is-multi-select': isMultiSelectEnabled }">
+                        <label class="comment-check" x-show="isMultiSelectEnabled">
                             <input type="checkbox" class="form-check-input" :value="item.id" x-model="selectedCommentIds" :disabled="isLoading || isMutating" />
                             <span class="visually-hidden">@SharedLocalizer["Select comment"] <span x-text="item.username || item.postTitle"></span></span>
                         </label>
@@ -170,12 +185,12 @@
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-sm btn-outline-accent" :disabled="isMutating || isLoading"
-                                x-on:click="toggleApproval(selectedComment, $event.currentTarget)">
+                                x-on:click="setApproval(selectedComment, $event.currentTarget)">
                             <span x-show="!selectedComment.isApproved">@SharedLocalizer["Approve"]</span>
                             <span x-show="selectedComment.isApproved">@SharedLocalizer["Unpublish"]</span>
                         </button>
                         <button type="button" class="btn btn-sm btn-outline-danger" :disabled="isMutating || isLoading || deleteDialogOpen"
-                                x-on:click="confirmDelete([selectedId], $event.currentTarget)">@SharedLocalizer["Delete"]</button>
+                                x-on:click="confirmDelete($event.currentTarget)">@SharedLocalizer["Delete"]</button>
                     </div>
                 </header>
 

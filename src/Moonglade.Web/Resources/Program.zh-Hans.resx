@@ -2500,4 +2500,16 @@
   <data name="Write a reply" xml:space="preserve">
     <value>撰写回复</value>
   </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>永久删除这条评论及其回复？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>永久删除选中的评论及其所有回复？</value>
+  </data>
+  <data name="Selected on this page ({0})" xml:space="preserve">
+    <value>本页已选（{0}）</value>
+  </data>
+  <data name="Select all on this page" xml:space="preserve">
+    <value>选择本页全部评论</value>
+  </data>
 </root>

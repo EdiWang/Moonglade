@@ -6,8 +6,10 @@ const moduleUrl = new URL('../../../Moonglade.Web/wwwroot/js/app/admin.comments.
 const stubs = new Map([
     ['./alpine-init.mjs', 'export const Alpine = { data: (name, factory) => { globalThis.commentInboxTest.factory = factory; } };'],
     ['./httpService.mjs?v=1500', 'export const fetch2 = (...args) => globalThis.commentInboxTest.fetch(...args);'],
-    ['./adminModal.mjs', 'export const escapeHtml = String; export const showConfirmModal = () => {}; export const hideConfirmModal = () => {};'],
-    ['./toastService.mjs', 'export const success = () => {}; export const error = () => {};']
+    ['./adminModal.mjs', `export const escapeHtml = String;
+        export const showConfirmModal = options => { globalThis.commentInboxTest.dialog = options; };
+        export const hideConfirmModal = () => globalThis.commentInboxTest.hidden?.();`],
+    ['./toastService.mjs', 'export const success = () => {}; export const error = err => { globalThis.commentInboxTest.errors.push(err); };']
 ]);
 globalThis.commentInboxTest = {};
 const hooks = registerHooks({
@@ -21,15 +23,21 @@ hooks.deregister();
 
 function createInbox(fetch) {
     globalThis.commentInboxTest.fetch = fetch;
+    globalThis.commentInboxTest.errors = [];
     globalThis.document = {
-        getElementById: () => ({ dataset: {} }),
+        getElementById: id => id === 'adminSharedModal' ? {
+            addEventListener: (event, handler) => {
+                if (event === 'hidden.bs.modal') globalThis.commentInboxTest.hidden = handler;
+            }
+        } : { dataset: { selectedOnPage: 'Selected on this page ({0})' } },
         createElement: () => ({
             content: { querySelectorAll: () => [], textContent: 'A short comment' }
         })
     };
     const inbox = globalThis.commentInboxTest.factory();
-    inbox.$refs = { detailPane: { scrollTo() {} } };
+    inbox.$refs = { detailPane: { scrollTo() {} }, commentList: { scrollTo() {} } };
     inbox.updateUrl = () => {};
+    inbox.focusAfterUpdate = () => {};
     return inbox;
 }
 
@@ -82,4 +90,81 @@ test('reply history orders whole and fractional UTC timestamps chronologically',
     const replies = ['2026-11-01T00:00:00.5Z', '2026-11-01T00:00:00.0000001Z', '2026-11-01T00:00:00Z'];
     assert.deepEqual(inbox.orderedReplies({ replies: replies.map(replyTimeUtc => ({ replyTimeUtc })) })
         .map(reply => reply.replyTimeUtc), [...replies].reverse());
+});
+
+test('multi-select is independent of the detail, limited to the current page and cleared by scope changes', async () => {
+    let deleted = false;
+    const inbox = createInbox(async (uri, method) => {
+        if (method === 'DELETE') deleted = true;
+        const page = new URL(uri, 'https://example.test').searchParams.get('pageIndex');
+        return { ...items(page === '2' ? 'b' : 'a'), pageCount: 2, totalItemCount: 8 };
+    });
+    await inbox.loadData();
+    inbox.toggleMultiSelect();
+    assert.deepEqual(inbox.selectedPageIds, []);
+    assert.equal(inbox.selectedId, 'a');
+    inbox.selectPage(true);
+    assert.deepEqual(inbox.selectedPageIds, ['a']);
+    assert.equal(inbox.isPageSelected, true);
+    inbox.confirmDelete(null, true);
+    assert.match(globalThis.commentInboxTest.dialog.body, /Selected on this page \(1\)/);
+    await inbox.goToPage(2);
+    await globalThis.commentInboxTest.dialog.onConfirm();
+    assert.equal(deleted, false);
+    assert.equal(inbox.selectedId, 'b');
+    assert.deepEqual(inbox.selectedPageIds, []);
+    inbox.selectPage(true);
+    await inbox.changePageSize(10);
+    assert.deepEqual(inbox.selectedPageIds, []);
+    inbox.selectPage(true);
+    await inbox.setStatus('unpublished');
+    assert.deepEqual(inbox.selectedPageIds, []);
+    inbox.selectPage(true);
+    inbox.toggleMultiSelect();
+    assert.deepEqual(inbox.selectedCommentIds, []);
+});
+
+test('approval sends an explicit target and refreshes confirmed state after a lost response', async () => {
+    const order = [];
+    const inbox = createInbox(async (uri, method) => {
+        order.push(method);
+        if (method === 'PUT') {
+            assert.match(uri, /approval\/toggle\?isApproved=true$/);
+            assert.equal(inbox.selectedComment.isApproved, false);
+            throw 'Connection interrupted';
+        }
+        const response = items('a');
+        response.items[0].isApproved = true;
+        return response;
+    });
+    inbox.comments = [{ id: 'a', isApproved: false }];
+    inbox.selectedId = 'a';
+    inbox.isLoading = false;
+    await inbox.setApproval(inbox.selectedComment, null);
+    assert.deepEqual(order, ['PUT', 'GET']);
+    assert.equal(inbox.selectedComment.isApproved, true);
+    assert.deepEqual(globalThis.commentInboxTest.errors, ['Connection interrupted']);
+});
+
+test('deleting the only item on the final page reloads the previous page and selects a visible comment', async () => {
+    let deleted = false;
+    const readPages = [];
+    const inbox = createInbox(async (uri, method, payload) => {
+        if (method === 'DELETE') {
+            assert.deepEqual(payload, ['a']);
+            deleted = true;
+            return payload;
+        }
+        const page = new URL(uri, 'https://example.test').searchParams.get('pageIndex');
+        readPages.push(page);
+        if (page === '2') return { ...items(...(deleted ? [] : ['a'])), pageCount: deleted ? 1 : 2 };
+        return items('previous');
+    });
+    inbox.currentPage = 2;
+    await inbox.loadData();
+    inbox.confirmDelete(null);
+    await globalThis.commentInboxTest.dialog.onConfirm();
+    assert.deepEqual(readPages, ['2', '2', '1']);
+    assert.equal(inbox.currentPage, 1);
+    assert.equal(inbox.selectedId, 'previous');
 });

@@ -2,7 +2,7 @@
 
 ## Current status
 
-The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0, B1, and B2 are accepted.** B3 awaits the owner's instruction to start. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 through B2 are accepted. B3 verification passed and awaits owner acceptance.** B4 is the next batch. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -25,7 +25,7 @@ In **All**, search for `Deployment` and narrow to the exact *Deploy a site* arti
 
 - **Page and ownership.** Keep Razor Pages, Bootstrap, Alpine.js, and the existing admin assets. Web owns binding, authorization, HTTP outcomes, render data, and dispatch of post-commit effects. `Moonglade.Features/Comment` owns comment operations and rules. Keep both database providers supported. Do not introduce Java, a JDK, or a JRE requirement.
 - **Read contract.** Extend `GET /api/comment/list` with optional inbox inputs and additive metadata. Keep legacy requests and their existing fields working without opt-in. Reuse the list response or a request to the same list endpoint to populate the detail pane. Article selection can reuse the admin post search/list capability where it covers the required posts. Keep result rows and counts consistent, add a stable tie-breaker to inbox paging, and test literal wildcard characters and case handling against both providers. Keep advanced filters' existing behavior. Use stored UTC timestamps and the existing browser date-boundary rules. Keep contact information and free-form filter values out of browser address-bar state and avoid recording them in diagnostics or evidence.
-- **Approval contract.** Extend `PUT /api/comment/{commentId}/approval/toggle` with an optional explicit boolean target. Existing requests without a target continue toggling and retain their response contract. The inbox always supplies a target. Repeating the same explicit operation with the comment already in that state has no additional effect or activity event. Reconcile the pane from confirmed server state. If a result is ambiguous, refresh before presenting an outcome. Preserve existing approval event keys.
+- **Approval contract.** `PUT /api/comment/{commentId}/approval/toggle` accepts the optional `isApproved=true` or `isApproved=false` query argument. Requests without it continue toggling. Both return the comment GUID on success. An explicit request for a missing comment returns 404. The inbox always supplies a target. Repeating the same explicit operation with the comment already in that state has no additional effect or activity event. Reconcile the pane from confirmed server state. If a result is ambiguous, refresh before presenting an outcome. Preserve existing approval event keys.
 - **Reply contract.** Keep `POST /api/comment/{commentId}/reply` and its successful response. Return a distinct conflict outcome for an existing unapproved comment through the existing HTTP conventions. Map a missing comment to not found and keep replies forbidden while comments are disabled. Enforce approval as part of the reply write so a withdrawal serialized before the reply prevents the save. The supported providers must enforce the same rule against concurrent writes. Publish activity and enqueue eligible email only after the reply commits. Keep pending submit controls disabled and reconcile an unknown outcome before offering a retry that could create duplicates.
 - **Rendering and access.** Keep the shared Markdown policy for comment and reply bodies. Render excerpts and other user-authored metadata as text. Protect admin reads and writes through the current content-management policy and antiforgery rules. Use the localization convention and the five resource cultures. Verify focus, keyboard behavior, and layout in the browser at the supported desktop sizes.
 - **Change boundaries.** Changes to schema, roles, public URLs, moderation policy beyond the approved reply rule, reply recovery semantics, production data, or external services require an explicit owner decision. If a schema change becomes necessary, stop the affected work for a decision and update the plan. Approved schema changes require paired, idempotent upgrade scripts and disposable rehearsal on both providers.
@@ -118,7 +118,17 @@ On both providers the synthetic wildcard search returned three comments, one fro
 | Existing moderation controls | Verified approval, withdrawal, reply, cancellation, single deletion and batch deletion through the real endpoints against synthetic comments. Returning focus on cancel and reopening the dialog worked. |
 | Article picker on SQL Server 2022 Developer | The real handler passed a separate disposable provider probe with a case-sensitive collation, matching same-title articles with comments, slug search, and withdrawn metadata. |
 
-B2 retains the existing approval, reply, and deletion business behavior while replacing the page layout. B3 owns explicit target-state approval, dedicated multi-select and its current-page boundary. B4 owns the approve-before-reply server rule and per-comment draft lifecycle. B5 owns the full release, upgrade, notification and recovery matrix. The user's development host stayed stopped.
+B2 retained the existing write behavior during the page transition. B4 owns the approve-before-reply server rule and per-comment draft lifecycle. B5 owns the full release, upgrade, notification and recovery matrix.
+
+### B3 verification evidence
+
+| Check | Result |
+| --- | --- |
+| Automated tests and build | Features 155 passed, Web 916 passed, and Node 98 passed. Web Release build and publish passed with zero warnings and errors. Covered legacy toggle and response, explicit no-op and missing outcomes, antiforgery and authorization, activity records, page-scoped selection, lost responses, and last-page fallback. |
+| PostgreSQL 18 and SQL Server 2022 Developer | Real feature handlers passed on both disposable providers. Four concurrent requests for the same target produced one transition and three no-ops for approval and for withdrawal. Verified public comment and reply visibility, preservation of the reply after withdrawal, and selective reply deletion. |
+| Browser behavior | Playwright drove Edge at 1440 × 900 CSS pixels against the published Release host on loopback HTTPS, with a disposable PostgreSQL database, a synthetic owner, and six synthetic comments. Verified default unchecked mode, independent detail selection, mixed and full page selection, clearing on scope changes, the confirmation count and permanent reply deletion warning, cancellation and focus, failed and lost response reconciliation, single and bulk deletion, and fallback after deleting the final row of the last page. Verified the Traditional Chinese selection count on the rendered page. Console checks passed apart from the intentionally failed requests. |
+
+The browser fixture ended with three comments, one preserved historical reply, two approval events, and two deletion events. The temporary hosts, databases, and probes were isolated from the user's development environment. B4 will add the reply approval rule and draft behavior.
 
 ## Progress tracker
 
@@ -127,7 +137,7 @@ B2 retains the existing approval, reply, and deletion business behavior while re
 | B0 | Accepted | `4c03a6425` | Automated checks, Edge baseline, both disposable provider smokes, and local SMTP probe passed. See B0 baseline evidence above. |
 | B1 | Accepted | `1998a9c99` | Features, Web, Release build, and query probes on both providers passed. See B1 verification evidence above. |
 | B2 | Accepted | `0170e925d`, `64fba2cdd`, and `Use site accent in the comment inbox` | Automated checks and both provider query paths passed. Layout and accent follow-ups were verified in Edge with real comments. |
-| B3 | Planned | — | Unrun |
+| B3 | Awaiting owner acceptance | `Make inbox approval and deletion explicit` | Automated checks, both real providers, and isolated Edge checks passed. See B3 verification evidence above. |
 | B4 | Planned | — | Unrun |
 | B5 | Planned | — | Unrun |
 

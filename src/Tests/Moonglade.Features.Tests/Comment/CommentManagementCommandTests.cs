@@ -118,6 +118,41 @@ public class CommentManagementCommandTests
     }
 
     [Fact]
+    public async Task SetApproval_ReportsTransitionsAndPreservesRepliesWhenUnpublished()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var options = new DbContextOptionsBuilder<BlogDbContext>().UseSqlite(connection).Options;
+        await using var db = new BlogDbContext(options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var postId = Guid.NewGuid();
+        var commentId = Guid.NewGuid();
+        var comment = CreateCommentEntity(commentId, postId, isApproved: false);
+        comment.Replies.Add(new CommentReplyEntity
+        {
+            Id = Guid.NewGuid(), CommentId = commentId, ReplyContent = "Historical reply", CreateTimeUtc = DateTime.UtcNow
+        });
+        db.Post.Add(CreatePostEntity(postId));
+        db.Comment.Add(comment);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var set = new SetCommentApprovalCommandHandler(db);
+        var publicComments = new GetApprovedCommentsQueryHandler(db);
+        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(new SetCommentApprovalCommand(commentId, true), ct));
+        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(new SetCommentApprovalCommand(commentId, true), ct));
+        var published = Assert.Single(await publicComments.HandleAsync(new GetApprovedCommentsQuery(postId), ct));
+        Assert.Equal("Historical reply", Assert.Single(published.Replies).ReplyContent);
+
+        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(new SetCommentApprovalCommand(commentId, false), ct));
+        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(new SetCommentApprovalCommand(commentId, false), ct));
+        Assert.Equal(CommentApprovalOutcome.NotFound, await set.HandleAsync(new SetCommentApprovalCommand(Guid.NewGuid(), true), ct));
+        Assert.Empty(await publicComments.HandleAsync(new GetApprovedCommentsQuery(postId), ct));
+        Assert.Equal(commentId, (await db.CommentReply.SingleAsync(ct)).CommentId);
+    }
+
+    [Fact]
     public async Task DeleteCommentsCommand_RemovesMatchingCommentsAndReplies()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

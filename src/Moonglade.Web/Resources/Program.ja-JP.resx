@@ -2500,4 +2500,16 @@
   <data name="Write a reply" xml:space="preserve">
     <value>返信を書く</value>
   </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>このコメントとその返信を完全に削除しますか？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>選択したコメントとそのすべての返信を完全に削除しますか？</value>
+  </data>
+  <data name="Selected on this page ({0})" xml:space="preserve">
+    <value>このページの選択件数（{0}）</value>
+  </data>
+  <data name="Select all on this page" xml:space="preserve">
+    <value>このページのすべてを選択</value>
+  </data>
 </root>
