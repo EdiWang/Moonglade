@@ -21,52 +21,55 @@ public record CreateActivityLogCommand(
 
     [JsonIgnore]
     public string? TraceIdentifier { get; init; }
-}
 
-public class CreateActivityLogCommandHandler(
-    BlogDbContext db,
-    ILogger<CreateActivityLogCommandHandler> logger) : ICommandHandler<CreateActivityLogCommand>
-{
+    public ActivityLogEntity CreateEntry()
+    {
+        var definition = ActivityEvents.Get(EventKey);
+        if (!Enum.IsDefined(ActorKind))
+            throw new ArgumentException("Unsupported activity actor kind.");
+
+        if (ActorKind == ActivityActorKind.Collaborator && ActorAccountId.GetValueOrDefault() == Guid.Empty)
+            throw new ArgumentException("Collaborator activity requires an account ID.");
+
+        var isSystem = ActorKind == ActivityActorKind.System;
+        return new ActivityLogEntity
+        {
+            EventKey = definition.Key,
+            EventTimeUtc = EventTimeUtc ?? DateTime.UtcNow,
+            ActorKind = ActorKind,
+            ActorAccountId = isSystem || ActorAccountId == Guid.Empty ? null : ActorAccountId,
+            ActorDisplayName = isSystem ? null : TruncateString(ActorDisplayName, 100),
+            TargetId = TruncateString(TargetId, 100),
+            TargetDisplayName = TruncateString(TargetDisplayName, 200),
+            Details = ActivityLogDetails.Serialize(definition, Details),
+            IpAddress = isSystem ? null : TruncateString(IpAddress, 50),
+            UserAgent = isSystem ? null : TruncateString(UserAgent, 512)
+        };
+    }
+
     private static string? TruncateString(string? value, int maxLength)
     {
         if (string.IsNullOrEmpty(value)) return value;
         var trimmed = value.Trim();
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
+}
 
+public class CreateActivityLogCommandHandler(
+    BlogDbContext db,
+    ILogger<CreateActivityLogCommandHandler> logger) : ICommandHandler<CreateActivityLogCommand>
+{
     public async Task HandleAsync(CreateActivityLogCommand request, CancellationToken ct)
     {
         ActivityLogEntity? entity = null;
         try
         {
-            var definition = ActivityEvents.Get(request.EventKey);
-            if (!Enum.IsDefined(request.ActorKind))
-            {
-                throw new ArgumentException("Unsupported activity actor kind.");
-            }
-
-            if (request.ActorKind == ActivityActorKind.Collaborator && request.ActorAccountId.GetValueOrDefault() == Guid.Empty)
-                throw new ArgumentException("Collaborator activity requires an account ID.");
-
-            var isSystem = request.ActorKind == ActivityActorKind.System;
-            entity = new ActivityLogEntity
-            {
-                EventKey = definition.Key,
-                EventTimeUtc = request.EventTimeUtc ?? DateTime.UtcNow,
-                ActorKind = request.ActorKind,
-                ActorAccountId = isSystem || request.ActorAccountId == Guid.Empty ? null : request.ActorAccountId,
-                ActorDisplayName = isSystem ? null : TruncateString(request.ActorDisplayName, 100),
-                TargetId = TruncateString(request.TargetId, 100),
-                TargetDisplayName = TruncateString(request.TargetDisplayName, 200),
-                Details = ActivityLogDetails.Serialize(definition, request.Details),
-                IpAddress = isSystem ? null : TruncateString(request.IpAddress, 50),
-                UserAgent = isSystem ? null : TruncateString(request.UserAgent, 512)
-            };
+            entity = request.CreateEntry();
 
             await db.ActivityLog.AddAsync(entity, ct);
             await db.SaveChangesAsync(ct);
 
-            logger.LogInformation("Activity recorded for {EventKey} with ID {ActivityLogId}", definition.Key, entity.Id);
+            logger.LogInformation("Activity recorded for {EventKey} with ID {ActivityLogId}", entity.EventKey, entity.Id);
         }
         catch (Exception e)
         {

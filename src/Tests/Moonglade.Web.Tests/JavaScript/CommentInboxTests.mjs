@@ -99,6 +99,32 @@ test('reply history orders whole and fractional UTC timestamps chronologically',
         .map(reply => reply.replyTimeUtc), [...replies].reverse());
 });
 
+test('removing a filter restores focus to the refreshed first page', async () => {
+    let finishRequest;
+    const inbox = createInbox(uri => {
+        const query = new URL(uri, 'https://example.test').searchParams;
+        assert.equal(query.get('pageIndex'), '1');
+        assert.equal(query.has('search'), false);
+        return new Promise(resolve => { finishRequest = resolve; });
+    });
+    inbox.currentPage = 2;
+    inbox.search = 'filter';
+    inbox.comments = items('old-row').items;
+    inbox.selectedId = 'old-row';
+    const commentRows = {};
+    const searchInput = {};
+    inbox.$refs.commentRows = commentRows;
+    inbox.$refs.searchInput = searchInput;
+    const focused = [];
+    inbox.focusAfterUpdate = (_, refs) => focused.push({ id: inbox.selectedId, refs });
+    const refresh = inbox.removeCriterion('search');
+    assert.deepEqual(focused, []);
+    inbox.$refs = {};
+    finishRequest(items('first-row'));
+    await refresh;
+    assert.deepEqual(focused, [{ id: 'first-row', refs: { commentRows, searchInput } }]);
+});
+
 test('drafts follow their comment across inbox navigation and are discarded on page exit', async () => {
     const inbox = createInbox(async uri => {
         const query = new URL(uri, 'https://example.test').searchParams;
@@ -131,7 +157,7 @@ test('drafts follow their comment across inbox navigation and are discarded on p
     assert.equal(wouldUnload(), true);
 });
 
-test('unconfirmed sends reuse the same reply ID and clear only the confirmed draft', async () => {
+test('unconfirmed sends reuse the same reply ID after withdrawal and clear only the confirmed draft', async () => {
     const attempts = [];
     const inbox = createInbox(async (uri, method, content, options) => {
         if (method === 'POST') {
@@ -141,7 +167,7 @@ test('unconfirmed sends reuse the same reply ID and clear only the confirmed dra
             return { id };
         }
         const response = items('a', 'b');
-        response.items[0].isApproved = true;
+        response.items[0].isApproved = attempts.length === 0;
         return response;
     });
     await inbox.loadData();
@@ -156,6 +182,8 @@ test('unconfirmed sends reuse the same reply ID and clear only the confirmed dra
     assert.equal(inbox.isReplyPending, true);
     assert.deepEqual(globalThis.commentInboxTest.errors, []);
     inbox.replyContent = 'Edited';
+    await inbox.loadData();
+    assert.equal(inbox.selectedComment.isApproved, false);
     await inbox.sendReply(inbox.selectedComment);
     assert.deepEqual(attempts, [
         { id: attempts[0].id, content: 'Reply draft', options: { includeStatus: true } },
@@ -165,6 +193,55 @@ test('unconfirmed sends reuse the same reply ID and clear only the confirmed dra
     assert.equal(inbox.replyContent, '');
     inbox.selectComment('b');
     assert.equal(inbox.replyContent, 'Another draft');
+});
+
+test('definite first-attempt rejections unlock the draft and refresh the list', async () => {
+    for (const status of [400, 403, 404]) {
+        const methods = [];
+        const inbox = createInbox(async (uri, method) => {
+            methods.push(method);
+            if (method === 'POST') throw Object.assign(new Error(`Rejected ${status}`), { status });
+            const response = items('a');
+            response.items[0].isApproved = true;
+            return response;
+        });
+        await inbox.loadData();
+        inbox.replyContent = 'Original draft';
+        await inbox.sendReply(inbox.selectedComment);
+        assert.deepEqual(methods, ['GET', 'POST', 'GET']);
+        assert.equal(inbox.isReplyPending, false);
+        assert.equal(inbox.replyContent, 'Original draft');
+        assert.deepEqual(globalThis.commentInboxTest.errors, [`Rejected ${status}`]);
+        inbox.replyContent = 'Edited draft';
+        assert.equal(inbox.replyContent, 'Edited draft');
+    }
+});
+
+test('a rejection before reaching a pending retry preserves its original ID', async () => {
+    const attempts = [];
+    const inbox = createInbox(async (uri, method, content) => {
+        if (method === 'POST') {
+            const id = new URL(uri, 'https://example.test').searchParams.get('replyId');
+            attempts.push({ id, content });
+            if (attempts.length === 1) throw new TypeError('Connection interrupted');
+            if (attempts.length === 2) throw Object.assign(new Error('Forbidden'), { status: 403 });
+            return { id };
+        }
+        const response = items('a');
+        response.items[0].isApproved = true;
+        return response;
+    });
+    await inbox.loadData();
+    inbox.replyContent = 'Original draft';
+    await inbox.sendReply(inbox.selectedComment);
+    await inbox.sendReply(inbox.selectedComment);
+    assert.equal(inbox.isReplyPending, true);
+    assert.deepEqual(globalThis.commentInboxTest.errors, ['Forbidden']);
+    inbox.replyContent = 'Edited';
+    await inbox.sendReply(inbox.selectedComment);
+    assert.deepEqual(attempts, [attempts[0], attempts[0], attempts[0]]);
+    assert.equal(attempts[0].content, 'Original draft');
+    assert.equal(inbox.replyContent, '');
 });
 
 test('a stale approval refreshes the pane, preserves the draft and blocks another send', async () => {

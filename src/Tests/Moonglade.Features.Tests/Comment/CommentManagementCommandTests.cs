@@ -1,10 +1,14 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
+using Moonglade.ActivityLog;
 using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Comment;
 using Moq;
+using System.Data.Common;
 
 namespace Moonglade.Features.Tests.Comment;
 
@@ -93,7 +97,7 @@ public class CommentManagementCommandTests
         Assert.False(await db.CommentReply.AnyAsync(ct));
 
         var approval = new SetCommentApprovalCommandHandler(db);
-        await approval.HandleAsync(new SetCommentApprovalCommand(commentId, true), ct);
+        await approval.HandleAsync(Approval(commentId, true), ct);
         var saved = await handler.HandleAsync(command, ct);
         Assert.Equal(ReplyCommentOutcome.Saved, saved.Outcome);
         Assert.Equal(command.ReplyId, saved.Reply!.Id);
@@ -101,7 +105,7 @@ public class CommentManagementCommandTests
         Assert.Equal(ReplyCommentOutcome.ReplyIdConflict, (await handler.HandleAsync(command with { ReplyContent = "Edited" }, ct)).Outcome);
         Assert.Equal(ReplyCommentOutcome.ReplyIdConflict, (await handler.HandleAsync(command with { CommentId = otherId }, ct)).Outcome);
 
-        await approval.HandleAsync(new SetCommentApprovalCommand(commentId, false), ct);
+        await approval.HandleAsync(Approval(commentId, false), ct);
         var replay = await handler.HandleAsync(command, ct);
         Assert.Equal(ReplyCommentOutcome.AlreadySaved, replay.Outcome);
         Assert.Equal(saved.Reply, replay.Reply);
@@ -109,8 +113,15 @@ public class CommentManagementCommandTests
         Assert.Single(await db.CommentReply.ToListAsync(ct));
     }
 
-    private static BlogDbContext CreateRelationalDbContext(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<BlogDbContext>().UseSqlite(connection).Options);
+    private static BlogDbContext CreateRelationalDbContext(SqliteConnection connection, params IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite(connection, options => options.ExecutionStrategy(dependencies => new RetryTimeoutStrategy(dependencies)))
+            .AddInterceptors(interceptors).Options);
+
+    private static SetCommentApprovalCommand Approval(Guid id, bool approved) =>
+        new(id, approved, new CreateActivityLogCommand(
+            ActivityEvents.CommentApprovalToggled, ActivityActorKind.Administrator, "Moderator", TargetId: id.ToString(),
+            Details: ActivityLogDetails.Create(("CommentId", id))));
 
     [Fact]
     public async Task ToggleApprovalCommand_TogglesMatchingComments()
@@ -176,16 +187,85 @@ public class CommentManagementCommandTests
 
         var set = new SetCommentApprovalCommandHandler(db);
         var publicComments = new GetApprovedCommentsQueryHandler(db);
-        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(new SetCommentApprovalCommand(commentId, true), ct));
-        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(new SetCommentApprovalCommand(commentId, true), ct));
+        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(Approval(commentId, true), ct));
+        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(Approval(commentId, true), ct));
         var published = Assert.Single(await publicComments.HandleAsync(new GetApprovedCommentsQuery(postId), ct));
         Assert.Equal("Historical reply", Assert.Single(published.Replies).ReplyContent);
 
-        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(new SetCommentApprovalCommand(commentId, false), ct));
-        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(new SetCommentApprovalCommand(commentId, false), ct));
-        Assert.Equal(CommentApprovalOutcome.NotFound, await set.HandleAsync(new SetCommentApprovalCommand(Guid.NewGuid(), true), ct));
+        Assert.Equal(CommentApprovalOutcome.Changed, await set.HandleAsync(Approval(commentId, false), ct));
+        Assert.Equal(CommentApprovalOutcome.Unchanged, await set.HandleAsync(Approval(commentId, false), ct));
+        Assert.Equal(CommentApprovalOutcome.NotFound, await set.HandleAsync(Approval(Guid.NewGuid(), true), ct));
         Assert.Empty(await publicComments.HandleAsync(new GetApprovedCommentsQuery(postId), ct));
         Assert.Equal(commentId, (await db.CommentReply.SingleAsync(ct)).CommentId);
+        Assert.Equal(2, await db.ActivityLog.CountAsync(ct));
+    }
+
+    [Fact]
+    public async Task SetApproval_WithLostCommitAcknowledgement_ReturnsChangedAndRecordsOneActivity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        var lostCommit = new LostCommitAcknowledgement();
+        await using var db = CreateRelationalDbContext(connection, lostCommit);
+        await db.Database.EnsureCreatedAsync(ct);
+        var postId = Guid.NewGuid();
+        var commentId = Guid.NewGuid();
+        db.Post.Add(CreatePostEntity(postId));
+        db.Comment.Add(CreateCommentEntity(commentId, postId, isApproved: false));
+        await db.SaveChangesAsync(ct);
+
+        lostCommit.Armed = true;
+        var command = Approval(commentId, true);
+        var handler = new SetCommentApprovalCommandHandler(db);
+        Assert.Equal(CommentApprovalOutcome.Changed, await handler.HandleAsync(command, ct));
+        Assert.False(lostCommit.Armed);
+        Assert.True((await db.Comment.AsNoTracking().SingleAsync(ct)).IsApproved);
+        Assert.Equal(CommentApprovalOutcome.Unchanged, await handler.HandleAsync(command, ct));
+        var activity = await db.ActivityLog.SingleAsync(ct);
+        Assert.Equal(ActivityEvents.CommentApprovalToggled, activity.EventKey);
+        Assert.Equal(commentId.ToString(), activity.TargetId);
+    }
+
+    [Fact]
+    public async Task SetApproval_WhenActivityCannotBeWritten_RollsBackTheApproval()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+        await using var db = CreateRelationalDbContext(connection);
+        await db.Database.EnsureCreatedAsync(ct);
+        var postId = Guid.NewGuid();
+        var commentId = Guid.NewGuid();
+        db.Post.Add(CreatePostEntity(postId));
+        db.Comment.Add(CreateCommentEntity(commentId, postId, isApproved: true));
+        await db.SaveChangesAsync(ct);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER reject_activity BEFORE INSERT ON ActivityLog BEGIN SELECT RAISE(ABORT, 'Insert rejected'); END;", ct);
+
+        var handler = new SetCommentApprovalCommandHandler(db);
+        await Assert.ThrowsAsync<DbUpdateException>(() => handler.HandleAsync(Approval(commentId, false), ct));
+        Assert.True((await db.Comment.AsNoTracking().SingleAsync(ct)).IsApproved);
+        Assert.False(await db.ActivityLog.AnyAsync(ct));
+    }
+
+    private sealed class RetryTimeoutStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, 1, TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception) => exception is TimeoutException;
+    }
+
+    private sealed class LostCommitAcknowledgement : DbTransactionInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Armed) return Task.CompletedTask;
+            Armed = false;
+            throw new TimeoutException("Commit acknowledgement lost");
+        }
     }
 
     [Fact]

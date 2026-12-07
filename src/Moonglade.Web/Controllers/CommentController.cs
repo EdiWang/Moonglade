@@ -85,25 +85,24 @@ public class CommentController(
     [HttpPut("{commentId:guid}/approval/toggle")]
     public async Task<IActionResult> Approval([NotEmpty] Guid commentId, [FromQuery] bool? isApproved = null)
     {
+        var details = ActivityLogDetails.Create(("CommentId", commentId));
+        var targetId = commentId.ToString();
+        var targetName = $"Comment #{commentId}";
+        if (isApproved is bool target)
+        {
+            var activity = ActivityLogDispatcher.CreateForRequest(
+                HttpContext, ActivityEvents.CommentApprovalToggled, targetName, details, targetId);
+            var outcome = await CommandMediator.SendAsync(
+                new SetCommentApprovalCommand(commentId, target, activity), HttpContext.RequestAborted);
+            return outcome == CommentApprovalOutcome.NotFound
+                ? NotFound($"Comment with ID {commentId} not found.")
+                : Ok(commentId);
+        }
+
         try
         {
-            if (isApproved is bool target)
-            {
-                var outcome = await CommandMediator.SendAsync(new SetCommentApprovalCommand(commentId, target), HttpContext.RequestAborted);
-                if (outcome == CommentApprovalOutcome.NotFound) return NotFound($"Comment with ID {commentId} not found.");
-                if (outcome == CommentApprovalOutcome.Unchanged) return Ok(commentId);
-            }
-            else
-            {
-                await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]), HttpContext.RequestAborted);
-            }
-
-            await LogActivityAsync(
-                ActivityEvents.CommentApprovalToggled,
-                $"Comment #{commentId}",
-                ActivityLogDetails.Create(("CommentId", commentId)),
-                targetId: commentId.ToString());
-
+            await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]), HttpContext.RequestAborted);
+            await LogActivityAsync(ActivityEvents.CommentApprovalToggled, targetName, details, targetId);
             return Ok(commentId);
         }
         catch (ArgumentException)

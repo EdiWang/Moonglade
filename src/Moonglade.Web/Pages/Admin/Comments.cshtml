@@ -227,7 +227,7 @@
                               :readonly="!selectedComment.isApproved || isMutating || isReplyPending"
                               aria-describedby="comment-reply-hint" placeholder="@SharedLocalizer["Write a reply"]"></textarea>
                     <div id="comment-reply-hint" class="small text-body-secondary" aria-live="polite">
-                        <p class="mb-2" x-show="!selectedComment.isApproved">@SharedLocalizer["Approve this comment before replying."]</p>
+                        <p class="mb-2" x-show="!selectedComment.isApproved && !isReplyPending">@SharedLocalizer["Approve this comment before replying."]</p>
                         <p class="mb-2" x-show="isReplyPending && !isMutating">@SharedLocalizer["Could not confirm that the reply was saved. You can safely retry."]</p>
                         @if (mayNotifyVisitor)
                         {
@@ -237,7 +237,7 @@
                         }
                     </div>
                     <button type="submit" class="btn btn-sm btn-accent"
-                            :disabled="!selectedComment.isApproved || !replyContent.trim() || isMutating || isLoading || loadFailed">
+                            :disabled="(!selectedComment.isApproved && !isReplyPending) || !replyContent.trim() || isMutating || isLoading || loadFailed">
                         <span x-show="!isReplyPending || isMutating">@SharedLocalizer["Send reply"]</span>
                         <span x-show="isReplyPending && !isMutating">@SharedLocalizer["Retry reply"]</span>
                     </button>

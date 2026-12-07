@@ -217,14 +217,14 @@ Alpine.data('commentManager', () => withPagination(5, {
         target?.focus();
     },
 
-    focusAfterUpdate(trigger) {
+    focusAfterUpdate(trigger, { commentRows, searchInput } = this.$refs) {
         this.$nextTick(() => {
             if (trigger?.isConnected && !trigger.disabled && trigger.getClientRects().length) {
                 trigger.focus();
                 return;
             }
-            const selected = this.$refs.commentRows?.querySelector('.comment-select[aria-current="true"]');
-            (selected ?? this.$refs.searchInput)?.focus();
+            const selected = commentRows?.querySelector('.comment-select[aria-current="true"]');
+            (selected?.getClientRects().length ? selected : searchInput)?.focus();
         });
     },
 
@@ -270,11 +270,15 @@ Alpine.data('commentManager', () => withPagination(5, {
         return this.resetPage();
     },
 
-    removeCriterion(key, trigger) {
+    async removeCriterion(key, trigger) {
+        // The criterion element leaves the DOM while the list is loading.
+        const { commentRows, searchInput } = this.$refs;
         if (key === 'search') this.search = this.searchInput = '';
         else this.filters[key] = emptyFilters[key];
-        this.focusAfterUpdate(trigger);
-        return this.resetPage();
+        const refresh = this.resetPage();
+        const requestId = this.listRequestId;
+        await refresh;
+        if (requestId === this.listRequestId) this.focusAfterUpdate(trigger, { commentRows, searchInput });
     },
 
     openFilter() {
@@ -392,11 +396,13 @@ Alpine.data('commentManager', () => withPagination(5, {
     },
 
     async sendReply(comment) {
-        if (this.isMutating || this.isLoading || this.loadFailed || !comment?.isApproved) return;
+        if (this.isMutating || this.isLoading || this.loadFailed || !comment) return;
         const id = comment.id;
+        const pendingId = this.pendingReplyIds[id];
+        if (!comment.isApproved && !pendingId) return;
         const content = this.replyDrafts[id];
         if (!content?.trim()) return;
-        const replyId = this.pendingReplyIds[id] ?? crypto.randomUUID();
+        const replyId = pendingId ?? crypto.randomUUID();
         this.pendingReplyIds[id] = replyId;
         this.isMutating = true;
         try {
@@ -408,10 +414,15 @@ Alpine.data('commentManager', () => withPagination(5, {
             success(getLocalizedString('replySaved'));
             await this.refreshAfterMutation();
         } catch (err) {
-            if (err.status === 409) {
-                delete this.pendingReplyIds[id];
-                await this.refreshAfterMutation();
-                error(getLocalizedString('replyRefused'));
+            const status = err.status;
+            const rejected = [400, 401, 403, 404, 409, 413, 415, 422].includes(status);
+            if (rejected) {
+                // A conflict examines the reply ID itself. Other rejections cannot resolve a previous attempt.
+                if (status === 409 || !pendingId) {
+                    delete this.pendingReplyIds[id];
+                    await this.refreshAfterMutation();
+                }
+                error(status === 409 ? getLocalizedString('replyRefused') : err.message);
             } else if (this.selectedId !== id) {
                 error(getLocalizedString('replyUnconfirmed'));
             }

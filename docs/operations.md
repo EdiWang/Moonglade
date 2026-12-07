@@ -57,7 +57,7 @@ Configure review, keyword moderation, and Markdown links at `/admin/settings/com
 
 In `/admin/comments`, start in **All** or use **Unpublished** or **Approved** to narrow the list. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
 
-Select a comment and approve it before sending a reply. Unpublishing the comment hides it and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission so it cannot create a second reply or notification. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
+Select a comment and approve it before sending a reply. Approval and unpublishing save an activity entry with the state change. Unpublishing hides the comment and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission even after the comment is unpublished. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
 
 Open **Multi-select** to delete several comments from the current results page. Check the selection count and the confirmation before deleting. Deletion permanently removes the selected comments and their replies.
 
