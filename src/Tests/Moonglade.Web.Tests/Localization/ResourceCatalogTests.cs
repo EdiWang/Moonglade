@@ -6,23 +6,25 @@ using System.Text.RegularExpressions;
 
 namespace Moonglade.Web.Tests.Localization;
 
-public class TraditionalChineseLocalizationTests
+public class ResourceCatalogTests
 {
     private static readonly ResourceManager Resources =
         new("Moonglade.Web.Resources.Program", typeof(Program).Assembly);
 
-    [Fact]
-    public void ResourceCatalog_ContainsAllKeysAndPreservesFormatArguments()
+    [Theory]
+    [InlineData("fr-FR")]
+    [InlineData("zh-Hant")]
+    public void ResourceCatalog_ContainsAllKeysAndPreservesFormatArguments(string cultureName)
     {
         var reference = GetResourceEntries("zh-Hans");
-        var traditional = GetResourceEntries("zh-Hant");
+        var translations = GetResourceEntries(cultureName);
 
         Assert.NotEmpty(reference);
-        Assert.Equal(reference.Keys.Order(StringComparer.Ordinal), traditional.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(reference.Keys.Order(StringComparer.Ordinal), translations.Keys.Order(StringComparer.Ordinal));
 
-        foreach (var (key, value) in traditional)
+        foreach (var (key, value) in translations)
         {
-            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty Traditional Chinese translation: {key}");
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty {cultureName} translation: {key}");
             var sourceFormat = CompositeFormat.Parse(key);
             var translatedFormat = CompositeFormat.Parse(value);
             Assert.Equal(sourceFormat.MinimumArgumentCount, translatedFormat.MinimumArgumentCount);
