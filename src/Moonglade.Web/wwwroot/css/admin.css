@@ -975,8 +975,8 @@
 }
 
 .mention-item-entry.is-selected {
-    border-color: var(--accent-color1);
-    background-color: var(--bs-tertiary-bg);
+    box-shadow: inset .2rem 0 var(--accent-color1);
+    background-color: color-mix(in srgb, var(--accent-color1) 9%, var(--bs-body-bg));
 }
 
 /* tagify override */
