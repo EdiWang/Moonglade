@@ -2492,6 +2492,9 @@
   <data name="Could not load comments." xml:space="preserve">
     <value>Impossible de charger les commentaires.</value>
   </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>Impossible de charger d’autres commentaires.</value>
+  </data>
   <data name="Find an article" xml:space="preserve">
     <value>Rechercher un article</value>
   </data>
@@ -2555,11 +2558,11 @@
   <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
     <value>Supprimer définitivement les commentaires sélectionnés et toutes leurs réponses ?</value>
   </data>
-  <data name="Selected on this page ({0})" xml:space="preserve">
-    <value>Sélection sur cette page ({0})</value>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>Sélection ({0})</value>
   </data>
-  <data name="Select all on this page" xml:space="preserve">
-    <value>Tout sélectionner sur cette page</value>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>Sélectionner tous les commentaires chargés</value>
   </data>
   <data name="Approve this comment before replying." xml:space="preserve">
     <value>Approuvez ce commentaire avant d’y répondre.</value>

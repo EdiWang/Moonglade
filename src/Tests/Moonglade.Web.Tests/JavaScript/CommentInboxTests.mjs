@@ -34,7 +34,7 @@ function createInbox(fetch) {
                 if (event === 'hidden.bs.modal') globalThis.commentInboxTest.hidden = handler;
             }
         } : { dataset: {
-            selectedOnPage: 'Selected on this page ({0})',
+            selectedCount: 'Selected ({0})',
             replySaved: 'Saved', replyRefused: 'Refused', replyUnconfirmed: 'Unconfirmed'
         } },
         createElement: () => ({
@@ -43,7 +43,6 @@ function createInbox(fetch) {
     };
     const inbox = globalThis.commentInboxTest.factory();
     inbox.$refs = { detailPane: { scrollTo() {} }, commentList: { scrollTo() {} } };
-    inbox.updateUrl = () => {};
     inbox.focusAfterUpdate = () => {};
     return inbox;
 }
@@ -99,7 +98,7 @@ test('reply history orders whole and fractional UTC timestamps chronologically',
         .map(reply => reply.replyTimeUtc), [...replies].reverse());
 });
 
-test('removing a filter restores focus to the refreshed first page', async () => {
+test('removing a filter returns to the start of the refreshed list and restores focus', async () => {
     let finishRequest;
     const inbox = createInbox(uri => {
         const query = new URL(uri, 'https://example.test').searchParams;
@@ -107,7 +106,7 @@ test('removing a filter restores focus to the refreshed first page', async () =>
         assert.equal(query.has('search'), false);
         return new Promise(resolve => { finishRequest = resolve; });
     });
-    inbox.currentPage = 2;
+    inbox.loadedPageCount = 2;
     inbox.search = 'filter';
     inbox.comments = items('old-row').items;
     inbox.selectedId = 'old-row';
@@ -125,7 +124,7 @@ test('removing a filter restores focus to the refreshed first page', async () =>
     assert.deepEqual(focused, [{ id: 'first-row', refs: { commentRows, searchInput } }]);
 });
 
-test('drafts follow their comment across inbox navigation and are discarded on page exit', async () => {
+test('appending comments preserves open details and drafts across result changes until page exit', async () => {
     const inbox = createInbox(async uri => {
         const query = new URL(uri, 'https://example.test').searchParams;
         return { ...items(...(query.get('pageIndex') === '2' ? ['c'] : query.has('search') ? ['b'] : ['a', 'b'])),
@@ -137,7 +136,11 @@ test('drafts follow their comment across inbox navigation and are discarded on p
     inbox.replyContent = 'First';
     inbox.selectComment('b');
     inbox.replyContent = 'Second';
-    await inbox.goToPage(2);
+    await inbox.loadMoreComments();
+    assert.deepEqual(inbox.comments.map(comment => comment.id), ['a', 'b', 'c']);
+    assert.equal(inbox.selectedId, 'b');
+    assert.equal(inbox.replyContent, 'Second');
+    inbox.selectComment('c');
     assert.equal(inbox.replyContent, '');
     assert.equal(wouldUnload(), false);
     inbox.searchInput = 'b';
@@ -266,7 +269,7 @@ test('a stale approval refreshes the pane, preserves the draft and blocks anothe
     assert.equal(posts, 1);
 });
 
-test('multi-select is independent of the detail, limited to the current page and cleared by scope changes', async () => {
+test('multi-select keeps checked comments on append and clears them when the result set changes', async () => {
     let deleted = false;
     const inbox = createInbox(async (uri, method) => {
         if (method === 'DELETE') deleted = true;
@@ -275,25 +278,24 @@ test('multi-select is independent of the detail, limited to the current page and
     });
     await inbox.loadData();
     inbox.toggleMultiSelect();
-    assert.deepEqual(inbox.selectedPageIds, []);
+    assert.deepEqual(inbox.selectedLoadedIds, []);
     assert.equal(inbox.selectedId, 'a');
-    inbox.selectPage(true);
-    assert.deepEqual(inbox.selectedPageIds, ['a']);
-    assert.equal(inbox.isPageSelected, true);
+    inbox.selectLoadedComments(true);
+    assert.deepEqual(inbox.selectedLoadedIds, ['a']);
+    assert.equal(inbox.areAllLoadedSelected, true);
+    await inbox.loadMoreComments();
+    assert.deepEqual(inbox.selectedLoadedIds, ['a']);
+    assert.equal(inbox.areAllLoadedSelected, false);
+    inbox.selectLoadedComments(true);
+    assert.deepEqual(inbox.selectedLoadedIds, ['a', 'b']);
     inbox.confirmDelete(null, true);
-    assert.match(globalThis.commentInboxTest.dialog.body, /Selected on this page \(1\)/);
-    await inbox.goToPage(2);
+    assert.match(globalThis.commentInboxTest.dialog.body, /Selected \(2\)/);
+    await inbox.setStatus('unpublished');
     await globalThis.commentInboxTest.dialog.onConfirm();
     assert.equal(deleted, false);
-    assert.equal(inbox.selectedId, 'b');
-    assert.deepEqual(inbox.selectedPageIds, []);
-    inbox.selectPage(true);
-    await inbox.changePageSize(10);
-    assert.deepEqual(inbox.selectedPageIds, []);
-    inbox.selectPage(true);
-    await inbox.setStatus('unpublished');
-    assert.deepEqual(inbox.selectedPageIds, []);
-    inbox.selectPage(true);
+    assert.equal(inbox.selectedId, 'a');
+    assert.deepEqual(inbox.selectedLoadedIds, []);
+    inbox.selectLoadedComments(true);
     inbox.toggleMultiSelect();
     assert.deepEqual(inbox.selectedCommentIds, []);
 });
@@ -320,7 +322,7 @@ test('approval sends an explicit target and refreshes confirmed state after a lo
     assert.deepEqual(globalThis.commentInboxTest.errors, ['Connection interrupted']);
 });
 
-test('deleting the only item on the final page reloads the previous page and selects a visible comment', async () => {
+test('deleting the final appended comment refreshes the loaded list and selects a visible comment', async () => {
     let deleted = false;
     let failDelete = true;
     const readPages = [];
@@ -334,10 +336,11 @@ test('deleting the only item on the final page reloads the previous page and sel
         const page = new URL(uri, 'https://example.test').searchParams.get('pageIndex');
         readPages.push(page);
         if (page === '2') return { ...items(...(deleted ? [] : ['a'])), pageCount: deleted ? 1 : 2 };
-        return items('previous');
+        return { ...items('previous'), pageCount: deleted ? 1 : 2 };
     });
-    inbox.currentPage = 2;
     await inbox.loadData();
+    await inbox.loadMoreComments();
+    inbox.selectComment('a');
     inbox.replyContent = 'Draft on a';
     inbox.confirmDelete(null);
     await globalThis.commentInboxTest.dialog.onConfirm();
@@ -346,9 +349,55 @@ test('deleting the only item on the final page reloads the previous page and sel
     failDelete = false;
     inbox.confirmDelete(null);
     await globalThis.commentInboxTest.dialog.onConfirm();
-    assert.deepEqual(readPages, ['2', '2', '2', '1']);
-    assert.equal(inbox.currentPage, 1);
+    assert.deepEqual(readPages, ['1', '2', '1', '2', '1']);
+    assert.equal(inbox.canLoadMore, false);
     assert.equal(inbox.selectedId, 'previous');
     assert.equal(inbox.replyDrafts.a, undefined);
     assert.equal(window.dispatchEvent(new Event('beforeunload', { cancelable: true })), true);
+});
+
+test('a failed append keeps existing rows and retries the same batch without adding duplicates', async () => {
+    const pages = [];
+    const inbox = createInbox(async uri => {
+        const page = new URL(uri, 'https://example.test').searchParams.get('pageIndex');
+        pages.push(page);
+        if (page === '1') return { ...items('a', 'b'), pageCount: 2 };
+        if (pages.length === 2) throw new Error('Connection interrupted');
+        return { ...items('b', 'c'), pageCount: 2 };
+    });
+    await inbox.loadData();
+    await inbox.loadMoreComments();
+    assert.deepEqual(inbox.comments.map(comment => comment.id), ['a', 'b']);
+    assert.equal(inbox.loadFailed, false);
+    assert.equal(inbox.loadMoreFailed, true);
+    await inbox.loadMoreComments();
+    assert.deepEqual(inbox.comments.map(comment => comment.id), ['a', 'b', 'c']);
+    assert.equal(inbox.loadMoreFailed, false);
+    assert.equal(inbox.canLoadMore, false);
+    await inbox.loadMoreComments();
+    assert.deepEqual(pages, ['1', '2', '2']);
+});
+
+test('a pending append is requested once and cannot overwrite a new search', async () => {
+    let finishAppend;
+    let appendRequests = 0;
+    const inbox = createInbox(async uri => {
+        const query = new URL(uri, 'https://example.test').searchParams;
+        if (query.get('search') === 'new') return items('new');
+        if (query.get('pageIndex') === '1') return { ...items('old'), pageCount: 2 };
+        appendRequests++;
+        return new Promise(resolve => { finishAppend = resolve; });
+    });
+    await inbox.loadData();
+    const pending = inbox.loadMoreComments();
+    assert.equal(await inbox.loadMoreComments(), false);
+    inbox.searchInput = 'new';
+    await inbox.submitSearch();
+    finishAppend({ ...items('stale'), pageCount: 3 });
+    await pending;
+    assert.equal(appendRequests, 1);
+    assert.deepEqual(inbox.comments.map(comment => comment.id), ['new']);
+    assert.equal(inbox.selectedId, 'new');
+    assert.equal(inbox.isLoadingMore, false);
+    assert.equal(inbox.canLoadMore, false);
 });

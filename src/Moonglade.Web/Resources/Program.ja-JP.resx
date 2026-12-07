@@ -2443,6 +2443,9 @@
   <data name="Could not load comments." xml:space="preserve">
     <value>コメントを読み込めませんでした。</value>
   </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>追加のコメントを読み込めませんでした。</value>
+  </data>
   <data name="Find an article" xml:space="preserve">
     <value>記事を検索</value>
   </data>
@@ -2506,11 +2509,11 @@
   <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
     <value>選択したコメントとそのすべての返信を完全に削除しますか？</value>
   </data>
-  <data name="Selected on this page ({0})" xml:space="preserve">
-    <value>このページの選択件数（{0}）</value>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>選択件数（{0}）</value>
   </data>
-  <data name="Select all on this page" xml:space="preserve">
-    <value>このページのすべてを選択</value>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>読み込み済みのコメントをすべて選択</value>
   </data>
   <data name="Approve this comment before replying." xml:space="preserve">
     <value>返信する前に、このコメントを承認してください。</value>

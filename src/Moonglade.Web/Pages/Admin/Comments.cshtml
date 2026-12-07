@@ -15,7 +15,7 @@
      data-comments-deleted="@SharedLocalizer["Comments deleted"]"
      data-confirm-delete="@SharedLocalizer["Permanently delete this comment and its replies?"]"
      data-confirm-delete-selected="@SharedLocalizer["Permanently delete this selection and all of its replies?"]"
-     data-selected-on-page="@SharedLocalizer["Selected on this page ({0})"]"
+     data-selected-count="@SharedLocalizer["Selected ({0})"]"
      data-delete="@SharedLocalizer["Delete"]"
      data-reply-saved="@SharedLocalizer["Reply saved."]"
      data-reply-refused="@SharedLocalizer["Reply refused. Check the comment status before trying again."]"
@@ -72,9 +72,9 @@
                         :aria-pressed="isMultiSelectEnabled" :disabled="isMutating || deleteDialogOpen" x-on:click="toggleMultiSelect()">
                     <i class="bi-check2-square me-1" aria-hidden="true"></i>@SharedLocalizer["Multi-select"]
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger" x-cloak x-show="selectedPageIds.length > 0"
+                <button type="button" class="btn btn-sm btn-outline-danger" x-cloak x-show="selectedLoadedIds.length > 0"
                         :disabled="isMutating || isLoading || loadFailed || deleteDialogOpen" x-on:click="confirmDelete($event.currentTarget, true)">
-                    <i class="bi-trash me-1" aria-hidden="true"></i>@SharedLocalizer["Delete selected"] (<span x-text="selectedPageIds.length"></span>)
+                    <i class="bi-trash me-1" aria-hidden="true"></i>@SharedLocalizer["Delete selected"] (<span x-text="selectedLoadedIds.length"></span>)
                 </button>
             </div>
         </div>
@@ -91,16 +91,16 @@
 }
 
 <div class="comment-inbox" x-cloak>
-    <section class="comment-inbox-list" aria-label="@SharedLocalizer["Comment results"]" :aria-busy="isLoading">
+    <section class="comment-inbox-list" aria-label="@SharedLocalizer["Comment results"]" :aria-busy="isLoading || isLoadingMore">
         <div class="comment-selection-bar" x-show="isMultiSelectEnabled">
             <label class="form-check-label d-flex align-items-center gap-2">
-                <input type="checkbox" class="form-check-input mt-0" :checked="isPageSelected"
-                       x-effect="$el.indeterminate = selectedPageIds.length > 0 && !isPageSelected"
+                <input type="checkbox" class="form-check-input mt-0" :checked="areAllLoadedSelected"
+                       x-effect="$el.indeterminate = selectedLoadedIds.length > 0 && !areAllLoadedSelected"
                        :disabled="isLoading || isMutating || loadFailed || comments.length === 0"
-                       x-on:change="selectPage($event.currentTarget.checked)" />
-                @SharedLocalizer["Select all on this page"]
+                       x-on:change="selectLoadedComments($event.currentTarget.checked)" />
+                @SharedLocalizer["Select all loaded comments"]
             </label>
-            <small class="text-body-secondary" aria-live="polite" x-text="selectionLabel(selectedPageIds.length)"></small>
+            <small class="text-body-secondary" aria-live="polite" x-text="selectionLabel(selectedLoadedIds.length)"></small>
         </div>
         <div class="comment-list-scroll" x-ref="commentList">
             <p class="px-3 pt-3 mb-0 text-body-secondary" role="status" x-show="isLoading">@SharedLocalizer["Loading..."]</p>
@@ -137,34 +137,13 @@
                     </li>
                 </template>
             </ul>
-        </div>
-        <div class="comment-list-footer" x-show="!loadFailed && (totalRows > 0 || pageSize !== 5)">
-            <nav aria-label="@SharedLocalizer["Page navigation"]" x-show="totalPages > 1">
-                <ul class="pagination pagination-sm mb-0 flex-wrap">
-                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === 1 || isLoading"
-                            aria-label="@SharedLocalizer["First page"]" x-on:click="goToPage(1, $event.currentTarget)"><i class="bi-chevron-double-left" aria-hidden="true"></i></button></li>
-                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === 1 || isLoading"
-                            aria-label="@SharedLocalizer["Previous page"]" x-on:click="goToPage(currentPage - 1, $event.currentTarget)"><i class="bi-chevron-left" aria-hidden="true"></i></button></li>
-                    <template x-for="page in paginationPages" :key="page">
-                        <li class="page-item" :class="{ active: page === currentPage }">
-                            <button type="button" class="page-link" :aria-current="page === currentPage ? 'page' : null"
-                                    :disabled="isLoading" x-on:click="goToPage(page, $event.currentTarget)" x-text="page"></button>
-                        </li>
-                    </template>
-                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === totalPages || isLoading"
-                            aria-label="@SharedLocalizer["Next page"]" x-on:click="goToPage(currentPage + 1, $event.currentTarget)"><i class="bi-chevron-right" aria-hidden="true"></i></button></li>
-                    <li class="page-item"><button type="button" class="page-link" :disabled="currentPage === totalPages || isLoading"
-                            aria-label="@SharedLocalizer["Last page"]" x-on:click="goToPage(totalPages, $event.currentTarget)"><i class="bi-chevron-double-right" aria-hidden="true"></i></button></li>
-                </ul>
-            </nav>
-            <div class="d-flex align-items-center gap-2">
-                <label class="small text-body-secondary text-nowrap" for="comment-page-size">@SharedLocalizer["Page Size"]</label>
-                <select id="comment-page-size" class="form-select form-select-sm w-auto" x-on:change="changePageSize($event.target.value)">
-                    <template x-for="size in pageSizeOptions" :key="size">
-                        <option :value="size" :selected="size === pageSize" x-text="size"></option>
-                    </template>
-                </select>
+            <p class="m-3 text-body-secondary" role="status" x-show="isLoadingMore">@SharedLocalizer["Loading..."]</p>
+            <div class="m-3" x-show="loadMoreFailed">
+                <p class="mb-2" role="alert">@SharedLocalizer["Could not load more comments."]</p>
+                <button type="button" class="btn btn-sm btn-outline-accent" :aria-disabled="!canLoadMore"
+                        x-on:click="retryLoadMore($event.currentTarget)">@SharedLocalizer["Retry"]</button>
             </div>
+            <div class="comment-list-end" aria-hidden="true" x-effect="observeListEnd($el, canLoadMore && !loadMoreFailed)"></div>
         </div>
     </section>
 

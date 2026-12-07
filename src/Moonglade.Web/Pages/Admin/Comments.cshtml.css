@@ -122,8 +122,7 @@
 
 .comment-row-top,
 .comment-row-context,
-.comment-detail-meta,
-.comment-list-footer {
+.comment-detail-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -151,15 +150,8 @@
     white-space: nowrap;
 }
 
-.comment-list-footer {
-    flex-wrap: wrap;
-    border-top: var(--bs-border-width) solid var(--bs-border-color);
-    padding: .75rem;
-}
-
-.comment-list-footer .pagination {
-    --bs-pagination-color: var(--bs-emphasis-color);
-    --bs-pagination-hover-color: var(--bs-emphasis-color);
+.comment-list-end {
+    height: 1px;
 }
 
 .comment-detail-content {

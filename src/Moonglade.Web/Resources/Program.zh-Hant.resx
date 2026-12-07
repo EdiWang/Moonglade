@@ -2443,6 +2443,9 @@
   <data name="Could not load comments." xml:space="preserve">
     <value>無法載入留言。</value>
   </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>無法載入更多留言。</value>
+  </data>
   <data name="Find an article" xml:space="preserve">
     <value>搜尋文章</value>
   </data>
@@ -2506,11 +2509,11 @@
   <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
     <value>永久刪除已選取的留言及其所有回覆？</value>
   </data>
-  <data name="Selected on this page ({0})" xml:space="preserve">
-    <value>本頁已選取（{0}）</value>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>已選取（{0}）</value>
   </data>
-  <data name="Select all on this page" xml:space="preserve">
-    <value>選取本頁所有留言</value>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>選取所有已載入的留言</value>
   </data>
   <data name="Approve this comment before replying." xml:space="preserve">
     <value>請先核准這則留言，再傳送回覆。</value>
