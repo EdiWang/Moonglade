@@ -29,21 +29,29 @@ internal static class ActivityLogDispatcher
             commandMediator,
             logger,
             eventKey,
-            () =>
-            {
-                var actor = ActivityActor.FromPrincipal(principal ?? context.User);
-                return new CreateActivityLogCommand(
-                    eventKey,
-                    actor.Kind,
-                    actor.DisplayName,
-                    targetId,
-                    targetDisplayName,
-                    details,
-                    context.Connection.RemoteIpAddress?.ToString(),
-                    context.Request.Headers.UserAgent.ToString()) { ActorAccountId = actor.AccountId };
-            },
+            () => CreateForRequest(context, eventKey, targetDisplayName, details, targetId, principal),
             principal is null ? ActivityLogDispatchSource.Controller : ActivityLogDispatchSource.Authentication,
             context.TraceIdentifier);
+
+    internal static CreateActivityLogCommand CreateForRequest(
+        HttpContext context,
+        string eventKey,
+        string? targetDisplayName,
+        IReadOnlyDictionary<string, object?>? details,
+        string? targetId,
+        ClaimsPrincipal? principal = null)
+    {
+        var actor = ActivityActor.FromPrincipal(principal ?? context.User);
+        return new CreateActivityLogCommand(
+            eventKey,
+            actor.Kind,
+            actor.DisplayName,
+            targetId,
+            targetDisplayName,
+            details,
+            context.Connection.RemoteIpAddress?.ToString(),
+            context.Request.Headers.UserAgent.ToString()) { ActorAccountId = actor.AccountId };
+    }
 
     public static async Task SendAsync(
         ICommandMediator commandMediator,

@@ -8,6 +8,7 @@ using Moonglade.Email;
 using Moonglade.Moderation;
 using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Controllers;
 
@@ -82,18 +83,26 @@ public class CommentController(
     }
 
     [HttpPut("{commentId:guid}/approval/toggle")]
-    public async Task<IActionResult> Approval([NotEmpty] Guid commentId)
+    public async Task<IActionResult> Approval([NotEmpty] Guid commentId, [FromQuery] bool? isApproved = null)
     {
+        var details = ActivityLogDetails.Create(("CommentId", commentId));
+        var targetId = commentId.ToString();
+        var targetName = $"Comment #{commentId}";
+        if (isApproved is bool target)
+        {
+            var activity = ActivityLogDispatcher.CreateForRequest(
+                HttpContext, ActivityEvents.CommentApprovalToggled, targetName, details, targetId);
+            var outcome = await CommandMediator.SendAsync(
+                new SetCommentApprovalCommand(commentId, target, activity), HttpContext.RequestAborted);
+            return outcome == CommentApprovalOutcome.NotFound
+                ? NotFound($"Comment with ID {commentId} not found.")
+                : Ok(commentId);
+        }
+
         try
         {
-            await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]));
-
-            await LogActivityAsync(
-                ActivityEvents.CommentApprovalToggled,
-                $"Comment #{commentId}",
-                ActivityLogDetails.Create(("CommentId", commentId)),
-                targetId: commentId.ToString());
-
+            await CommandMediator.SendAsync(new ToggleApprovalCommand([commentId]), HttpContext.RequestAborted);
+            await LogActivityAsync(ActivityEvents.CommentApprovalToggled, targetName, details, targetId);
             return Ok(commentId);
         }
         catch (ArgumentException)
@@ -107,7 +116,7 @@ public class CommentController(
     {
         try
         {
-            await CommandMediator.SendAsync(new DeleteCommentsCommand(commentIds));
+            await CommandMediator.SendAsync(new DeleteCommentsCommand(commentIds), HttpContext.RequestAborted);
 
             await LogActivityAsync(
                 ActivityEvents.CommentDeleted,
@@ -126,12 +135,26 @@ public class CommentController(
     public async Task<IActionResult> List(
         [FromQuery] int pageIndex = 1,
         [FromQuery] int pageSize = 5,
-        [FromQuery] CommentFilter filter = null)
+        [FromQuery] CommentFilter filter = null,
+        [FromQuery] bool articleLookup = false,
+        [FromQuery] string articleSearch = null)
     {
-        var settings = blogConfig.Capture();
         filter ??= new();
-        var comments = await queryMediator.QueryAsync(new ListCommentsQuery(pageSize, pageIndex, filter));
-        var count = await queryMediator.QueryAsync(new CountCommentsQuery(filter));
+        var useInbox = filter.UseInbox;
+        if ((useInbox || articleLookup) && (pageIndex < 1 || pageSize is < 1 or > 100 || ((long)pageIndex - 1) * pageSize > int.MaxValue))
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid comment inbox pagination.");
+        }
+
+        var ct = HttpContext.RequestAborted;
+        if (articleLookup)
+        {
+            var (articles, totalCount) = await queryMediator.QueryAsync(new ListCommentArticlesQuery(pageSize, pageIndex, articleSearch), ct);
+            return Ok(new PagedResult<CommentArticle>(articles, pageIndex, pageSize, totalCount));
+        }
+
+        var settings = blogConfig.Capture();
+        var comments = await queryMediator.QueryAsync(new ListCommentsQuery(pageSize, pageIndex, filter), ct);
 
         // Convert markdown to HTML for display
         var enableLinks = settings.CommentSettings.EnableMarkdownLinks;
@@ -147,15 +170,35 @@ public class CommentController(
             c.Replies.Select(r => new CommentReplyListItem(
                 r.ReplyTimeUtc,
                 r.ReplyContent,
-                ContentProcessor.MarkdownToCommentHtml(r.ReplyContent, enableLinks))).ToList())).ToList();
+                ContentProcessor.MarkdownToCommentHtml(r.ReplyContent, enableLinks))).ToList())
+        {
+            PostId = useInbox ? c.PostId : null,
+            PostUrl = useInbox && !string.IsNullOrWhiteSpace(c.PublicPostRoute)
+                ? HttpContext.Request.PathBase.Add(new PathString($"/post/{c.PublicPostRoute}")).ToUriComponent()
+                : null
+        }).ToList();
 
+        if (useInbox)
+        {
+            var statusCounts = await queryMediator.QueryAsync(new CountCommentStatusesQuery(filter), ct);
+            var visibleCount = filter.IsApproved switch
+            {
+                true => statusCounts.Approved,
+                false => statusCounts.Unpublished,
+                null => statusCounts.All
+            };
+            return Ok(new CommentInboxResult(commentsWithHtml, pageIndex, pageSize, visibleCount, statusCounts));
+        }
+
+        var count = await queryMediator.QueryAsync(new CountCommentsQuery(filter), ct);
         return Ok(new PagedResult<CommentListItem>(commentsWithHtml, pageIndex, pageSize, count));
     }
 
     [HttpPost("{commentId:guid}/reply")]
     public async Task<IActionResult> Reply(
         [NotEmpty] Guid commentId,
-        [Required][FromBody] string replyContent)
+        [Required][FromBody] string replyContent,
+        [FromQuery] Guid? replyId = null)
     {
         var settings = blogConfig.Capture();
         if (string.IsNullOrWhiteSpace(replyContent))
@@ -166,44 +209,48 @@ public class CommentController(
         if (!settings.CommentSettings.EnableComments)
             return Forbid();
 
-        try
+        if (replyId == Guid.Empty)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The reply ID must be a non-empty GUID.");
+
+        // Complete an accepted submission and its post-commit effects even if the client disconnects.
+        var result = await CommandMediator.SendAsync(
+            new ReplyCommentCommand(commentId, replyContent, replyId) { Snapshot = settings });
+        switch (result.Outcome)
         {
-            var reply = await CommandMediator.SendAsync(new ReplyCommentCommand(commentId, replyContent) { Snapshot = settings });
+            case ReplyCommentOutcome.NotFound:
+                return NotFound($"Comment with ID {commentId} not found.");
+            case ReplyCommentOutcome.NotApproved:
+                return Problem(statusCode: StatusCodes.Status409Conflict, detail: "Approve this comment before replying.");
+            case ReplyCommentOutcome.ReplyIdConflict:
+                return Problem(statusCode: StatusCodes.Status409Conflict, detail: "The reply ID is already in use.");
+            case ReplyCommentOutcome.AlreadySaved:
+                return Ok(result.Reply);
+        }
 
-            await LogActivityAsync(
-                ActivityEvents.CommentReplied,
-                reply.Title,
-                ActivityLogDetails.Create(("CommentId", commentId)),
-                targetId: commentId.ToString());
+        var reply = result.Reply;
+        await LogActivityAsync(
+            ActivityEvents.CommentReplied,
+            reply.Title,
+            ActivityLogDetails.Create(("CommentId", commentId)),
+            targetId: commentId.ToString());
 
-            // Send email notification
-            if (settings.NotificationSettings.SendEmailOnCommentReply && !string.IsNullOrWhiteSpace(reply.Email))
+        if (settings.NotificationSettings.SendEmailOnCommentReply && !string.IsNullOrWhiteSpace(reply.Email))
+        {
+            try
             {
                 var postLink = UrlHelper.GetPostUrl(HttpContext, reply.RouteLink);
-                try
-                {
-                    await eventMediator.PublishAsync(
-                        new CommentReplyEvent(
-                            reply.Email,
-                            reply.CommentContent,
-                            reply.Title,
-                            reply.ReplyContentHtml,
-                            postLink)
-                        { Snapshot = settings },
-                        cancellationToken: HttpContext.RequestAborted);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to enqueue comment reply email notification for comment {CommentId}.", commentId);
-                }
+                await eventMediator.PublishAsync(
+                    new CommentReplyEvent(reply.Email, reply.CommentContent, reply.Title, reply.ReplyContentHtml, postLink)
+                    { Snapshot = settings },
+                    cancellationToken: CancellationToken.None);
             }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to enqueue comment reply email notification for comment {CommentId}.", commentId);
+            }
+        }
 
-            return Ok(reply);
-        }
-        catch (ArgumentException)
-        {
-            return NotFound($"Comment with ID {commentId} not found.");
-        }
+        return Ok(reply);
     }
 
     #region Private Methods
@@ -260,7 +307,21 @@ file sealed record CommentListItem(
     string IpAddress,
     string PostTitle,
     bool IsApproved,
-    IReadOnlyList<CommentReplyListItem> Replies);
+    IReadOnlyList<CommentReplyListItem> Replies)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? PostId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string PostUrl { get; init; }
+}
+
+file sealed class CommentInboxResult(
+    IEnumerable<CommentListItem> items, int pageIndex, int pageSize, int totalItemCount, CommentStatusCounts statusCounts)
+    : PagedResult<CommentListItem>(items, pageIndex, pageSize, totalItemCount)
+{
+    public CommentStatusCounts StatusCounts { get; } = statusCounts;
+}
 
 file sealed record CommentReplyListItem(
     DateTime ReplyTimeUtc,

@@ -1,4 +1,4 @@
-﻿namespace Moonglade.Data.DTO;
+namespace Moonglade.Data.DTO;
 
 public record Comment
 {
@@ -17,6 +17,8 @@ public record CommentDetailedItem : Comment
 {
     public Guid Id { get; init; }
     public string IpAddress { get; init; }
+    public Guid PostId { get; init; }
     public string PostTitle { get; init; }
+    public string PublicPostRoute { get; init; }
     public bool IsApproved { get; init; }
 }

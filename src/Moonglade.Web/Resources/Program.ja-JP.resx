@@ -2410,4 +2410,124 @@
   <data name="No posts are linked to this tag." xml:space="preserve">
     <value>このタグが付いた記事はありません。</value>
   </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>適用中のフィルター</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>承認する</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>承認済み</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>記事</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>記事を表示できません</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>投稿者、コメント、記事</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>コメントの詳細</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>コメントの一覧</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>コメントの状態</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>記事を読み込めませんでした。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>コメントを読み込めませんでした。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>記事を検索</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>最初のページ</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>コメントの詳細へ移動</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最後のページ</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>次のページ</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>一致する記事がありません</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>返信はまだありません</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>新しいタブで開きます</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>ページナビゲーション</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>前のページ</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>フィルターを解除</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>返信履歴</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>コメントを検索</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>コメントを選択してください</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>コメントを選択</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>返信を送信</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>訪問者情報</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>返信を書く</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>このコメントとその返信を完全に削除しますか？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>選択したコメントとそのすべての返信を完全に削除しますか？</value>
+  </data>
+  <data name="Selected on this page ({0})" xml:space="preserve">
+    <value>このページの選択件数（{0}）</value>
+  </data>
+  <data name="Select all on this page" xml:space="preserve">
+    <value>このページのすべてを選択</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>返信する前に、このコメントを承認してください。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>返信を送信すると、コメント投稿者にメールで通知される場合があります。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>返信を保存しました。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>返信は拒否されました。コメントの状態を確認してから再試行してください。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>返信が保存されたか確認できませんでした。安全に再試行できます。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>返信を再試行</value>
+  </data>
 </root>

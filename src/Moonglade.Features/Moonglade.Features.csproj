@@ -10,7 +10,8 @@
         <Using Include="Moonglade.Data.Entities" />
         <Using Include="Microsoft.EntityFrameworkCore" />
     </ItemGroup>
-    <ItemGroup>
-        <ProjectReference Include="..\Moonglade.Configuration\Moonglade.Configuration.csproj" />
-    </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Moonglade.ActivityLog\Moonglade.ActivityLog.csproj" />
+		<ProjectReference Include="..\Moonglade.Configuration\Moonglade.Configuration.csproj" />
+	</ItemGroup>
 </Project>

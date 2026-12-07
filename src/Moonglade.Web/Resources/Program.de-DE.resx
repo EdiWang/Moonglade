@@ -2410,4 +2410,124 @@
   <data name="No posts are linked to this tag." xml:space="preserve">
     <value>Mit diesem Tag sind keine Beiträge verknüpft.</value>
   </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>Aktive Filter</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Genehmigen</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Genehmigt</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>Artikel</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>Artikel nicht verfügbar</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>Autor, Kommentar oder Artikel</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>Kommentardetails</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>Kommentarergebnisse</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>Kommentarstatus</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>Artikel konnten nicht geladen werden.</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>Kommentare konnten nicht geladen werden.</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>Artikel suchen</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>Erste Seite</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>Zu den Kommentardetails</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>Letzte Seite</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>Nächste Seite</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>Keine passenden Artikel</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>Noch keine Antworten</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>Öffnet in einem neuen Tab</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>Seitennavigation</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>Vorherige Seite</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>Filter entfernen</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>Antwortverlauf</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Erneut versuchen</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>Kommentare suchen</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>Einen Kommentar auswählen</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>Kommentar auswählen</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>Antwort senden</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>Besucherinformationen</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>Antwort schreiben</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>Diesen Kommentar und seine Antworten endgültig löschen?</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>Die ausgewählten Kommentare und alle zugehörigen Antworten endgültig löschen?</value>
+  </data>
+  <data name="Selected on this page ({0})" xml:space="preserve">
+    <value>Auf dieser Seite ausgewählt ({0})</value>
+  </data>
+  <data name="Select all on this page" xml:space="preserve">
+    <value>Alle auf dieser Seite auswählen</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>Geben Sie diesen Kommentar frei, bevor Sie antworten.</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>Beim Senden dieser Antwort kann der Besucher per E-Mail benachrichtigt werden.</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>Antwort gespeichert.</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>Die Antwort wurde abgelehnt. Prüfen Sie vor einem erneuten Versuch den Kommentarstatus.</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>Es konnte nicht bestätigt werden, dass die Antwort gespeichert wurde. Sie können es gefahrlos erneut versuchen.</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>Antwort erneut senden</value>
+  </data>
 </root>

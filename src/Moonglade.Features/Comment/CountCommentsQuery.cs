@@ -1,4 +1,4 @@
-﻿using LiteBus.Queries.Abstractions;
+using LiteBus.Queries.Abstractions;
 using Moonglade.Data.DTO;
 
 namespace Moonglade.Features.Comment;
@@ -11,33 +11,9 @@ public class CountCommentsQueryHandler(BlogDbContext db) : IQueryHandler<CountCo
     {
         var filter = request.Filter;
 
-        IQueryable<CommentEntity> query = db.Comment.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(filter.Username))
-        {
-            query = query.Where(c => c.Username.Contains(filter.Username));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Email))
-        {
-            query = query.Where(c => c.Email.Contains(filter.Email));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.CommentContent))
-        {
-            query = query.Where(c => c.CommentContent.Contains(filter.CommentContent));
-        }
-
-        if (filter.StartTimeUtc.HasValue)
-        {
-            query = query.Where(c => c.CreateTimeUtc >= filter.StartTimeUtc.Value);
-        }
-
-        if (filter.EndTimeUtc.HasValue)
-        {
-            query = query.Where(c => c.CreateTimeUtc <= filter.EndTimeUtc.Value);
-        }
-
-        return query.CountAsync(ct);
+        var query = db.Comment.AsNoTracking().ApplyFilters(filter);
+        return filter.IsApproved is bool isApproved
+            ? query.CountAsync(c => c.IsApproved == isApproved, ct)
+            : query.CountAsync(ct);
     }
 }
