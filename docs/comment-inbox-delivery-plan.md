@@ -2,7 +2,7 @@
 
 ## Current status
 
-The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 through B4 are accepted. B5 is planned and awaits authorization to start.** The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
+The two-pane Comment Inbox for `/admin/comments` is approved for staged delivery. Work is on `codex/comment-inbox`. **B0 through B4 are accepted. B5 integrated verification passed and awaits owner acceptance.** The tested application revision is `d1d9227a0`. The application baseline is `2f67c69df`, with the approved plan present at `84e1dab06`. Recheck the active branch, revision, and working tree before resuming.
 
 ## Product requirements
 
@@ -71,8 +71,8 @@ Use `TestContext.Current.CancellationToken` in async xUnit tests. Keep presentat
 
 | Environment | Fresh installation | Representative application upgrade |
 | --- | --- | --- |
-| PostgreSQL | Unrun | Unrun |
-| SQL Server | Unrun | Unrun |
+| PostgreSQL 18.7 | **Pass.** Empty database, application schema and seeds, first-run setup, owner and collaborator sign-in, inbox journey, and restart. | **Pass.** Published `v16.11.1` to `d1d9227a0` on the same database. Verified an independent native restore with the previous application, exact fixture preservation at the upgrade boundary, the inbox journey, and restart. |
+| SQL Server 2022 Developer, 16.0.4315.2 | **Pass.** Empty database, application schema and seeds, first-run setup, owner and collaborator sign-in, inbox journey, and restart. | **Pass.** Published `v16.11.1` to `d1d9227a0` on the same database. Verified an independent native restore with the previous application, exact fixture preservation at the upgrade boundary, the inbox journey, and restart. |
 
 Each cell requires healthy startup and restart, the example journey, public visibility checks, owner and collaborator access, anonymous denial for admin surfaces, expected activity entries and email behavior, and preservation of unrelated content. Upgrade entries also require existing-data and restore evidence. Browser coverage should include current light/dark themes, default English and all five resource cultures, 1440 and 1920 CSS pixels, keyboard controls, long Markdown and reply histories, empty and error states, and unsent drafts. Use synthetic names and content, approved and unpublished comments, replies predating the new approval rule, two posts with the same title, a withdrawn article, and enough results to page. Record the actual coverage per environment. An unrun or blocked required check leaves integrated acceptance open.
 
@@ -139,6 +139,17 @@ The browser fixture ended with three comments, one preserved historical reply, t
 | Reply and email | A published Release host, disposable PostgreSQL database, and Mailpit ran on loopback. A discarded success response followed by a retry resulted in one reply, one activity record, and one delivery. A database insert failure kept the draft and wrote no reply, activity, or outbox entry. Retrying after recovery saved and delivered once. No mail was generated for a visitor without an address, when reply notifications were off, or when global email sending was off. |
 | Inbox and public article | Edge 158 at 1440 × 900 CSS pixels used a synthetic owner and seven synthetic comments. Verified prior approval and stale approval, missing and disabled outcomes, antiforgery, preservation of separate drafts through search and paging, draft cleanup after confirmed deletion, and public visibility of the comment and its reply. Verified native warnings when reloading and leaving through an admin link. Canceling reload preserved drafts. Confirmed reload and returning with browser Back after leaving both cleared drafts. |
 
+## B5 verification evidence
+
+| Check | Result |
+| --- | --- |
+| Build and automation | `dotnet test --solution src/Moonglade.slnx` passed 2,256 tests. `node --test src/Tests/Moonglade.Web.Tests/JavaScript/*.mjs` passed 101 tests. Web Release build and publish passed with zero warnings and errors. Published the previous version from tag `v16.11.1` at commit `2c07a3d57`. Neither publish output contained `appsettings.Development.json`. |
+| Runtime and access | Published apps ran on Windows with ASP.NET Core 10.0.15 and loopback HTTPS in isolated Production-mode hosts. Verified liveness and readiness, static assets, first-run setup, local owner sign-in, and collaborator provisioning and password change. Anonymous requests could read public articles and submit a comment for review. Protected admin routes and writes denied anonymous access, and collaborators could moderate comments while owner account management remained restricted. |
+| Upgrade and restore | Both starting databases were created by `v16.11.1`. Its reply endpoint saved a synthetic historical reply on an unpublished comment. Verified unified accounts and the existing comment, reply and Data Protection tables. No SQL prerequisite was needed. Stopped the old hosts and restored a PostgreSQL custom-format dump and a SQL Server copy-only checksum backup into separate databases. The previous app could sign in to each restore and read the history. Compared post and comment identities, approval flags, reply content and UTC timestamps, account slots, relevant settings, comment audit history, and Data Protection key and widget counts before upgrade, on restore, and after starting the new app. All matched. |
+| Desktop and read paths | On all four current hosts, Playwright drove Edge 158 at 1440 × 900 and 1920 × 960 CSS pixels in light and dark themes. Verified English, Simplified Chinese, Traditional Chinese, German, Japanese, and French. Exercised stable paging and status counts, case-insensitive searches and literal wildcards, combined legacy filters and UTC boundaries, same-title articles, unavailable articles, keyboard selection and focus, article links in a new tab, long Markdown and replies, empty results, and retry after an injected list failure. Verified right-aligned detail actions and the reply layout follow-up. |
+| Writes, public visibility, and recovery | In each current fixture, verified approve-then-reply, legacy approval toggle, idempotent approval, stale approval rejection, and public visibility after withdrawal and reapproval. Verified drafts across rows, search and paging, browser reload warnings, and draft discard on confirmed reload. Discarded a successful reply response and safely retried. The collaborator canceled a delete confirmation, then confirmed a page-scoped deletion with the expected reply cascade. After restart, both roles signed in and the feature snapshot matched, including unrelated content. |
+| Activity and mail | Each current fixture created the nine expected moderation and reply audit records with the correct owner or collaborator IDs and without visitor addresses or reply text in audit details. Each had one sent outbox entry for its eligible visitor. Mailpit received four messages total, one per fixture. Replayed replies, replies without an address, and replies sent with notifications switched off added no mail. |
+
 ## Progress tracker
 
 | Batch | Current state | Implementation or evidence commit | Verification and owner acceptance |
@@ -148,7 +159,7 @@ The browser fixture ended with three comments, one preserved historical reply, t
 | B2 | Accepted | `0170e925d`, `64fba2cdd`, and `79fb998a3` | Automated checks and both provider query paths passed. Layout and accent follow-ups were verified in Edge with real comments. |
 | B3 | Accepted | `417eccd6c` | Automated checks, both real providers, and isolated Edge checks passed. See B3 verification evidence above. |
 | B4 | Accepted | `42bd48f1a` | Automated checks, both provider concurrency probes, isolated Edge, and Mailpit passed. See B4 verification evidence above. |
-| B5 | Planned | — | Unrun |
+| B5 | Awaiting owner acceptance | `d1d9227a0` (tested application) | All four cells passed. Native restore on both providers, full automation, Edge journeys, activity and Mailpit verified. See B5 verification evidence above. |
 
 1. In a fresh chat, read this file and [AGENTS.md](../AGENTS.md). Check `git status --short`, the branch, and the relevant commits. Resume the first authorized batch that is not accepted. Ask the owner with a recommendation if a material UX, scope, API, architecture, or data question has no current answer here. Continue independent work where authorized.
 2. Implement the batch, run its tests, and record outcomes and limitations. Inspect the diff and working tree before committing. Commit the batch separately once its checks pass. Record the actual SHA, test commands and outcomes, provider/fixture, relevant browser environments, and sanitized evidence pointers in this tracker. A documentation follow-up can record the SHA once the implementation commit exists.

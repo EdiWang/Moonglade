@@ -55,7 +55,11 @@ Preserve the key table when backing up or restoring the database. It also holds 
 
 Configure review, keyword moderation, and Markdown links at `/admin/settings/comment`. Links appear as Markdown text by default on public and admin pages and in new emails. Enabled links use URL validation and `rel="nofollow ugc noopener noreferrer"`.
 
-In `/admin/comments`, approve a comment before sending a reply. Unpublishing the comment hides it and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission so it cannot create a second reply or notification. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
+In `/admin/comments`, start in **All** or use **Unpublished** or **Approved** to narrow the list. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
+
+Select a comment and approve it before sending a reply. Unpublishing the comment hides it and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission so it cannot create a second reply or notification. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
+
+Open **Multi-select** to delete several comments from the current results page. Check the selection count and the confirmation before deleting. Deletion permanently removes the selected comments and their replies.
 
 | Host option | Default behavior |
 | --- | --- |
