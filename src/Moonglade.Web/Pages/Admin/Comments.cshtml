@@ -172,12 +172,17 @@
         <template x-if="selectedComment && !loadFailed">
             <article class="comment-detail-content">
                 <header class="comment-detail-header">
-                    <div class="comment-row-top">
+                    <div class="comment-row-top align-items-start">
                         <h2 id="comment-detail-heading" class="h5 mb-0" x-ref="detailHeading" tabindex="-1" x-text="selectedComment.username || '\u2014'"></h2>
-                        <span class="comment-visibility" :class="selectedComment.isApproved ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'">
-                            <span x-show="selectedComment.isApproved">@SharedLocalizer["Approved"]</span>
-                            <span x-show="!selectedComment.isApproved">@SharedLocalizer["Unpublished"]</span>
-                        </span>
+                        <div class="d-flex flex-wrap justify-content-end gap-2 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-outline-accent" :disabled="isMutating || isLoading"
+                                    x-on:click="setApproval(selectedComment, $event.currentTarget)">
+                                <span x-show="!selectedComment.isApproved">@SharedLocalizer["Approve"]</span>
+                                <span x-show="selectedComment.isApproved">@SharedLocalizer["Unpublish"]</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" :disabled="isMutating || isLoading || deleteDialogOpen"
+                                    x-on:click="confirmDelete($event.currentTarget)">@SharedLocalizer["Delete"]</button>
+                        </div>
                     </div>
                     <div class="comment-detail-meta small text-body-secondary">
                         <template x-if="selectedComment.postUrl">
@@ -189,15 +194,6 @@
                         </template>
                         <span x-show="!selectedComment.postUrl"><span x-text="selectedComment.postTitle"></span> · @SharedLocalizer["Article unavailable"]</span>
                         <time :datetime="selectedComment.createTimeUtc" x-text="formatTime(selectedComment.createTimeUtc)"></time>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-accent" :disabled="isMutating || isLoading"
-                                x-on:click="setApproval(selectedComment, $event.currentTarget)">
-                            <span x-show="!selectedComment.isApproved">@SharedLocalizer["Approve"]</span>
-                            <span x-show="selectedComment.isApproved">@SharedLocalizer["Unpublish"]</span>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" :disabled="isMutating || isLoading || deleteDialogOpen"
-                                x-on:click="confirmDelete($event.currentTarget)">@SharedLocalizer["Delete"]</button>
                     </div>
                 </header>
 
@@ -225,8 +221,8 @@
                     </ol>
                 </section>
 
-                <form class="comment-detail-section" x-on:submit.prevent="sendReply(selectedComment)">
-                    <label for="comment-reply-content" class="form-label fw-semibold">@SharedLocalizer["Reply"]</label>
+                <form class="mt-3" x-on:submit.prevent="sendReply(selectedComment)">
+                    <label for="comment-reply-content" class="visually-hidden">@SharedLocalizer["Reply"]</label>
                     <textarea id="comment-reply-content" class="form-control mb-2" rows="3" x-ref="replyEditor" x-model="replyContent"
                               :readonly="!selectedComment.isApproved || isMutating || isReplyPending"
                               aria-describedby="comment-reply-hint" placeholder="@SharedLocalizer["Write a reply"]"></textarea>

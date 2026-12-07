@@ -210,9 +210,8 @@
     gap: .75rem;
 }
 
-.comment-reply {
-    padding-inline-start: .75rem;
-    border-inline-start: .2rem solid var(--bs-border-color);
+.comment-reply .comment-body ::deep > :last-child {
+    margin-bottom: 0;
 }
 
 .comment-filter-fields {
