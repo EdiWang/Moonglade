@@ -39,7 +39,7 @@
 <body class="bg-gray-1">
     <main class="signin-page">
         <div class="signin-content">
-            <h1 class="h4 mb-4">@SharedLocalizer["Sign In"]</h1>
+            <h1 class="h4 mb-4 text-center">@SharedLocalizer["Sign In"]</h1>
 
             @if (Model.OidcFailed)
             {
@@ -69,7 +69,7 @@
                     <button type="submit" class="btn btn-outline-accent w-100 text-break">@oidc.DisplayName</button>
                 </form>
             }
-            <p class="text-muted mt-4 mb-0 small">
+            <p class="text-muted mt-4 mb-0 small text-center">
                 Moonglade @VersionHelper.AppVersion
             </p>
         </div>
