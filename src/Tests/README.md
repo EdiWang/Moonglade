@@ -15,6 +15,8 @@ The 15 test projects follow the production project boundaries and use xUnit v3 w
 
 Namespaces match folders. Import shared Web helpers from `Moonglade.Web.Tests.TestSupport`; keep helpers used by only one suite local.
 
+The Utils, Theme, and Syndication test projects have no Moq dependency. Cannon queue tests use real dependency injection scopes and wait for work-item signals, including when stopping with queued work.
+
 Settings tests exercise production types and HTTP endpoints rather than parallel candidate models. They cover immutable JSON binding and request defaults, parsed menu limits, capability-based test-email gating, and SQLite commit/publication behavior. Account tests exercise the production Auth store through SQLite, including credential verification, revision conflicts, failed/canceled write cleanup and enclosing-transaction rejection. Auth owns independent account state and cookie validation; Setup owns manifest parsing and initialization safeguards. Real registration resolves the ordinary LiteBus writer and write gate separately from scoped Auth storage. Account operations never publish credentials through the ordinary settings snapshot.
 
 ## Test Value

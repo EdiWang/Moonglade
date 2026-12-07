@@ -46,10 +46,10 @@ public class CreatePostCommandTests
         var result = await handler.HandleAsync(new CreatePostCommand(CreatePostEditModel(PostStatus.Published)), TestContext.Current.CancellationToken);
 
         var after = DateTime.UtcNow;
-        Assert.NotNull(result.PubDateUtc);
-        Assert.InRange(result.PubDateUtc.Value, before, after);
-        Assert.NotNull(result.RouteLink);
-        Assert.Contains("test-post", result.RouteLink);
+        var publishDate = result.PubDateUtc;
+        Assert.NotNull(publishDate);
+        Assert.InRange(publishDate.Value, before, after);
+        Assert.Equal(FormattableString.Invariant($"{publishDate:yyyy/M/d}/test-post"), result.RouteLink);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Published, post.PostStatus);

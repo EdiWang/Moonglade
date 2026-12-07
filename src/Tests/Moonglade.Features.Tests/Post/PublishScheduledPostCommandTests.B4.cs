@@ -69,6 +69,7 @@ public partial class PublishScheduledPostCommandTests
     [Fact]
     public async Task HandleAsync_MixedEligibility_UsesCutoffAndExecutionTimeAndDoesNotRepeat()
     {
+        var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
         var cutoff = new DateTimeOffset(2026, 12, 31, 23, 59, 59, TimeSpan.Zero);
         var execution = cutoff.AddSeconds(2);
@@ -86,37 +87,40 @@ public partial class PublishScheduledPostCommandTests
         ];
         ineligible[2].IsDeleted = true;
         db.Post.AddRange([before, at, .. ineligible]);
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(ct);
         var untouched = ineligible.Select(State).ToArray();
         var modified = new BlogConfigurationEntity { CfgKey = "B4-count", CfgValue = "retained", LastModifiedTimeUtc = cutoff.UtcDateTime };
         db.BlogConfiguration.Add(modified);
-        var lastModified = new[] { before.LastModifiedUtc, at.LastModifiedUtc };
+        var due = new[] { (before.Id, before.Slug, before.LastModifiedUtc), (at.Id, at.Slug, at.LastModifiedUtc) };
         var notices = new List<IEvent>();
         var events = RecordingEvents(notices);
         var handler = new PublishScheduledPostCommandHandler(db, new SequenceTimeProvider(cutoff, execution), events.Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
 
-        Assert.Equal(3, await handler.HandleAsync(new(), TestContext.Current.CancellationToken));
+        Assert.Equal(3, await handler.HandleAsync(new(), ct));
 
         Assert.Equal([typeof(PostChangedEvent), typeof(ScheduledPostsPublishedEvent)], notices.Select(item => item.GetType()));
         var publications = Assert.IsType<ScheduledPostsPublishedEvent>(notices[1]).Posts;
         Assert.Equal(new[] { (before.Id, "Before title", execution.UtcDateTime), (at.Id, "At title", execution.UtcDateTime) },
             publications.Select(item => (item.PostId, item.Title, item.PublishedTimeUtc)));
-        foreach (var (post, index) in new[] { before, at }.Select((post, index) => (post, index)))
+        var saved = await db.Post.AsNoTracking().ToDictionaryAsync(post => post.Id, ct);
+        foreach (var (id, slug, lastModifiedUtc) in due)
         {
+            var post = saved[id];
             Assert.Equal(PostStatus.Published, post.PostStatus);
             Assert.Equal(execution.UtcDateTime, post.PubDateUtc);
-            Assert.Equal($"2027/1/1/{post.Slug}", post.RouteLink);
+            Assert.Equal($"2027/1/1/{slug}", post.RouteLink);
             Assert.Null(post.ScheduledPublishTimeUtc);
-            Assert.Equal(lastModified[index], post.LastModifiedUtc);
+            Assert.Equal(lastModifiedUtc, post.LastModifiedUtc);
         }
-        Assert.Equal(untouched, ineligible.Select(State));
+        Assert.Equal(untouched, ineligible.Select(post => State(saved[post.Id])));
         // The immediately-after-cutoff row must remain ineligible on the second pass as well.
         var repeat = new PublishScheduledPostCommandHandler(db, new SequenceTimeProvider(cutoff, execution), events.Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
-        Assert.Equal(0, await repeat.HandleAsync(new(), TestContext.Current.CancellationToken));
+        Assert.Equal(0, await repeat.HandleAsync(new(), ct));
         Assert.Equal(2, notices.Count);
-        Assert.Equal(untouched, ineligible.Select(State));
+        var savedAfterRepeat = await db.Post.AsNoTracking().ToDictionaryAsync(post => post.Id, ct);
+        Assert.Equal(untouched, ineligible.Select(post => State(savedAfterRepeat[post.Id])));
     }
 
     [Fact]
