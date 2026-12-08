@@ -61,18 +61,4 @@ public class FrenchLocalizationTests
         var path = source == "query" ? "/?culture=fr-FR&ui-culture=fr-FR" : "/";
         Assert.Equal(expected, await client.GetStringAsync(path, ct));
     }
-
-    [Fact]
-    public async Task AdminMenu_LocalizedLabelsRemainDataRatherThanJavaScriptSource()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct);
-        using var client = fixture.App.GetTestClient();
-        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr-FR");
-
-        var menu = await client.GetStringAsync("/admin/menu", ct);
-        Assert.Contains("x-text=\"editingIndex !== null ? $el.dataset.editTitle : $el.dataset.addTitle\"", menu);
-        Assert.Contains("x-text=\"editingSubIndex !== null ? $el.dataset.editTitle : $el.dataset.addTitle\"", menu);
-    }
 }

@@ -1,5 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace Moonglade.Configuration;
@@ -9,16 +11,24 @@ public class CustomMenuSettingsJsonModel
     [Display(Name = "Enable custom menus")]
     public bool IsEnabled { get; set; }
 
-    [MaxLength(1024)]
+    [MaxLength(CustomMenuSettings.MaxMenuJsonLength)]
     public string MenuJson { get; set; }
+
+    [StringLength(64, MinimumLength = 64)]
+    public string ExpectedRevision { get; set; }
 }
 
 public sealed record CustomMenuSettings : IBlogSettings<CustomMenuSettings>, IValidatableObject
 {
+    public const int MaxMenuItems = 5;
+    public const int MaxMenuJsonLength = 1024;
+
     public bool IsEnabled { get; init; }
 
-    [MaxLength(5)]
+    [MaxLength(MaxMenuItems)]
     public ImmutableList<Menu> Menus { get; init; } = [];
+
+    public string GetRevision() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(this.ToJson())));
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

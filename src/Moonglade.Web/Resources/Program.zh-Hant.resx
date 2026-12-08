@@ -2533,4 +2533,112 @@
   <data name="Retry reply" xml:space="preserve">
     <value>重試傳送回覆</value>
   </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>下拉選單會展開子連結。子連結按標題排序。</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>請為每個下拉選單加入至少一個子連結。</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>新增子連結</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>新增選單項目</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>轉換為連結並從草稿移除其子連結？</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>清除自訂選單</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>自訂選單</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>桌面版</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>捨棄所有未發佈的選單變更？</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>下拉選單</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>編輯 {0}</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>將原有連結保留為子項目</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>顯示名稱</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>選單資料超過 1,024 個字元的上限。請縮短標題或網址，或移除部分項目。</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>無法載入選單設定。</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>流動版</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>導覽</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>沒有子連結</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>預覽版面</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>無法確認發佈結果。草稿已保留。</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>發佈變更</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>正在發佈…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>從草稿移除所有自訂選單項目？</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>移除子連結</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>從草稿移除此下拉選單及其所有子連結？</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>從草稿移除此選單項目？</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>請選取或新增要編輯的選單項目。</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>顯示自訂選單項目</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>網站導覽</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>類型</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>有未發佈的變更</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>未命名選單項目</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>最多 {0} 個頂層選單項目</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>訪客預覽</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>另一個分頁已發佈選單變更。請捨棄目前的草稿以載入最新選單。</value>
+  </data>
 </root>

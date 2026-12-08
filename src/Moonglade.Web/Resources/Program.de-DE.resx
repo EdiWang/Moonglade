@@ -2533,4 +2533,112 @@
   <data name="Retry reply" xml:space="preserve">
     <value>Antwort erneut senden</value>
   </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>Ein Dropdownmenü öffnet seine untergeordneten Links. Diese werden nach Titel sortiert.</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>Fügen Sie jedem Dropdownmenü mindestens einen untergeordneten Link hinzu.</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>Untergeordneten Link hinzufügen</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>Eintrag hinzufügen</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>In einen Link umwandeln und die untergeordneten Links aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>Benutzerdefiniertes Menü leeren</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>Benutzerdefiniert</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>Benutzerdefiniertes Menü</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>Alle unveröffentlichten Menüänderungen verwerfen?</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>Dropdownmenü</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>{0} bearbeiten</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>Ursprünglichen Link als untergeordneten Link beibehalten</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Beschriftung</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>Die Menüdaten überschreiten das Limit von 1.024 Zeichen. Kürzen Sie Titel oder URLs oder entfernen Sie Einträge.</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>Die Menüeinstellungen konnten nicht geladen werden.</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>Mobil</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>Keine untergeordneten Links</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>Vorschauansicht</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>Die Veröffentlichung konnte nicht bestätigt werden. Ihr Entwurf bleibt erhalten.</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>Änderungen veröffentlichen</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>Wird veröffentlicht…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>Alle benutzerdefinierten Menüeinträge aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>Untergeordnete Links entfernen</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>Dieses Dropdownmenü und alle untergeordneten Links aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>Diesen Eintrag aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>Wählen Sie einen Menüeintrag aus oder fügen Sie einen hinzu.</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>Benutzerdefinierte Einträge anzeigen</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>Website-Navigation</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>Unveröffentlichte Änderungen</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>Menüeintrag ohne Titel</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>Bis zu {0} Einträge auf oberster Ebene</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>Besuchervorschau</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>Das veröffentlichte Menü wurde in einem anderen Tab geändert. Verwerfen Sie diesen Entwurf, um das aktuelle Menü zu laden.</value>
+  </data>
 </root>

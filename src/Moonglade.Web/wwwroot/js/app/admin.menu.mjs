@@ -1,281 +1,290 @@
-﻿import { Alpine } from './alpine-init.mjs';
-import { fetch2 } from './httpService.mjs?v=1500';
-import { success, error } from './toastService.mjs';
+import { Alpine } from './alpine-init.mjs';
+import { fetch2 } from './httpService.mjs?v=1501';
+import { escapeHtml, hideConfirmModal, showConfirmModal } from './adminModal.mjs';
 import { getLocalizedString } from './utils.module.mjs';
-import { showDeleteConfirmModal, hideConfirmModal } from './adminModal.mjs';
+
+const endpoint = '/api/settings/custom-menu';
+const dragType = 'text/x-moonglade-menu';
+const copy = value => JSON.parse(JSON.stringify(value));
+const newLink = () => ({ key: crypto.randomUUID(), title: '', url: '', isOpenInNewTab: false });
 
 Alpine.data('menuManager', () => ({
-    settings: {
-        isEnabled: false,
-        menus: []
-    },
-    isLoading: true,
-    isLoaded: false,
-    isSaving: false,
-    dragIndex: null,
-    dropIndex: null,
-    expandedMenus: new Set(),
-    currentMenuItem: {},
-    currentSubMenuItem: {},
-    editingIndex: null,
-    editingSubIndex: null,
-    editingParentIndex: null,
-    menuItemModal: null,
-    subMenuItemModal: null,
+    published: null,
+    draft: { isEnabled: false, menus: [] },
+    isLoading: false,
+    isPublishing: false,
+    loadFailed: false,
+    publishError: '',
+    publicationConflict: false,
+    publicationUnconfirmed: false,
+    revision: null,
+    selected: null,
+    previewMode: 'desktop',
+    mobileMenuOpen: true,
+    draggingKey: null,
+    dropKey: null,
+    maxItems: 0,
+    maxJsonLength: 0,
+    t: getLocalizedString,
 
-    get isLocked() {
-        return !this.isLoaded || this.isSaving;
+    get locked() { return !this.published || this.isLoading || this.isPublishing; },
+    get dirty() {
+        return !!this.published && (this.draft.isEnabled !== this.published.isEnabled
+            || this.menuJson(this.draft) !== this.menuJson(this.published)
+            || this.draft.menus.some((item, index) => item.type !== this.published.menus[index]?.type));
+    },
+    get canAdd() { return !this.locked && this.draft.menus.length < this.maxItems; },
+    get reloadOnDiscard() { return this.publicationConflict || this.publicationUnconfirmed; },
+    get parent() { return this.draft.menus.find(item => item.key === this.selected?.parentKey); },
+    get entry() {
+        return this.selected?.childKey
+            ? this.parent?.subMenus.find(item => item.key === this.selected.childKey)
+            : this.parent;
+    },
+    get canKeepOriginalLink() {
+        return this.parent?.type === 'dropdown' && !!this.parent.url?.trim()
+            && !this.parent.subMenus.some(child => child.url?.trim() === this.parent.url.trim());
+    },
+    get jsonTooLong() { return this.menuJson(this.draft).length > this.maxJsonLength; },
+
+    init() {
+        this.maxItems = Number(this.$refs.editor.dataset.maxItems);
+        this.maxJsonLength = Number(this.$refs.editor.dataset.maxJsonLength);
+        this.sortLocale = this.$refs.editor.dataset.sortLocale || undefined;
+        this.leaveHandler = event => {
+            if (this.dirty || this.isPublishing) event.preventDefault();
+        };
+        window.addEventListener('beforeunload', this.leaveHandler);
+        this.load();
     },
 
-    async init() {
-        this.initializeModals();
-        await this.loadSettings();
+    destroy() {
+        window.removeEventListener('beforeunload', this.leaveHandler);
     },
 
-    initializeModals() {
-        this.menuItemModal = new bootstrap.Modal(this.$refs.menuItemModal);
-        this.subMenuItemModal = new bootstrap.Modal(this.$refs.subMenuItemModal);
-        for (const dialog of [this.$refs.menuItemModal, this.$refs.subMenuItemModal]) {
-            dialog.addEventListener('hide.bs.modal', event => {
-                if (this.isSaving) event.preventDefault();
-            });
-        }
-    },
-
-    async loadSettings() {
+    async load() {
+        if (this.isLoading || this.isPublishing) return;
         this.isLoading = true;
+        this.loadFailed = false;
         try {
-            const data = await fetch2('/api/settings/custom-menu', 'GET');
-            if (data) {
-                this.settings = {
-                    isEnabled: data.isEnabled || false,
-                    menus: data.menus || []
-                };
-                this.expandedMenus.clear();
-                this.isLoaded = true;
-            }
-        } catch (err) {
-            error(err);
+            const response = await fetch2(endpoint, 'GET', null, { rawResponse: true });
+            const { isEnabled, menus } = await response.json();
+            const revision = response.headers.get('X-Menu-Revision');
+            if (!revision) throw new Error('The menu revision is missing.');
+            this.published = {
+                isEnabled,
+                menus: (menus ?? []).toSorted((a, b) => a.displayOrder - b.displayOrder).map(item => ({
+                    ...item,
+                    key: crypto.randomUUID(),
+                    type: item.subMenus.length ? 'dropdown' : 'link',
+                    legacyEmptyUrl: !item.url?.trim() && item.subMenus.length === 0,
+                    subMenus: item.subMenus.map(child => ({ ...child, key: crypto.randomUUID() }))
+                }))
+            };
+            this.revision = revision;
+            this.resetDraft();
+        } catch {
+            this.loadFailed = true;
         } finally {
             this.isLoading = false;
         }
     },
 
-    toggleMenuItem(item) {
-        if (this.expandedMenus.has(item)) this.expandedMenus.delete(item);
-        else this.expandedMenus.add(item);
+    resetDraft() {
+        this.draft = copy(this.published);
+        this.publishError = '';
+        this.publicationConflict = false;
+        this.publicationUnconfirmed = false;
+        this.select(this.draft.menus[0]?.key);
     },
 
-    async saveSettings(menus, isEnabled = this.settings.isEnabled) {
-        if (this.isLocked) return false;
-        this.isSaving = true;
-        try {
-            await fetch2('/api/settings/custom-menu', 'POST', { isEnabled, menuJson: JSON.stringify(menus) });
-            this.settings = { isEnabled, menus };
-            success(getLocalizedString('settingsSaved'));
-            return true;
-        } catch (err) {
-            error(err);
-            return false;
-        } finally {
-            this.isSaving = false;
+    select(parentKey, childKey = null) {
+        this.selected = parentKey ? { parentKey, childKey } : null;
+    },
+
+    itemName(item) { return item.title.trim() || this.t('untitledItem'); },
+
+    orderedChildren(item) {
+        return item.subMenus.toSorted((a, b) => a.title.localeCompare(b.title, this.sortLocale));
+    },
+
+    focusTitle() {
+        this.$nextTick(() => this.$refs.itemTitle?.focus());
+    },
+
+    addItem() {
+        if (!this.canAdd) return;
+        const item = { ...newLink(), type: 'link', icon: 'bi-star', subMenus: [] };
+        this.draft.menus.push(item);
+        this.updateOrder();
+        this.select(item.key);
+        this.focusTitle();
+    },
+
+    addChild(useOriginal = false) {
+        if (this.locked || this.parent?.type !== 'dropdown') return;
+        const child = newLink();
+        if (useOriginal) {
+            child.title = this.parent.title;
+            child.url = this.parent.url;
+            child.isOpenInNewTab = this.parent.isOpenInNewTab;
         }
+        this.parent.subMenus.push(child);
+        this.select(this.parent.key, child.key);
+        this.focusTitle();
     },
 
-    async toggleCustomMenus(control) {
-        await this.saveSettings(this.settings.menus, control.checked);
-        control.checked = this.settings.isEnabled;
-    },
-
-    replaceExpandedMenu(previous, replacement) {
-        if (this.expandedMenus.delete(previous)) this.expandedMenus.add(replacement);
-    },
-
-    async replaceMenu(index, menu) {
-        const previous = this.settings.menus[index];
-        const menus = this.settings.menus.slice();
-        menus[index ?? menus.length] = menu;
-        if (!await this.saveSettings(menus)) return false;
-        this.replaceExpandedMenu(previous, menu);
-        return true;
-    },
-
-    openMenuItemModal(index = null) {
-        if (this.isLocked) return;
-        this.editingIndex = index;
-        
-        if (index !== null && this.settings.menus[index]) {
-            // Edit mode
-            this.currentMenuItem = { ...this.settings.menus[index] };
-        } else {
-            // Add mode
-            this.currentMenuItem = {
-                title: '',
-                url: '',
-                icon: 'bi-star',
-                displayOrder: this.settings.menus.length + 1,
-                isOpenInNewTab: false,
-                subMenus: []
-            };
-        }
-
-        this.menuItemModal.show();
-    },
-
-    async saveMenuItem() {
-        if (this.isLocked) return;
-        if (!this.currentMenuItem.title?.trim()) {
-            alert(getLocalizedString('titleRequired'));
-            return;
-        }
-
-        const menuItem = {
-            title: this.currentMenuItem.title.trim(),
-            url: this.currentMenuItem.url?.trim() || '',
-            icon: this.currentMenuItem.icon?.trim() || 'bi-star',
-            displayOrder: this.currentMenuItem.displayOrder || 1,
-            isOpenInNewTab: this.currentMenuItem.isOpenInNewTab || false,
-            subMenus: this.editingIndex !== null ? this.settings.menus[this.editingIndex].subMenus : []
-        };
-
-        if (!await this.replaceMenu(this.editingIndex, menuItem)) return;
-        this.menuItemModal.hide();
-        this.currentMenuItem = {};
-        this.editingIndex = null;
-    },
-
-    openSubMenuItemModal(parentIndex, subIndex = null) {
-        if (this.isLocked) return;
-        this.editingParentIndex = parentIndex;
-        this.editingSubIndex = subIndex;
-
-        if (subIndex !== null && this.settings.menus[parentIndex]?.subMenus[subIndex]) {
-            // Edit mode
-            this.currentSubMenuItem = { ...this.settings.menus[parentIndex].subMenus[subIndex] };
-        } else {
-            // Add mode
-            this.currentSubMenuItem = {
-                title: '',
-                url: '',
-                isOpenInNewTab: false
-            };
-        }
-
-        this.subMenuItemModal.show();
-    },
-
-    async saveSubMenuItem() {
-        if (this.isLocked) return;
-        if (!this.currentSubMenuItem.title?.trim() || !this.currentSubMenuItem.url?.trim()) {
-            alert(getLocalizedString('titleUrlRequired'));
-            return;
-        }
-
-        const subMenuItem = {
-            title: this.currentSubMenuItem.title.trim(),
-            url: this.currentSubMenuItem.url.trim(),
-            isOpenInNewTab: this.currentSubMenuItem.isOpenInNewTab || false
-        };
-
-        const parent = this.settings.menus[this.editingParentIndex];
-        const subMenus = [...(parent.subMenus ?? [])];
-        subMenus[this.editingSubIndex ?? subMenus.length] = subMenuItem;
-        if (!await this.replaceMenu(this.editingParentIndex, { ...parent, subMenus })) return;
-        this.subMenuItemModal.hide();
-        this.currentSubMenuItem = {};
-        this.editingSubIndex = null;
-        this.editingParentIndex = null;
-    },
-
-    confirmRemoval(message, save) {
-        if (this.isLocked) return;
-        let confirmed = false;
-        showDeleteConfirmModal(getLocalizedString(message), async () => {
-            if (confirmed || this.isLocked) return;
-            confirmed = true;
-            if (await save()) hideConfirmModal();
-            else confirmed = false;
-        });
-    },
-
-    deleteMenuItem(index) {
-        this.confirmRemoval('confirmDeleteMenu', async () => {
-            const previous = this.settings.menus[index];
-            const menus = this.settings.menus.toSpliced(index, 1);
-            if (!await this.saveSettings(menus)) return false;
-            this.expandedMenus.delete(previous);
-            return true;
-        });
-    },
-
-    deleteSubMenuItem(parentIndex, subIndex) {
-        this.confirmRemoval('confirmDeleteSubmenu', () => {
-            const parent = this.settings.menus[parentIndex];
-            const subMenus = parent.subMenus.toSpliced(subIndex, 1);
-            return this.replaceMenu(parentIndex, { ...parent, subMenus });
-        });
-    },
-
-    clearMenus() {
-        this.confirmRemoval('confirmClearMenus', async () => {
-            if (!await this.saveSettings([])) return false;
-            this.expandedMenus.clear();
-            return true;
-        });
-    },
-
-    startMenuDrag(index, event) {
-        if (this.isLocked) {
-            event.preventDefault();
-            return;
-        }
-
-        this.dragIndex = index;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/x-moonglade-menu', String(index));
-    },
-
-    hoverMenuDrop(index, event) {
-        const canDrop = !this.isLocked && this.dragIndex !== null && this.dragIndex !== index;
-        event.dataTransfer.dropEffect = canDrop ? 'move' : 'none';
-        this.dropIndex = canDrop ? index : null;
-    },
-
-    finishMenuDrag() {
-        this.dragIndex = null;
-        this.dropIndex = null;
-    },
-
-    async dropMenuItem(index, event) {
-        const fromIndex = this.dragIndex;
-        this.finishMenuDrag();
-        if (fromIndex !== null && event.dataTransfer.getData('text/x-moonglade-menu') === String(fromIndex)) {
-            await this.moveMenuItem(fromIndex, index);
-        }
-    },
-
-    async moveMenuItem(fromIndex, toIndex, focusedHandle) {
-        const currentMenus = this.settings.menus;
-        if (this.isLocked || fromIndex === toIndex || toIndex < 0 || toIndex >= currentMenus.length) return;
-
-        const reordered = currentMenus.slice();
-        const [moved] = reordered.splice(fromIndex, 1);
-        reordered.splice(toIndex, 0, moved);
-        const menus = reordered.map((item, index) => item.displayOrder === index + 1
-            ? item
-            : { ...item, displayOrder: index + 1 });
-
-        if (!await this.saveSettings(menus)) return;
-        reordered.forEach((item, index) => {
-            if (item !== menus[index]) this.replaceExpandedMenu(item, menus[index]);
-        });
-
-        if (focusedHandle) {
-            this.$nextTick(() => {
-                if (document.activeElement === focusedHandle) {
-                    this.$refs.menuList.querySelectorAll('.menu-drag-handle')[toIndex]?.focus();
-                }
+    changeType(type, input) {
+        const item = this.parent;
+        if (this.locked || !item || item.type === type) return;
+        if (type === 'link' && item.subMenus.length) {
+            input.value = item.type;
+            this.confirm('confirmChangeType', 'removeChildLinks', () => {
+                item.subMenus = [];
+                item.type = type;
+                item.legacyEmptyUrl = false;
+                input.value = type;
             });
+        } else {
+            item.type = type;
+            item.legacyEmptyUrl = false;
+        }
+    },
+
+    confirm(message, label, action) {
+        let confirmed = false;
+        showConfirmModal({
+            title: this.t(label),
+            body: escapeHtml(this.t(message)),
+            confirmText: this.t(label),
+            confirmClass: 'btn-outline-danger',
+            onConfirm: () => {
+                if (confirmed || this.locked) return;
+                confirmed = true;
+                hideConfirmModal();
+                return action();
+            }
+        });
+    },
+
+    removeSelected() {
+        if (this.locked || !this.entry) return;
+        const { parentKey, childKey } = this.selected;
+        const message = !childKey && this.parent.subMenus.length ? 'confirmRemoveDropdown' : 'confirmRemoveItem';
+        this.confirm(message, 'removeItem', () => {
+            if (childKey) {
+                this.parent.subMenus = this.parent.subMenus.filter(item => item.key !== childKey);
+                this.select(parentKey);
+            } else {
+                const index = this.draft.menus.findIndex(item => item.key === parentKey);
+                this.draft.menus.splice(index, 1);
+                this.select((this.draft.menus[index] ?? this.draft.menus[index - 1])?.key);
+            }
+            this.$nextTick(() => (this.$refs.itemTitle?.offsetParent ? this.$refs.itemTitle : this.$refs.addItem)?.focus());
+        });
+    },
+
+    clearDraft() {
+        if (this.locked || !this.draft.menus.length) return;
+        this.confirm('confirmClearDraft', 'clearMenus', () => {
+            this.draft.menus = [];
+            this.select(null);
+            this.$nextTick(() => this.$refs.addItem.focus());
+        });
+    },
+
+    discardChanges() {
+        if (this.locked || (!this.dirty && !this.reloadOnDiscard)) return;
+        this.confirm('confirmDiscard', 'discardChanges', () => this.reloadOnDiscard ? this.load() : this.resetDraft());
+    },
+
+    updateOrder() {
+        this.draft.menus.forEach((item, index) => { item.displayOrder = index + 1; });
+    },
+
+    moveItem(from, to) {
+        if (this.locked || from === to || from < 0 || to < 0 || to >= this.draft.menus.length) return;
+        const [item] = this.draft.menus.splice(from, 1);
+        this.draft.menus.splice(to, 0, item);
+        this.updateOrder();
+        this.$nextTick(() => document.getElementById(`menu-grip-${item.key}`)?.focus());
+    },
+
+    startDrag(item, event) {
+        if (this.locked) { event.preventDefault(); return; }
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(dragType, item.key);
+        this.draggingKey = item.key;
+    },
+
+    hoverDrop(item, event) {
+        if (!this.draggingKey || this.locked) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        this.dropKey = item.key;
+    },
+
+    drop(item, event) {
+        if (this.draggingKey && event.dataTransfer.getData(dragType) === this.draggingKey) {
+            this.moveItem(this.draft.menus.findIndex(menu => menu.key === this.draggingKey), this.draft.menus.indexOf(item));
+        }
+        this.endDrag();
+    },
+
+    endDrag() { this.draggingKey = this.dropKey = null; },
+
+    menuJson(settings) {
+        return JSON.stringify(settings.menus.map(item => ({
+            title: item.title, url: item.url, icon: item.icon,
+            displayOrder: item.displayOrder, isOpenInNewTab: item.isOpenInNewTab,
+            subMenus: item.subMenus.map(child => ({
+                title: child.title, url: child.url, isOpenInNewTab: child.isOpenInNewTab
+            }))
+        })));
+    },
+
+    validate() {
+        for (const item of this.draft.menus) {
+            if (!item.title.trim()) return this.invalid('titleRequired', item.key);
+            if (item.type === 'link' && !item.legacyEmptyUrl && !item.url?.trim()) return this.invalid('urlRequired', item.key);
+            if (item.type === 'dropdown' && !item.subMenus.length) return this.invalid('childRequired', item.key);
+            for (const child of item.subMenus) {
+                if (!child.title.trim()) return this.invalid('titleRequired', item.key, child.key);
+                if (!child.url.trim()) return this.invalid('urlRequired', item.key, child.key);
+            }
+        }
+        return this.jsonTooLong ? this.t('menuTooLong') : '';
+    },
+
+    invalid(message, parentKey, childKey) {
+        this.select(parentKey, childKey);
+        this.$nextTick(() => (message === 'urlRequired' ? this.$refs.itemUrl : this.$refs.itemTitle)?.focus());
+        return this.t(message);
+    },
+
+    async publish() {
+        if (this.locked || !this.dirty || this.publicationConflict) return;
+        this.publishError = this.validate();
+        if (this.publishError) return;
+        this.isPublishing = true;
+        const menuJson = this.menuJson(this.draft);
+        const { isEnabled } = this.draft;
+        try {
+            const response = await fetch2(endpoint, 'POST', { isEnabled, menuJson, expectedRevision: this.revision },
+                { includeStatus: true, rawResponse: true });
+            const revision = response.headers.get('X-Menu-Revision');
+            if (!revision) throw new Error('The menu revision is missing.');
+            this.revision = revision;
+            this.published = copy(this.draft);
+            this.publicationUnconfirmed = false;
+        } catch (error) {
+            this.publicationConflict = error.status === 409;
+            this.publicationUnconfirmed ||= !error.status || error.status >= 500;
+            this.publishError = this.publicationConflict
+                ? this.t('publishConflict')
+                : [this.t('publishFailed'), String(error.message ?? error)].join(' ');
+        } finally {
+            this.isPublishing = false;
         }
     }
 }));

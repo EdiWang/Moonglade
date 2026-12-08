@@ -12,7 +12,9 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 Switches and selections save immediately. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
 
-On **Menus**, drag a top-level item by its grip to reorder it. You can also focus the grip and press the Up or Down arrow key. Reordering and changing the enable switch save immediately. **Save** in a menu or submenu dialog applies that item. Deleting an item or clearing the list takes effect after confirmation.
+On **Menus**, edit the custom items in a page-local draft. Drag a top-level item by its grip to reorder it, or focus the grip and press Up or Down. Dropdown links are listed by title. Turning off **Show custom items** hides them in the preview and keeps their configuration in the draft. The desktop and mobile previews also show the built-in Categories, Tags, and Archive entries.
+
+Select **Publish changes** to apply the entire draft to visitors. **Discard changes** restores the last confirmed publication. Removal and **Clear custom menu** affect the draft until it is published. If another tab has published a different menu, the editor keeps your draft and lets you discard it to load the latest publication. Check the public navigation if a publication could not be confirmed. The page keeps the draft so you can review or retry it.
 
 | Setting | When it takes effect |
 | --- | --- |
