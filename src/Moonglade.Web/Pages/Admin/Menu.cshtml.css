@@ -1,24 +1,9 @@
 .menu-composer {
     --menu-divider: var(--bs-border-color);
     --menu-selection: color-mix(in srgb, var(--accent-color1) 13%, var(--bs-body-bg));
-    display: flex;
-    flex-direction: column;
     max-width: 1320px;
-    min-height: 100%;
     margin-inline: auto;
     overflow-wrap: anywhere;
-}
-
-.menu-workspace {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-}
-
-.menu-page-heading {
-    margin: 0 0 1.25rem;
-    font-size: 2rem;
-    font-weight: 650;
 }
 
 .menu-section-heading {
@@ -27,7 +12,8 @@
     font-weight: 650;
 }
 
-.menu-preview {
+.menu-preview,
+.menu-editor {
     border: 1px solid var(--menu-divider);
     border-radius: var(--bs-border-radius-lg);
     background-color: var(--bs-body-bg);
@@ -181,10 +167,8 @@
 
 .menu-editor-layout {
     display: grid;
-    flex: 1;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    padding-block: .875rem 1.25rem;
-    border-block-start: 1px solid var(--menu-divider);
+    padding: 1rem;
 }
 
 .menu-structure {
@@ -316,27 +300,23 @@
     justify-content: center;
 }
 
-.menu-remove {
-    padding: .15rem 0;
-    text-decoration: none;
-}
-
-.menu-remove:hover {
-    text-decoration: underline;
-}
-
 .menu-publish-bar {
     position: sticky;
-    bottom: 0;
+    inset-block-end: 0;
     z-index: 4;
     border-top: 1px solid var(--menu-divider);
-    background: var(--bs-body-bg);
+    border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg);
+    background-color: var(--bs-tertiary-bg);
     color: var(--bs-body-color);
-    padding: .85rem 0;
+    padding: .75rem 1rem;
 }
 
 .menu-publish-status {
     flex: 1 1 17rem;
+}
+
+.menu-publish-actions {
+    margin-inline-start: auto;
 }
 
 .menu-select:focus-visible,
