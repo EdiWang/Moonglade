@@ -31,8 +31,8 @@
 		<Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
 	</ItemGroup>
 	<ItemGroup>
-		<PackageReference Include="Edi.CacheAside.InMemory" Version="4.0.0" />
-		<PackageReference Include="Edi.Gravatar" Version="1.4.0" />
+		<PackageReference Include="Edi.CacheAside.InMemory" Version="4.1.0" />
+		<PackageReference Include="Edi.Gravatar" Version="1.5.0" />
 		<PackageReference Include="Edi.ImageWatermark" Version="3.0.0" />
 		<PackageReference Include="Edi.PasswordGenerator" Version="3.0.0" />
 		<PackageReference Include="LiteBus.Extensions.Microsoft.DependencyInjection" Version="7.2.0" />
