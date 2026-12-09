@@ -1,4 +1,4 @@
-﻿@page "/admin/tags"
+@page "/admin/tags"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
 @using Moonglade.Features.Tag
 @{
@@ -13,20 +13,25 @@
 <div id="localizedStrings" style="display:none"
      data-tag-updated="@SharedLocalizer["Tag updated"]"
      data-tag-deleted="@SharedLocalizer["Tag deleted"]"
-     data-tag-added="@SharedLocalizer["Tag added"]">
+     data-tag-added="@SharedLocalizer["Tag added"]"
+     data-load-posts-error="@SharedLocalizer["Could not load posts."]"
+     data-unlink-post-label="@SharedLocalizer["Remove tag from {0}", "{post}"]"
+     data-confirm-delete-title="@SharedLocalizer["Confirm Delete"]"
+     data-delete="@SharedLocalizer["Delete"]"
+     data-confirm-delete="@SharedLocalizer["Are you sure you want to delete \"{0}\"?", "{tag}"]">
 </div>
 
 @section admintoolbar {
     <div class="admin-toolbar admin-toolbar-row">
         <div class="admin-toolbar-group">
-            <button type="button" x-on:click="initCreateTag()" class="btn btn-sm btn-outline-accent">
+            <button type="button" x-on:click="initCreateTag($el)" :disabled="isSaving" class="btn btn-sm btn-outline-accent">
                 <i class="bi-plus-lg" aria-hidden="true"></i>
                 @SharedLocalizer["New"]
             </button>
         </div>
 
         <input x-model="tagFilter"
-               x-on:input="filterTags()"
+               x-ref="tagFilter"
                type="text"
                class="form-control admin-tags-filter ms-auto"
                maxlength="32"
@@ -61,28 +66,21 @@
                 </div>
                 <ul class="list-unstyled ul-tag-mgr mb-0" role="list">
                     <template x-for="tagItem in group.tags" :key="tagItem.id">
-                        <li :id="`li-tag-${tagItem.id}`" class="admin-tag-item border rounded me-1"
-                            :class="{ 'border-warning': tagItem.postCount === 0 }">
-                            <span x-show="tagItem.postCount === 0" class="visually-hidden">@SharedLocalizer["Tags without posts"]</span>
-                            <span class="span-tagcontent-editable"
-                                  contenteditable="true"
-                                  spellcheck="false"
-                                  :data-tagid="tagItem.id"
-                                  x-on:blur="updateTag($event, tagItem.id)"
-                                  :aria-label="`@SharedLocalizer["Edit tag"]` + ' ' + tagItem.displayName"
-                                  x-text="tagItem.displayName">
-                            </span>
-                            <span class="tag-postcount"
-                                  :title="`@SharedLocalizer["{0} posts", "${tagItem.postCount}"]`"
-                                  x-text="tagItem.postCount">
-                            </span>
-                            <a class="btn-delete"
-                               x-on:click="deleteTag(tagItem.id, tagItem.displayName)"
-                               :aria-label="`@SharedLocalizer["Delete tag"]` + ' ' + tagItem.displayName"
-                               title="@SharedLocalizer["Delete tag"]"
-                               role="button">
-                                <i class="bi-trash"></i>
-                            </a>
+                        <li class="d-inline-block align-top me-1 mb-2">
+                            <button type="button"
+                                    class="btn btn-sm admin-tag-item border d-inline-flex align-items-center gap-2"
+                                    :class="{ 'border-warning': tagItem.postCount === 0 }"
+                                    :disabled="isSaving"
+                                    x-on:click="editTag(tagItem, $el)"
+                                    aria-haspopup="dialog"
+                                    aria-controls="editTagCanvas">
+                                <span x-text="tagItem.displayName"></span>
+                                <span x-show="tagItem.postCount === 0" class="visually-hidden">@SharedLocalizer["Tags without posts"]</span>
+                                <span class="border-start ps-2 text-secondary"
+                                      :title="`@SharedLocalizer["{0} posts", "${tagItem.postCount}"]`"
+                                      x-text="tagItem.postCount">
+                                </span>
+                            </button>
                         </li>
                     </template>
                 </ul>
@@ -91,21 +89,27 @@
     </div>
 </div>
 
-<div class="offcanvas offcanvas-end" tabindex="-1" x-ref="editTagCanvas" aria-labelledby="editTagCanvasLabel">
+<div class="offcanvas offcanvas-end" tabindex="-1" id="editTagCanvas" x-ref="editTagCanvas" aria-labelledby="editTagCanvasLabel">
     <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="editTagCanvasLabel">@SharedLocalizer["Create Tag"]</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
+        <h5 class="offcanvas-title" id="editTagCanvasLabel">
+            <span x-show="!selectedTag">@SharedLocalizer["Create Tag"]</span>
+            <span x-show="selectedTag">@SharedLocalizer["Edit tag"]</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" :disabled="isSaving" aria-label="@SharedLocalizer["Close"]"></button>
     </div>
-    <div class="offcanvas-body">
-        <form x-on:submit.prevent="handleSubmit()">
+    <div class="offcanvas-body d-flex flex-column overflow-hidden">
+        <p class="alert alert-danger" role="alert" x-show="saveError" x-text="saveError"></p>
+        <form id="edit-tag-form" class="flex-shrink-0" x-on:submit.prevent="handleSubmit()">
             <div class="mb-3">
                 <label for="input-tag-name" class="form-label">
                     @SharedLocalizer["Name"] <span class="text-danger">*</span>
                 </label>
                 <input type="text"
-                       x-model="formData.displayName"
+                       x-model="tagName"
+                       spellcheck="false"
                        id="input-tag-name"
                        class="form-control"
+                       :disabled="isSaving"
                        required
                        maxlength="50"
                        aria-describedby="tag-name-help"
@@ -117,15 +121,54 @@
                     @SharedLocalizer["Please provide a valid tag name."]
                 </div>
             </div>
-            <div class="d-grid gap-2 admin-offcanvas-actions">
-                <button type="submit" class="btn btn-outline-accent">
-                    <i class="bi-check-lg"></i>
-                    @SharedLocalizer["Submit"]
-                </button>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">
-                    @SharedLocalizer["Cancel"]
-                </button>
-            </div>
         </form>
+        <section x-show="selectedTag" class="tag-posts mt-4" aria-labelledby="tag-posts-heading">
+            <h6 id="tag-posts-heading" x-ref="tagPostsHeading" tabindex="-1">@SharedLocalizer["Posts"]</h6>
+            <p x-show="isLoadingPosts" class="text-body-secondary small mb-0" role="status">
+                @SharedLocalizer["Loading posts..."]
+            </p>
+            <p x-show="postsError" x-text="postsError" class="alert alert-danger py-2" role="alert"></p>
+            <p x-show="postIdsToUnlink.length" class="text-body-secondary small" role="status">
+                @SharedLocalizer["Save to remove the selected posts from this tag."]
+            </p>
+            <p x-show="tagPosts?.length === 0 && !postIdsToUnlink.length" class="text-body-secondary small mb-0" role="status">
+                @SharedLocalizer["No posts are linked to this tag."]
+            </p>
+            <ul x-show="tagPosts?.length" class="tag-post-list list-group list-group-flush" role="list">
+                <template x-for="post in tagPosts ?? []" :key="post.id">
+                    <li class="list-group-item d-flex align-items-center px-0">
+                        <a class="tag-post-link flex-grow-1 pe-2 text-break" :href="post.url" target="_blank" rel="noopener" x-text="post.title"></a>
+                        <button type="button"
+                                class="tag-post-unlink btn btn-sm btn-outline-danger flex-shrink-0 p-1 lh-1"
+                                :aria-disabled="isSaving"
+                                :aria-label="unlinkPostLabel(post.title)"
+                                x-on:click="stageUnlink(post, $el)">
+                            <i class="bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </section>
+    </div>
+    <div class="border-top p-3 bg-body-tertiary flex-shrink-0">
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" form="edit-tag-form" class="btn btn-sm btn-accent" :disabled="isSaving || !tagName.trim()">
+                <span x-show="!selectedTag">@SharedLocalizer["Submit"]</span>
+                <span x-show="selectedTag">@SharedLocalizer["Save"]</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="offcanvas" :disabled="isSaving">
+                @SharedLocalizer["Cancel"]
+            </button>
+            <button type="button"
+                    class="btn btn-sm btn-outline-danger ms-auto"
+                    x-ref="deleteTagButton"
+                    x-show="selectedTag"
+                    :disabled="isSaving"
+                    aria-haspopup="dialog"
+                    aria-controls="adminSharedModal"
+                    x-on:click="confirmDelete()">
+                @SharedLocalizer["Delete Tag"]
+            </button>
+        </div>
     </div>
 </div>

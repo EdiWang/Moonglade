@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Moonglade.ActivityLog;
 using Moonglade.Auth;
+using Moonglade.Data.Entities;
 using Moonglade.Web.Tests.TestSupport;
 using System.Net;
 using System.Net.Http.Json;
@@ -28,6 +30,7 @@ public class CollaboratorSignInHttpTests
         var temporary = await ProvisionAsync(fixture, required);
         using var passwordLogin = await SignInAsync(fixture, Email, TemporaryPassword);
         Assert.Equal(pathBase + ChangeTemporaryPath, passwordLogin.Headers.Location!.OriginalString);
+        Assert.Empty(fixture.Store.Commands.OfType<CreateActivityLogCommand>());
         var ticket = fixture.ReadTicket(BlogAuthSchemas.TemporaryPasswordChange);
         Assert.False(ticket.Principal.IsInRole(BlogAuthSchemas.CollaboratorRole));
         Assert.False(ticket.Principal.IsInRole(BlogAuthSchemas.AdministratorRole));
@@ -47,6 +50,7 @@ public class CollaboratorSignInHttpTests
         Assert.Equal(pathBase + (required ? "/auth/setup-authenticator" : "/admin/post"), changed.Headers.Location!.OriginalString);
         if (required)
         {
+            Assert.Empty(fixture.Store.Commands.OfType<CreateActivityLogCommand>());
             using var beforeTotp = await fixture.SendAsync(HttpMethod.Get, "/admin/content-probe");
             Assert.Equal(HttpStatusCode.Redirect, beforeTotp.StatusCode);
             var token = await fixture.FormTokenAsync("/auth/setup-authenticator");
@@ -88,6 +92,12 @@ public class CollaboratorSignInHttpTests
         Assert.Equal(HttpStatusCode.Redirect, replay.StatusCode);
         using var oldPassword = await SignInAsync(fixture, Email, TemporaryPassword);
         Assert.Equal(HttpStatusCode.OK, oldPassword.StatusCode);
+        var activity = Assert.Single(fixture.Store.Commands.OfType<CreateActivityLogCommand>(),
+            command => command.EventKey is ActivityEvents.AccountSignedIn or ActivityEvents.AccountSignedOut);
+        Assert.Equal(ActivityEvents.AccountSignedIn, activity.EventKey);
+        Assert.Equal(ActivityActorKind.Collaborator, activity.ActorKind);
+        Assert.Equal(temporary.Id, activity.ActorAccountId);
+        Assert.Equal("Editorial account", activity.ActorDisplayName);
     }
 
     [Fact]

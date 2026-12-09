@@ -23,15 +23,24 @@
 @section admintoolbar{
     <div class="admin-toolbar admin-toolbar-row">
         <div class="admin-toolbar-group">
-            <button type="button" class="btn btn-sm btn-outline-danger"
-                    x-on:click="deleteSelectedMentions()"
-                    x-show="selectedIds.length > 0">
-                <i class="bi-trash" aria-hidden="true"></i>
-                <span x-text="`@SharedLocalizer["Delete selected"] (${selectedIds.length})`"></span>
-            </button>
             <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="clearAllMentions()">
                 <i class="bi-trash" aria-hidden="true"></i>
                 @SharedLocalizer["Clear all"]
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-accent"
+                    :class="{ 'active': isMultiSelectEnabled }"
+                    :aria-pressed="isMultiSelectEnabled"
+                    x-on:click="toggleMultiSelect()">
+                <i class="bi-list-check" aria-hidden="true"></i>
+                @SharedLocalizer["Multi-select"]
+            </button>
+            <button type="button" class="btn btn-sm" disabled
+                    :class="selectedIds.length > 0 ? 'btn-danger' : 'btn-outline-danger'"
+                    x-on:click="deleteSelectedMentions()"
+                    :disabled="isLoading || selectedIds.length === 0">
+                <i class="bi-trash" aria-hidden="true"></i>
+                @SharedLocalizer["Delete selected"]
+                <span x-text="selectedIds.length > 0 ? `(${selectedIds.length})` : ''"></span>
             </button>
         </div>
         <div class="admin-toolbar-group ms-auto">
@@ -61,20 +70,28 @@
 <div x-show="!isLoading && hasMentions" class="mentions-container row row-cols-1 admin-card-grid" style="--bs-gutter-y: 5px;">
     <template x-for="item in mentions" :key="item.id">
         <div class="col">
-            <div class="mention-item-entry card admin-card">
+            <div class="mention-item-entry card admin-card"
+                 :class="{ 'is-selected': selectedIds.includes(item.id) }"
+                 x-on:click="toggleMentionSelection(item.id)">
                 <div class="card-body">
                     <div :id="`mention-box-${item.id}`" class="mention-item row">
-                        <div class="col-auto d-flex align-items-center">
+                        <div class="col-auto d-flex align-items-center" x-show.important="isMultiSelectEnabled">
                             <input type="checkbox"
                                    class="form-check-input"
-                                   :id="`checkbox-${item.id}`"
-                                   :value="item.id"
-                                   x-model="selectedIds">
+                                   :aria-label="item.sourceTitle || item.sourceUrl"
+                                   :checked="selectedIds.includes(item.id)"
+                                   x-on:click.stop="toggleMentionSelection(item.id)">
                         </div>
                         <div class="col admin-list-content">
-                            <strong>
-                                <a :href="item.sourceUrl" target="_blank" x-text="item.sourceTitle"></a>
-                            </strong>
+                            <div>
+                                <button type="button" class="border-0 bg-transparent p-0 text-start text-body fw-bold"
+                                        :aria-pressed="selectedIds.includes(item.id)"
+                                        x-text="item.sourceTitle || item.sourceUrl"></button>
+                                <a class="ms-1" :href="item.sourceUrl" target="_blank" rel="noopener"
+                                   :aria-label="item.sourceTitle || item.sourceUrl" :title="item.sourceUrl" x-on:click.stop>
+                                    <i class="bi-box-arrow-up-right" aria-hidden="true"></i>
+                                </a>
+                            </div>
 
                             <div>
                                 <i class="bi-link"></i>
@@ -86,14 +103,6 @@
                                 <span x-text="item.sourceIp"></span>,
                                 <time :data-utc-label="item.pingTimeUtc" x-text="formatTime(item.pingTimeUtc)"></time>
                             </div>
-                        </div>
-
-                        <div class="col-auto admin-list-actions">
-                            <a class="btn btn-sm btn-outline-danger btn-delete"
-                               x-on:click="deleteMention(item.id)"
-                               role="button">
-                                <i class="bi-trash"></i>
-                            </a>
                         </div>
                     </div>
                 </div>
@@ -197,11 +206,11 @@
 
             <!-- Fixed Bottom Buttons -->
             <div class="border-top p-3 bg-light">
-                <div class="d-grid gap-2 admin-offcanvas-actions">
-                    <button type="submit" class="btn btn-accent">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-sm btn-accent">
                         <i class="bi-funnel"></i> @SharedLocalizer["Apply Filter"]
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" x-on:click="clearFilter()">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearFilter()">
                         <i class="bi-x-circle"></i> @SharedLocalizer["Clear"]
                     </button>
                 </div>

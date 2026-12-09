@@ -1,259 +1,283 @@
-﻿@page "/admin/menu"
+@page "/admin/menu"
+@using System.Globalization
+@using Moonglade.Features.Category
 @{
-    ViewBag.Title = "Menu";
+    ViewBag.Title = SharedLocalizer["Site navigation"];
     ViewBag.XData = "menuManager";
+    var categories = (await QueryMediator.QueryAsync(new ListCategoriesQuery())).OrderBy(category => category.DisplayName);
 }
 
 @Html.AntiForgeryToken()
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.menu.mjs"></script>
+    <script type="module" src="~/js/app/admin.menu.mjs" asp-append-version="true"></script>
 }
 
-<div id="localizedStrings" style="display:none"
-     data-settings-saved="@SharedLocalizer["Settings saved successfully"]"
+<div id="localizedStrings" hidden
+     data-edit-item="@SharedLocalizer["Edit {0}"]"
+     data-untitled-item="@SharedLocalizer["Untitled menu item"]"
      data-title-required="@SharedLocalizer["Title is required"]"
-     data-title-url-required="@SharedLocalizer["Title and URL are required"]"
-     data-confirm-delete-menu="@SharedLocalizer["Are you sure you want to delete this menu item?"]"
-     data-confirm-delete-submenu="@SharedLocalizer["Are you sure you want to delete this sub menu item?"]"
-     data-confirm-clear-menus="@SharedLocalizer["Are you sure you want to clear all menu items?"]">
+     data-url-required="@SharedLocalizer["A URL is required."]"
+     data-child-required="@SharedLocalizer["Add at least one child link to each dropdown."]"
+     data-menu-too-long="@SharedLocalizer["Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items."]"
+     data-publish-failed="@SharedLocalizer["Publication could not be confirmed. Your draft is kept."]"
+     data-publish-conflict="@SharedLocalizer["The published menu changed in another tab. Discard this draft to load the latest menu."]"
+     data-confirm-change-type="@SharedLocalizer["Change to a link and remove its child links from the draft?"]"
+     data-remove-child-links="@SharedLocalizer["Remove child links"]"
+     data-confirm-remove-dropdown="@SharedLocalizer["Remove this dropdown and all its child links from the draft?"]"
+     data-confirm-remove-item="@SharedLocalizer["Remove this item from the draft?"]"
+     data-remove-item="@SharedLocalizer["Remove item"]"
+     data-confirm-clear-draft="@SharedLocalizer["Remove all custom menu items from the draft?"]"
+     data-clear-menus="@SharedLocalizer["Clear custom menu"]"
+     data-confirm-discard="@SharedLocalizer["Discard all unpublished menu changes?"]"
+     data-discard-changes="@SharedLocalizer["Discard changes"]">
 </div>
 
-@section admintoolbar {
-    <div class="admin-toolbar admin-toolbar-row">
-        <div class="admin-toolbar-group">
-            <button type="submit" form="form-settings" class="btn btn-sm btn-outline-accent" :disabled="isLoading">
-                @SharedLocalizer["Save"]
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="openMenuItemModal()">
-                <i class="bi-plus-circle" aria-hidden="true"></i> @SharedLocalizer["Add Menu Item"]
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="clearMenus()">
-                <i class="bi-trash" aria-hidden="true"></i> @SharedLocalizer["Clear menus"]
-            </button>
-        </div>
-    </div>
-}
-
-<div>
-    <div x-show="isLoading"
-         class="text-muted mb-3"
-         :class="{ 'd-flex align-items-center': isLoading }">
-        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-        <span>@SharedLocalizer["Loading menu settings..."]</span>
+<div class="menu-composer" x-ref="editor"
+     data-max-items="@CustomMenuSettings.MaxMenuItems" data-max-json-length="@CustomMenuSettings.MaxMenuJsonLength"
+     data-sort-locale="@CultureInfo.CurrentCulture.Name">
+    <p role="status" class="text-body-secondary mb-0" x-show="!published && !loadFailed">
+        @SharedLocalizer["Loading menu settings..."]
+    </p>
+    <div class="alert alert-danger menu-load-error" x-show="loadFailed" x-cloak>
+        <span role="alert">@SharedLocalizer["Menu settings could not be loaded."]</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="load()">@SharedLocalizer["Retry"]</button>
     </div>
 
-    <form id="form-settings" class="admin-settings-page" x-show="!isLoading" x-on:submit.prevent="saveSettings()">
-        <div class="settings-entry row align-items-center">
-            <div class="col-auto">
-                <i class="bi-menu-app settings-entry-icon" aria-hidden="true"></i>
-            </div>
-            <div class="col">
-                <label class="form-check-label" for="custom-menus-enabled">@SharedLocalizer["Enable custom menus"]</label>
-            </div>
-            <div class="col-5 text-end">
-                <div class="form-check form-switch form-control-lg">
-                    <input type="checkbox" id="custom-menus-enabled" x-model="settings.isEnabled" class="form-check-input" />
+    <div x-show="published" x-cloak>
+        <section class="menu-preview mb-4" aria-labelledby="menu-preview-heading">
+            <div class="menu-preview-header">
+                <h2 id="menu-preview-heading" class="mb-0 fs-6 fw-semibold">@SharedLocalizer["Visitor preview"]</h2>
+                <div class="btn-group btn-group-sm" role="group" aria-label="@SharedLocalizer["Preview layout"]">
+                    <button type="button" class="btn btn-outline-accent" x-on:click="previewMode = 'desktop'"
+                            :class="{ active: previewMode === 'desktop' }" :aria-pressed="previewMode === 'desktop'">
+                        @SharedLocalizer["Desktop"]
+                    </button>
+                    <button type="button" class="btn btn-outline-accent" x-on:click="previewMode = 'mobile'"
+                            :class="{ active: previewMode === 'mobile' }" :aria-pressed="previewMode === 'mobile'">
+                        @SharedLocalizer["Mobile"]
+                    </button>
                 </div>
             </div>
-        </div>
-
-        <div id="menu-container">
-            <div id="menu-list">
-                <template x-for="(item, index) in settings.menus" :key="index">
-                    <div class="menu-item-card" :data-index="index">
-                        <div class="menu-item-header">
-                            <i :class="item.icon || 'bi-star'" class="icon-preview" aria-hidden="true"></i>
-                            <div class="menu-item-copy">
-                                <strong :id="`menu-title-${index}`" x-text="item.title"></strong>
-                                <div class="text-body-secondary small">
-                                    <span>#</span><span x-text="item.displayOrder || 1"></span>
-                                    <span x-show="item.isOpenInNewTab"> &bull; @SharedLocalizer["Open in new tab"]</span>
-                                    <code class="text-body-secondary" x-show="item.url" x-text="item.url"></code>
-                                </div>
-                            </div>
-                            <div class="menu-item-actions">
-                                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                        x-on:click="moveMenuItem(index, 'up')"
-                                        :disabled="index === 0" aria-label="@SharedLocalizer["Move up"]" :aria-describedby="`menu-title-${index}`">
-                                    <i class="bi-arrow-up" aria-hidden="true"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                        x-on:click="moveMenuItem(index, 'down')"
-                                        :disabled="index === settings.menus.length - 1" aria-label="@SharedLocalizer["Move down"]" :aria-describedby="`menu-title-${index}`">
-                                    <i class="bi-arrow-down" aria-hidden="true"></i>
-                                </button>
-                                <div class="dropdown admin-card-actions">
-                                    <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                            data-bs-toggle="dropdown" aria-expanded="false"
-                                            aria-label="@SharedLocalizer["Actions"]" :aria-describedby="`menu-title-${index}`">
-                                        <i class="bi-three-dots" aria-hidden="true"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li>
-                                            <button type="button" class="dropdown-item" x-on:click="openMenuItemModal(index)">
-                                                <i class="bi-pen me-2" aria-hidden="true"></i>@SharedLocalizer["Edit"]
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button type="button" class="dropdown-item text-danger" x-on:click="deleteMenuItem(index)">
-                                                <i class="bi-trash me-2" aria-hidden="true"></i>@SharedLocalizer["Delete"]
-                                            </button>
-                                        </li>
+            <div class="menu-preview-stage" :class="{ 'menu-preview-mobile': previewMode === 'mobile' }">
+                <button type="button" class="btn btn-sm btn-outline-secondary menu-preview-toggle" x-show="previewMode === 'mobile'"
+                        x-on:click="mobileMenuOpen = !mobileMenuOpen"
+                        aria-controls="menu-preview-links" :aria-expanded="mobileMenuOpen">
+                    <i class="bi-list" aria-hidden="true"></i> @SharedLocalizer["Navigation"]
+                </button>
+                <div class="menu-preview-links" id="menu-preview-links" x-show="previewMode === 'desktop' || mobileMenuOpen">
+                    <div class="menu-preview-group">
+                        <ul class="menu-preview-items" aria-label="@SharedLocalizer["Built-in"]">
+                            <li>
+                                <details class="menu-preview-dropdown" name="menu-preview-dropdowns">
+                                    <summary>@SharedLocalizer["Categories"] <i class="bi-chevron-down" aria-hidden="true"></i></summary>
+                                    <ul class="menu-preview-submenu">
+                                        @foreach (var category in categories)
+                                        {
+                                            <li>@category.DisplayName</li>
+                                        }
                                     </ul>
+                                </details>
+                            </li>
+                            <li><span class="menu-preview-link">@SharedLocalizer["Tags"]</span></li>
+                            <li><span class="menu-preview-link">@SharedLocalizer["Archive"]</span></li>
+                        </ul>
+                        <span class="menu-preview-group-label" aria-hidden="true">@SharedLocalizer["Built-in"]</span>
+                    </div>
+
+                    <div class="menu-preview-group menu-preview-custom" x-show="draft.isEnabled && draft.menus.length">
+                        <ul class="menu-preview-items" aria-label="@SharedLocalizer["Custom"]">
+                            <template x-for="item in draft.menus" :key="item.key">
+                                <li>
+                                    <template x-if="item.type === 'link'">
+                                        <span class="menu-preview-link" :title="item.url">
+                                            <i :class="item.icon" x-show="item.icon" aria-hidden="true"></i>
+                                            <span x-text="itemName(item)"></span>
+                                            <i class="bi-box-arrow-up-right" x-show="item.isOpenInNewTab" aria-hidden="true"></i>
+                                            <span class="visually-hidden" x-show="item.isOpenInNewTab">@SharedLocalizer["Open in new tab"]</span>
+                                        </span>
+                                    </template>
+                                    <template x-if="item.type === 'dropdown'">
+                                        <details class="menu-preview-dropdown" name="menu-preview-dropdowns">
+                                            <summary>
+                                                <i :class="item.icon" x-show="item.icon" aria-hidden="true"></i>
+                                                <span x-text="itemName(item)"></span>
+                                                <i class="bi-chevron-down" aria-hidden="true"></i>
+                                            </summary>
+                                            <ul class="menu-preview-submenu">
+                                                <template x-for="child in orderedChildren(item)" :key="child.key">
+                                                    <li :title="child.url">
+                                                        <span x-text="itemName(child)"></span>
+                                                        <i class="bi-box-arrow-up-right" x-show="child.isOpenInNewTab" aria-hidden="true"></i>
+                                                        <span class="visually-hidden" x-show="child.isOpenInNewTab">@SharedLocalizer["Open in new tab"]</span>
+                                                    </li>
+                                                </template>
+                                                <li class="text-body-secondary" x-show="!item.subMenus.length">@SharedLocalizer["No child links"]</li>
+                                            </ul>
+                                        </details>
+                                    </template>
+                                </li>
+                            </template>
+                        </ul>
+                        <span class="menu-preview-group-label" aria-hidden="true">@SharedLocalizer["Custom"]</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="menu-editor">
+            <div class="menu-editor-layout" :inert="isPublishing">
+                <section class="menu-structure" aria-labelledby="menu-structure-heading">
+                    <div class="menu-structure-header">
+                        <h2 id="menu-structure-heading" class="menu-section-heading">@SharedLocalizer["Custom menu"]</h2>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-accent" :disabled="!canAdd" x-ref="addItem"
+                                    aria-describedby="menu-item-limit" x-on:click="addItem()">
+                                <i class="bi-plus-lg" aria-hidden="true"></i> @SharedLocalizer["Add item"]
+                            </button>
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"
+                                        aria-label="@SharedLocalizer["Actions"]" aria-expanded="false" :disabled="!draft.menus.length">
+                                    <i class="bi-three-dots" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button class="dropdown-item text-danger" type="button" x-on:click="clearDraft()">@SharedLocalizer["Clear custom menu"]</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="menu-structure-settings">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="custom-menus-enabled" x-model="draft.isEnabled">
+                            <label class="form-check-label" for="custom-menus-enabled">@SharedLocalizer["Show custom items"]</label>
+                        </div>
+                        <span id="menu-item-limit" class="small text-body-secondary" :class="{ 'visually-hidden': draft.menus.length < maxItems }">
+                            @SharedLocalizer["Up to {0} top-level items", CustomMenuSettings.MaxMenuItems]
+                        </span>
+                    </div>
+
+                    <ul class="menu-list" aria-label="@SharedLocalizer["Custom menu"]">
+                        <template x-for="(item, index) in draft.menus" :key="item.key">
+                            <li class="menu-branch" x-on:dragover="hoverDrop(item, $event)" x-on:drop.prevent="drop(item, $event)"
+                                x-on:dragleave="if (dropKey === item.key && !$el.contains($event.relatedTarget)) dropKey = null"
+                                :class="{ 'menu-drop-before': dropKey === item.key && draft.menus.findIndex(menu => menu.key === draggingKey) > index,
+                                          'menu-drop-after': dropKey === item.key && draft.menus.findIndex(menu => menu.key === draggingKey) < index }">
+                                <div class="menu-row" :class="{ 'menu-row-selected': selected?.parentKey === item.key && !selected.childKey }">
+                                    <button type="button" class="btn menu-grip" :id="'menu-grip-' + item.key"
+                                            x-show="draft.menus.length > 1" :draggable="!locked" aria-keyshortcuts="ArrowUp ArrowDown"
+                                            aria-label="@SharedLocalizer["Drag or use arrow keys to reorder menu item"]" :aria-describedby="'menu-name-' + item.key"
+                                            title="@SharedLocalizer["Drag or use arrow keys to reorder menu item"]"
+                                            x-on:dragstart="startDrag(item, $event)" x-on:dragend="endDrag()"
+                                            x-on:keydown.up.prevent="moveItem(index, index - 1)" x-on:keydown.down.prevent="moveItem(index, index + 1)">
+                                        <i class="bi-grip-vertical" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="menu-select" x-on:click="select(item.key)"
+                                            :aria-pressed="selected?.parentKey === item.key && !selected.childKey">
+                                        <span class="menu-select-title">
+                                            <i :class="item.icon" x-show="item.icon" aria-hidden="true"></i>
+                                            <span :id="'menu-name-' + item.key" x-text="itemName(item)"></span>
+                                            <span class="menu-row-kind" x-show="item.type === 'dropdown'">@SharedLocalizer["Dropdown"]</span>
+                                        </span>
+                                        <span class="menu-row-url" x-show="item.type === 'link' && item.url" x-text="item.url"></span>
+                                    </button>
+                                </div>
+                                <ul class="menu-child-list" x-show="item.subMenus.length">
+                                    <template x-for="child in orderedChildren(item)" :key="child.key">
+                                        <li class="menu-row" :class="{ 'menu-row-selected': selected?.childKey === child.key }">
+                                            <button type="button" class="menu-select" x-on:click="select(item.key, child.key)"
+                                                    :aria-pressed="selected?.childKey === child.key">
+                                                <span class="menu-select-title" x-text="itemName(child)"></span>
+                                                <span class="menu-row-url" x-show="child.url" x-text="child.url"></span>
+                                            </button>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </li>
+                        </template>
+                    </ul>
+                    <p class="menu-empty text-body-secondary" x-show="!draft.menus.length">@SharedLocalizer["No menu items"]</p>
+                </section>
+
+                <section class="menu-inspector" aria-labelledby="menu-inspector-heading">
+                    <h2 class="menu-section-heading menu-inspector-heading" id="menu-inspector-heading">
+                        <span x-show="!entry">@SharedLocalizer["Edit Menu Item"]</span>
+                        <span x-show="entry" x-text="entry && t('editItem').replace('{0}', () => itemName(entry))"></span>
+                    </h2>
+                    <p class="text-body-secondary" x-show="!entry">@SharedLocalizer["Select or add a menu item to edit."]</p>
+                    <template x-if="entry">
+                        <div class="menu-fields">
+                            <div>
+                                <label class="form-label" for="menu-title">@SharedLocalizer["Label"]</label>
+                                <input type="text" id="menu-title" class="form-control" x-ref="itemTitle" x-model.trim="entry.title" required>
+                            </div>
+                            <div x-show="!selected.childKey">
+                                <label class="form-label" for="menu-type">@SharedLocalizer["Type"]</label>
+                                <select id="menu-type" class="form-select" :value="parent.type" x-on:change="changeType($event.target.value, $event.target)"
+                                        aria-describedby="menu-type-help">
+                                    <option value="link">@SharedLocalizer["Link"]</option>
+                                    <option value="dropdown">@SharedLocalizer["Dropdown"]</option>
+                                </select>
+                                <div class="form-text" id="menu-type-help" x-show="parent.type === 'dropdown'">
+                                    @SharedLocalizer["A dropdown opens its child links. Child links are sorted by title."]
                                 </div>
                             </div>
-                            <button type="button" class="menu-item-expander" x-on:click="toggleMenuItem(item)"
-                                    :aria-expanded="expandedMenus.has(item)" :aria-controls="`menu-children-${index}`" :aria-labelledby="`menu-title-${index}`">
-                                <i class="bi-chevron-down" aria-hidden="true"></i>
-                            </button>
-                        </div>
-
-                        <div :id="`menu-children-${index}`" x-show="expandedMenus.has(item)" x-cloak>
-                            <template x-for="(subItem, subIndex) in (item.subMenus || [])" :key="subIndex">
-                                <div class="submenu-item">
-                                    <div class="menu-item-copy">
-                                        <strong :id="`submenu-title-${index}-${subIndex}`" x-text="subItem.title"></strong>
-                                        <div class="text-body-secondary small">
-                                            <code class="text-body-secondary" x-text="subItem.url"></code>
-                                            <span x-show="subItem.isOpenInNewTab"> &bull; @SharedLocalizer["Open in new tab"]</span>
-                                        </div>
-                                    </div>
-                                    <div class="dropdown admin-card-actions">
-                                        <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                                data-bs-toggle="dropdown" aria-expanded="false"
-                                                aria-label="@SharedLocalizer["Actions"]" :aria-describedby="`submenu-title-${index}-${subIndex}`">
-                                            <i class="bi-three-dots" aria-hidden="true"></i>
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end">
-                                            <li>
-                                                <button type="button" class="dropdown-item" x-on:click="openSubMenuItemModal(index, subIndex)">
-                                                    <i class="bi-pen me-2" aria-hidden="true"></i>@SharedLocalizer["Edit"]
-                                                </button>
-                                            </li>
-                                            <li>
-                                                <button type="button" class="dropdown-item text-danger" x-on:click="deleteSubMenuItem(index, subIndex)">
-                                                    <i class="bi-trash me-2" aria-hidden="true"></i>@SharedLocalizer["Delete"]
-                                                </button>
-                                            </li>
-                                        </ul>
-                                    </div>
+                            <div x-show="selected.childKey || parent.type === 'link'">
+                                <label class="form-label" for="menu-url">@SharedLocalizer["URL"]</label>
+                                <input type="text" id="menu-url" class="form-control" x-ref="itemUrl" x-model.trim="entry.url"
+                                       :required="!!selected.childKey || (parent.type === 'link' && !parent.legacyEmptyUrl)" placeholder="/page/about">
+                                <div class="form-check mt-2">
+                                    <input type="checkbox" id="menu-new-tab" class="form-check-input" x-model="entry.isOpenInNewTab">
+                                    <label class="form-check-label" for="menu-new-tab">@SharedLocalizer["Open in new tab"]</label>
                                 </div>
-                            </template>
-                            <div class="menu-add-submenu">
-                                <button type="button" class="btn btn-sm btn-outline-accent"
-                                        x-on:click="openSubMenuItemModal(index)">
-                                    <i class="bi-plus-circle" aria-hidden="true"></i> @SharedLocalizer["Add Sub Menu"]
+                            </div>
+                            <div x-show="!selected.childKey">
+                                <label class="form-label" for="menu-icon">@SharedLocalizer["Icon"]</label>
+                                <div class="input-group">
+                                    <span class="input-group-text menu-icon-preview" aria-hidden="true"><i :class="parent.icon"></i></span>
+                                    <input type="text" class="form-control" id="menu-icon" x-model.trim="parent.icon"
+                                           placeholder="bi-star" aria-describedby="menu-icon-help" autocomplete="off">
+                                </div>
+                                <div class="form-text" id="menu-icon-help">@SharedLocalizer["Bootstrap Icons class name"]</div>
+                            </div>
+                            <div class="menu-child-actions" x-show="!selected.childKey && parent.type === 'dropdown'">
+                                <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="addChild()">
+                                    <i class="bi-plus-lg" aria-hidden="true"></i> @SharedLocalizer["Add child link"]
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" x-show="canKeepOriginalLink" x-on:click="addChild(true)">
+                                    @SharedLocalizer["Keep original link as a child"]
+                                </button>
+                            </div>
+                            <div>
+                                <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="removeSelected()">
+                                    @SharedLocalizer["Remove item"]
                                 </button>
                             </div>
                         </div>
-                    </div>
-                </template>
+                    </template>
+                </section>
             </div>
 
-            <div x-show="!isLoading && settings.menus.length === 0" class="empty-state">
-                <i class="bi-menu-app empty-state-icon"></i>
-                <h5>@SharedLocalizer["No menu items"]</h5>
-                <p>@SharedLocalizer["Click 'Add Menu Item' to create your first menu."]</p>
-            </div>
-        </div>
-    </form>
-</div>
-
-<!-- Menu Item Modal -->
-<div class="modal fade" id="menuItemModal" x-ref="menuItemModal" tabindex="-1" aria-labelledby="menuItemModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="menuItemModalLabel"
-                    data-edit-title="@SharedLocalizer["Edit Menu Item"]"
-                    data-add-title="@SharedLocalizer["Add Menu Item"]"
-                    x-text="editingIndex !== null ? $el.dataset.editTitle : $el.dataset.addTitle"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="menu-item-form" x-on:submit.prevent="saveMenuItem()">
-                    <div class="mb-3">
-                        <label for="menu-title" class="form-label">@SharedLocalizer["Title"] *</label>
-                        <input type="text" class="form-control" id="menu-title" x-model="currentMenuItem.title" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="menu-url" class="form-label">@SharedLocalizer["URL"]</label>
-                        <input type="text" class="form-control" id="menu-url" x-model="currentMenuItem.url" placeholder="/page/about">
-                        <div class="form-text">@SharedLocalizer["Leave empty for dropdown menu with sub-items only"]</div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-8">
-                            <label for="menu-icon" class="form-label">@SharedLocalizer["Icon"]</label>
-                            <input type="text" class="form-control" id="menu-icon" x-model="currentMenuItem.icon" placeholder="bi-star">
-                            <div class="form-text">@SharedLocalizer["Bootstrap Icons class name"]</div>
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label">@SharedLocalizer["Preview"]</label>
-                            <div><i id="icon-preview" :class="currentMenuItem.icon || 'bi-star'"></i></div>
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-6">
-                            <label for="menu-order" class="form-label">@SharedLocalizer["Display Order"]</label>
-                            <input type="number" class="form-control" id="menu-order" x-model.number="currentMenuItem.displayOrder" min="1">
-                        </div>
-                        <div class="col-6">
-                            <div class="form-check form-switch mt-4">
-                                <input class="form-check-input" type="checkbox" id="menu-new-tab" x-model="currentMenuItem.isOpenInNewTab">
-                                <label class="form-check-label" for="menu-new-tab">
-                                    @SharedLocalizer["Open in new tab"]
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                <button type="button" class="btn btn-outline-accent" x-on:click="saveMenuItem()">@SharedLocalizer["Save"]</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Sub Menu Item Modal -->
-<div class="modal fade" id="subMenuItemModal" x-ref="subMenuItemModal" tabindex="-1" aria-labelledby="subMenuItemModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="subMenuItemModalLabel"
-                    data-edit-title="@SharedLocalizer["Edit Sub Menu Item"]"
-                    data-add-title="@SharedLocalizer["Add Sub Menu Item"]"
-                    x-text="editingSubIndex !== null ? $el.dataset.editTitle : $el.dataset.addTitle"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="sub-menu-item-form" x-on:submit.prevent="saveSubMenuItem()">
-                    <div class="mb-3">
-                        <label for="sub-menu-title" class="form-label">@SharedLocalizer["Title"] *</label>
-                        <input type="text" class="form-control" id="sub-menu-title" x-model="currentSubMenuItem.title" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="sub-menu-url" class="form-label">@SharedLocalizer["URL"] *</label>
-                        <input type="text" class="form-control" id="sub-menu-url" x-model="currentSubMenuItem.url" required placeholder="https://example.com">
-                    </div>
-                    
-                    <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="sub-menu-new-tab" x-model="currentSubMenuItem.isOpenInNewTab">
-                        <label class="form-check-label" for="sub-menu-new-tab">
-                            @SharedLocalizer["Open in new tab"]
-                        </label>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                <button type="button" class="btn btn-outline-accent" x-on:click="saveSubMenuItem()">@SharedLocalizer["Save"]</button>
+            <div class="menu-publish-bar">
+                <div class="menu-publish-status">
+                    <p role="status" class="mb-0">
+                        <span x-show="isPublishing">@SharedLocalizer["Publishing..."]</span>
+                        <span x-show="!isPublishing && !publicationUnconfirmed && dirty">@SharedLocalizer["Unpublished changes"]</span>
+                        <span x-show="!isPublishing && !publicationUnconfirmed && !dirty" class="text-body-secondary">@SharedLocalizer["Published"]</span>
+                    </p>
+                    <p role="alert" class="small text-danger mb-0" x-show="publishError" x-text="publishError"></p>
+                    <p class="small text-danger mb-0" x-show="jsonTooLong && !publishError">
+                        @SharedLocalizer["Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items."]
+                    </p>
+                </div>
+                <div class="menu-publish-actions">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="discardChanges()" :disabled="locked || (!dirty && !reloadOnDiscard)">
+                        @SharedLocalizer["Discard changes"]
+                    </button>
+                    <button type="button" class="btn btn-sm btn-accent" x-on:click="publish()" :disabled="locked || !dirty || publicationConflict">
+                        @SharedLocalizer["Publish changes"]
+                    </button>
+                </div>
             </div>
         </div>
     </div>

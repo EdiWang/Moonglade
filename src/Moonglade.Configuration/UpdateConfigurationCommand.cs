@@ -9,15 +9,25 @@ namespace Moonglade.Configuration;
 public record UpdateConfigurationCommand : ICommand<ConfigurationSaveResult>
 {
     public object Settings { get; }
+    internal string ExpectedMenuRevision { get; }
 
-    private UpdateConfigurationCommand(object settings) => Settings = settings;
+    private UpdateConfigurationCommand(object settings, string expectedMenuRevision = null)
+    {
+        Settings = settings;
+        ExpectedMenuRevision = expectedMenuRevision;
+    }
 
     public static UpdateConfigurationCommand Create<T>(T settings) where T : IBlogSettings<T>
     {
         ArgumentNullException.ThrowIfNull(settings);
         return new(settings);
     }
+
+    public static UpdateConfigurationCommand PublishMenu(CustomMenuSettings settings, string expectedRevision) =>
+        new(settings, expectedRevision);
 }
+
+public sealed class MenuRevisionConflictException : Exception;
 
 public class UpdateConfigurationCommandHandler(
     BlogDbContext db,
@@ -29,12 +39,13 @@ public class UpdateConfigurationCommandHandler(
         ICommandHandler<PatchConfigurationCommand, ConfigurationSaveResult>
 {
     public Task<ConfigurationSaveResult> HandleAsync(UpdateConfigurationCommand request, CancellationToken ct) =>
-        SaveAsync(request.Settings.GetType(), _ => request.Settings, ct);
+        SaveAsync(request.Settings.GetType(), _ => request.Settings, ct, request.ExpectedMenuRevision);
 
     public Task<ConfigurationSaveResult> HandleAsync(PatchConfigurationCommand request, CancellationToken ct) =>
         SaveAsync(request.SettingsType, request.Apply, ct);
 
-    private async Task<ConfigurationSaveResult> SaveAsync(Type settingsType, Func<object, object> replace, CancellationToken ct)
+    private async Task<ConfigurationSaveResult> SaveAsync(Type settingsType, Func<object, object> replace,
+        CancellationToken ct, string expectedMenuRevision = null)
     {
         var name = settingsType.Name;
         await gate.WaitAsync(ct);
@@ -46,6 +57,14 @@ public class UpdateConfigurationCommandHandler(
             var previous = property.GetValue(current);
             var settings = replace(previous);
             Validator.ValidateObject(settings, new ValidationContext(settings), true);
+
+            if (expectedMenuRevision is not null)
+            {
+                var currentMenuRevision = ((CustomMenuSettings)previous).GetRevision();
+                if (currentMenuRevision != expectedMenuRevision && currentMenuRevision != ((CustomMenuSettings)settings).GetRevision())
+                    throw new MenuRevisionConflictException();
+            }
+
             var result = SettingsChangeProjection.Compare(previous, settings);
 
             var candidate = current with { };
@@ -73,7 +92,7 @@ public class UpdateConfigurationCommandHandler(
             logger.LogInformation("Configuration updated successfully: {Name}", name);
             return result;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not MenuRevisionConflictException)
         {
             logger.LogError(ex, "Failed to update configuration {Name}", name);
             throw;

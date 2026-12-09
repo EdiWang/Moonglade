@@ -132,6 +132,46 @@ public partial class SettingsValidationHttpTests
         if (!valid) Assert.Empty(store.Commands.OfType<Moonglade.ActivityLog.CreateActivityLogCommand>());
     }
 
+    [Fact]
+    public async Task MenuPublication_PreservesLatestMenuOnConflictAndAcceptsAnIdenticalRetry()
+    {
+        using var store = new ConfigurationCommandRecorder();
+        var config = Defaults();
+        await using var app = await CreateApp(store, config);
+        using var client = app.GetTestClient();
+        var ct = TestContext.Current.CancellationToken;
+        const string route = "/api/settings/custom-menu";
+
+        using var initial = await client.GetAsync(route, ct);
+        Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        Assert.True(initial.Headers.CacheControl!.NoStore);
+        var revision = Assert.Single(initial.Headers.GetValues("X-Menu-Revision"));
+        var firstDraft = new CustomMenuSettingsJsonModel
+        {
+            IsEnabled = true,
+            MenuJson = """[{"title":"Published elsewhere","url":"/about","displayOrder":1}]""",
+            ExpectedRevision = revision
+        };
+        using var published = await client.PostAsJsonAsync(route, firstDraft, ct);
+        Assert.Equal(HttpStatusCode.NoContent, published.StatusCode);
+        var publishedRevision = Assert.Single(published.Headers.GetValues("X-Menu-Revision"));
+        Assert.NotEqual(revision, publishedRevision);
+
+        using var conflicted = await client.PostAsJsonAsync(route, new CustomMenuSettingsJsonModel
+        {
+            IsEnabled = false,
+            MenuJson = "[]",
+            ExpectedRevision = revision
+        }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, conflicted.StatusCode);
+        Assert.Equal("Published elsewhere", Assert.Single(config.Capture().CustomMenuSettings.Menus).Title);
+
+        using var identicalRetry = await client.PostAsJsonAsync(route, firstDraft, ct);
+        Assert.Equal(HttpStatusCode.NoContent, identicalRetry.StatusCode);
+        Assert.Equal(publishedRevision, Assert.Single(identicalRetry.Headers.GetValues("X-Menu-Revision")));
+        Assert.Single(store.Commands.OfType<Moonglade.ActivityLog.CreateActivityLogCommand>());
+    }
+
     [Theory]
     [InlineData("{}", 0, false, true, FeedType.Both)]
     [InlineData("""{"feedItemCount":0,"useFullContent":false}""", 0, false, true, FeedType.Both)]

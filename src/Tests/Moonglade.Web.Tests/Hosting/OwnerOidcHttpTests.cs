@@ -137,6 +137,53 @@ public partial class OwnerOidcHttpTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAndUnbind_RequireTheOwnersConfiguredCredential(bool withTotp)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = new SyntheticProvider();
+        await using var fixture = await LocalAccountHttpFixture.CreateAsync(oidcBackchannel: provider);
+        var owner = await SignInLocalAsync(fixture);
+        var revision = await SaveAsync(fixture);
+        using var challenge = await PostAsync(fixture, "Bind", revision);
+        using var callback = await fixture.SendAsync(HttpMethod.Get, provider.CallbackFor(challenge.Headers.Location!));
+        using var confirm = await PostAsync(fixture, "Confirm", revision);
+        Assert.Equal(HttpStatusCode.Redirect, confirm.StatusCode);
+        var bound = await fixture.Store.Db.OwnerOidc.AsNoTracking().SingleAsync(ct);
+
+        var secret = new LocalAccountTotpService().GenerateSecret();
+        if (withTotp)
+        {
+            var enrolled = await fixture.Store.Accounts.EnrollTotpAsync(owner.Id, owner.Revision, secret, LocalAccountPageFixture.Code(secret), ct);
+            Assert.NotNull(enrolled);
+            fixture.SetTicket(LocalAccountPrincipal.Create(enrolled, BlogAuthSchemas.Local), BlogAuthSchemas.Local);
+        }
+
+        var password = ("CurrentPassword", LocalAccountPageFixture.Password);
+        var code = ("AuthenticatorCode", LocalAccountPageFixture.Code(secret));
+        var wrongProof = withTotp ? password : code;
+        var rightProof = withTotp ? code : password;
+        var settings = new[] { ("DisplayName", "Renamed provider"), ("Authority", SyntheticProvider.Authority), ("ClientId", "site") };
+
+        using var rejectedSave = await PostAsync(fixture, "Save", bound.Revision, [.. settings, wrongProof]);
+        Assert.Equal(HttpStatusCode.OK, rejectedSave.StatusCode);
+        using var rejectedUnbind = await PostAsync(fixture, "Manage", bound.Revision, ("operation", "unbind"), wrongProof);
+        Assert.Equal(HttpStatusCode.OK, rejectedUnbind.StatusCode);
+        Assert.Equal(bound.Revision, (await fixture.Store.Db.OwnerOidc.AsNoTracking().SingleAsync(ct)).Revision);
+
+        using var saved = await PostAsync(fixture, "Save", bound.Revision, [.. settings, rightProof]);
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        var updated = await fixture.Store.Db.OwnerOidc.AsNoTracking().SingleAsync(ct);
+        Assert.Equal("Renamed provider", updated.DisplayName);
+        Assert.Equal(bound.SessionRevision, updated.SessionRevision);
+
+        using var unbound = await PostAsync(fixture, "Manage", updated.Revision, ("operation", "unbind"), rightProof);
+        Assert.Equal(HttpStatusCode.Redirect, unbound.StatusCode);
+        Assert.Null((await fixture.Store.Db.OwnerOidc.AsNoTracking().SingleAsync(ct)).Subject);
+    }
+
+    [Theory]
     [InlineData("http://example.com")]
     [InlineData("https://localhost")]
     [InlineData("https://169.254.169.254")]

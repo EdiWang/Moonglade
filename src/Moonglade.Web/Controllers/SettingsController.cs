@@ -202,7 +202,13 @@ public class SettingsController(
     }
 
     [HttpGet("custom-menu")]
-    public async Task<IActionResult> CustomMenu() => Ok(blogConfig.Capture().CustomMenuSettings);
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult CustomMenu()
+    {
+        var settings = blogConfig.Capture().CustomMenuSettings;
+        Response.Headers["X-Menu-Revision"] = settings.GetRevision();
+        return Ok(settings);
+    }
 
     [HttpPost("custom-menu")]
     public async Task<IActionResult> CustomMenu(CustomMenuSettingsJsonModel model)
@@ -231,7 +237,18 @@ public class SettingsController(
             Menus = menus
         };
 
-        return await UpdateSettingsAsync(settings);
+        try
+        {
+            var saved = await CommandMediator.SendAsync(
+                UpdateConfigurationCommand.PublishMenu(settings, model.ExpectedRevision), HttpContext.RequestAborted);
+            var result = await CompleteSettingsSaveAsync(saved);
+            Response.Headers["X-Menu-Revision"] = settings.GetRevision();
+            return result;
+        }
+        catch (MenuRevisionConflictException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, detail: "The custom menu has changed since it was loaded.");
+        }
     }
 
     private async Task<IActionResult> UpdateSettingsAsync<T>(T settings) where T : IBlogSettings<T>

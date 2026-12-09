@@ -31,7 +31,9 @@ public sealed class OwnerOidcModel(OwnerOidcStore store, OwnerAccountStore accou
     public OwnerOidcSettings? Settings { get; private set; }
     public PendingExternalAccount? Pending { get; private set; }
     public bool CanReuseProof { get; private set; }
+    public bool IsTotpEnabled { get; private set; }
     public bool RequireTotp { get; private set; }
+    public bool ReenterClientSecret { get; private set; }
     public bool Failed { get; private set; }
     public string CallbackUrl => $"{Request.Scheme}://{Request.Host}{Request.PathBase.Add(OidcBindingFlow.CallbackPath)}";
 
@@ -63,7 +65,8 @@ public sealed class OwnerOidcModel(OwnerOidcStore store, OwnerAccountStore accou
                 return await RejectAsync(ex.Message, preserveInput: true);
             }
         }
-        if (!await VerifyProofAsync()) return await RejectAsync("Verify your local password and applicable authenticator code.");
+        if (!await accounts.VerifyOidcChangeProofAsync(User, CurrentPassword, AuthenticatorCode, Ct))
+            return await RejectAsync("Identity verification failed. Try again.", preserveInput: true);
         try
         {
             var revision = await store.SaveAsync(OwnerId, Revision, DisplayName, Authority, ClientId, ClientSecret, Ct);
@@ -133,7 +136,15 @@ public sealed class OwnerOidcModel(OwnerOidcStore store, OwnerAccountStore accou
     {
         if (!ModelState.IsValid || Revision is not { } revision)
             return await RejectAsync("The provider settings changed. Reload the page and try again.");
-        if (!await VerifyProofAsync()) return await RejectAsync("Verify your local password and applicable authenticator code.");
+        if (operation == "unbind")
+        {
+            if (!await accounts.VerifyOidcChangeProofAsync(User, CurrentPassword, AuthenticatorCode, Ct))
+                return await RejectAsync("Identity verification failed. Try again.");
+        }
+        else if (!await accounts.VerifyManagementProofAsync(User, CurrentPassword, AuthenticatorCode, Ct))
+        {
+            return await RejectAsync("Verify your local password and applicable authenticator code.");
+        }
 
         try
         {
@@ -156,16 +167,20 @@ public sealed class OwnerOidcModel(OwnerOidcStore store, OwnerAccountStore accou
         }
     }
 
-    private Task<bool> VerifyProofAsync() => accounts.VerifyManagementProofAsync(User, CurrentPassword, AuthenticatorCode, Ct);
-
     private async Task<IActionResult> RejectAsync(string error, bool preserveInput = false)
     {
+        var submittedRevision = Revision;
         var input = (DisplayName, Authority, ClientId);
+        var hadClientSecret = !string.IsNullOrWhiteSpace(ClientSecret);
         ModelState.Clear();
         ModelState.AddModelError(string.Empty, localizer[error]);
         ClientSecret = CurrentPassword = AuthenticatorCode = null;
         await LoadAsync();
-        if (preserveInput && Settings is null) (DisplayName, Authority, ClientId) = input;
+        if (preserveInput && Revision == submittedRevision)
+        {
+            (DisplayName, Authority, ClientId) = input;
+            ReenterClientSecret = Settings is not null && hadClientSecret;
+        }
         return Page();
     }
 
@@ -176,7 +191,8 @@ public sealed class OwnerOidcModel(OwnerOidcStore store, OwnerAccountStore accou
         DisplayName = Settings?.DisplayName;
         Authority = Settings?.Authority;
         ClientId = Settings?.ClientId;
-        RequireTotp = authentication.Value.Totp.Required || (await accounts.ReadAsync(Ct))?.IsTotpEnabled == true;
+        IsTotpEnabled = (await accounts.ReadAsync(Ct))?.IsTotpEnabled == true;
+        RequireTotp = authentication.Value.Totp.Required || IsTotpEnabled;
         CanReuseProof = Settings is { AccountLabel: null } &&
             flow.Matches(User, Settings.Revision, flow.ReadSavedProof(HttpContext));
         Pending = await ReadPendingAsync(Settings);

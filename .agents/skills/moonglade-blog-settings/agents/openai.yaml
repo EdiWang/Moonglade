@@ -1,0 +1,4 @@
+interface:
+  display_name: "Moonglade Blog Settings"
+  short_description: "Change and verify persisted Moonglade settings"
+  default_prompt: "Use $moonglade-blog-settings to update the requested setting and verify its defaults, save behavior, and runtime effect."

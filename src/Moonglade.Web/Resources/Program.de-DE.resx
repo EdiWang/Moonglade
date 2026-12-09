@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>Ausgewählte löschen</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>Mehrfachauswahl</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>Beschreibung</value>
   </data>
@@ -1470,7 +1473,7 @@
   <data name="Delete {0} mentions?" xml:space="preserve">
     <value>{0} Erwähnungen löschen?</value>
   </data>
-  <data name="Delete tag" xml:space="preserve">
+  <data name="Delete Tag" xml:space="preserve">
     <value>Tag löschen</value>
   </data>
   <data name="Delete this mention?" xml:space="preserve">
@@ -2038,6 +2041,8 @@
     <value>Änderungen wecken den Zeitplaner. Bereits laufende Veröffentlichungen werden nicht abgebrochen.</value>
   </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>Konto-Authentifikator zurückgesetzt</value></data>
+  <data name="Account signed in" xml:space="preserve"><value>Konto angemeldet</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>Konto abgemeldet</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>Kontoprofil aktualisiert</value>
   </data>
@@ -2339,6 +2344,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>Die letzte Vorschau ist nicht mehr aktuell.</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>Menüeintrag durch Ziehen oder mit den Pfeiltasten verschieben</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>Widget zum Verschieben ziehen</value>
   </data>
@@ -2389,4 +2397,248 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>Konto für Mitwirkende deaktiviert</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>Konto für Mitwirkende aktiviert</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>Konto für Mitwirkende gelöscht</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>Die Identitätsprüfung ist fehlgeschlagen. Versuchen Sie es erneut.</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>Beiträge konnten nicht geladen werden.</value>
+  </data>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>Speichern Sie, um das Tag von den ausgewählten Beiträgen zu entfernen.</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>Tag von {0} entfernen</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>Mit diesem Tag sind keine Beiträge verknüpft.</value>
+  </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>Aktive Filter</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Genehmigen</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Genehmigt</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>Artikel</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>Artikel nicht verfügbar</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>Autor, Kommentar oder Artikel</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>Kommentardetails</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>Kommentarergebnisse</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>Kommentarstatus</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>Artikel konnten nicht geladen werden.</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>Kommentare konnten nicht geladen werden.</value>
+  </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>Weitere Kommentare konnten nicht geladen werden.</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>Artikel suchen</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>Erste Seite</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>Zu den Kommentardetails</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>Letzte Seite</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>Nächste Seite</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>Keine passenden Artikel</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>Noch keine Antworten</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>Öffnet in einem neuen Tab</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>Seitennavigation</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>Vorherige Seite</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>Filter entfernen</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>Antwortverlauf</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Erneut versuchen</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>Kommentare suchen</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>Einen Kommentar auswählen</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>Kommentar auswählen</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>Antwort senden</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>Besucherinformationen</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>Antwort schreiben</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>Diesen Kommentar und seine Antworten endgültig löschen?</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>Die ausgewählten Kommentare und alle zugehörigen Antworten endgültig löschen?</value>
+  </data>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>Ausgewählt ({0})</value>
+  </data>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>Alle geladenen Kommentare auswählen</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>Geben Sie diesen Kommentar frei, bevor Sie antworten.</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>Beim Senden dieser Antwort kann der Besucher per E-Mail benachrichtigt werden.</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>Antwort gespeichert.</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>Die Antwort wurde abgelehnt. Prüfen Sie vor einem erneuten Versuch den Kommentarstatus.</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>Es konnte nicht bestätigt werden, dass die Antwort gespeichert wurde. Sie können es gefahrlos erneut versuchen.</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>Antwort erneut senden</value>
+  </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>Ein Dropdownmenü öffnet seine untergeordneten Links. Diese werden nach Titel sortiert.</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>Fügen Sie jedem Dropdownmenü mindestens einen untergeordneten Link hinzu.</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>Untergeordneten Link hinzufügen</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>Eintrag hinzufügen</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>In einen Link umwandeln und die untergeordneten Links aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>Benutzerdefiniertes Menü leeren</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>Benutzerdefiniert</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>Benutzerdefiniertes Menü</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>Alle unveröffentlichten Menüänderungen verwerfen?</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>Dropdownmenü</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>{0} bearbeiten</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>Ursprünglichen Link als untergeordneten Link beibehalten</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Beschriftung</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>Die Menüdaten überschreiten das Limit von 1.024 Zeichen. Kürzen Sie Titel oder URLs oder entfernen Sie Einträge.</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>Die Menüeinstellungen konnten nicht geladen werden.</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>Mobil</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>Keine untergeordneten Links</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>Vorschauansicht</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>Die Veröffentlichung konnte nicht bestätigt werden. Ihr Entwurf bleibt erhalten.</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>Änderungen veröffentlichen</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>Wird veröffentlicht…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>Alle benutzerdefinierten Menüeinträge aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>Untergeordnete Links entfernen</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>Dieses Dropdownmenü und alle untergeordneten Links aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>Diesen Eintrag aus dem Entwurf entfernen?</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>Wählen Sie einen Menüeintrag aus oder fügen Sie einen hinzu.</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>Benutzerdefinierte Einträge anzeigen</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>Website-Navigation</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>Unveröffentlichte Änderungen</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>Menüeintrag ohne Titel</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>Bis zu {0} Einträge auf oberster Ebene</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>Besuchervorschau</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>Das veröffentlichte Menü wurde in einem anderen Tab geändert. Verwerfen Sie diesen Entwurf, um das aktuelle Menü zu laden.</value>
+  </data>
 </root>

@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>删除所选项</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>多选</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>描述</value>
   </data>
@@ -1470,7 +1473,7 @@
   <data name="Delete {0} mentions?" xml:space="preserve">
     <value>删除 {0} 条提及？</value>
   </data>
-  <data name="Delete tag" xml:space="preserve">
+  <data name="Delete Tag" xml:space="preserve">
     <value>删除标签</value>
   </data>
   <data name="Delete this mention?" xml:space="preserve">
@@ -2038,6 +2041,8 @@
     <value>更改会唤醒定时发布任务。已经开始的发布不会被取消。</value>
   </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>账户验证器已重置</value></data>
+  <data name="Account signed in" xml:space="preserve"><value>账号已登录</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>账号已登出</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>账户资料已更新</value>
   </data>
@@ -2339,6 +2344,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>上次预览并非最新内容。</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>拖动或使用方向键调整菜单项顺序</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>拖动以移动小工具</value>
   </data>
@@ -2389,4 +2397,248 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>已停用协同编辑账号</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>已启用协同编辑账号</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>已删除协同编辑账号</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>身份验证失败，请重试。</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>无法加载文章。</value>
+  </data>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>点击保存后，才会解除所选文章与此标签的关联。</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>从《{0}》移除标签</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>此标签未关联任何文章。</value>
+  </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>已应用的筛选条件</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>已批准</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>文章</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>文章不可访问</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>作者、评论或文章</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>评论详情</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>评论结果</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>评论状态</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>无法加载文章。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>无法加载评论。</value>
+  </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>无法加载更多评论。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>查找文章</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>第一页</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>转到评论详情</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最后一页</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>没有匹配的文章</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>暂无回复</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>在新标签页打开</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>分页导航</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>移除筛选条件</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>回复记录</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>搜索评论</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>请选择一条评论</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>选中评论</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>发送回复</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>访客信息</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>撰写回复</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>永久删除这条评论及其回复？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>永久删除选中的评论及其所有回复？</value>
+  </data>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>已选择（{0}）</value>
+  </data>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>选择全部已加载的评论</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>请先批准这条留言，再发送回复。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>发送回复时，可能会通过电子邮件通知访客。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>回复已保存。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>回复被拒绝，请确认留言状态后再试。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>无法确认回复是否已保存，你可以安全地重试。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>重新发送回复</value>
+  </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>下拉菜单用于展开子链接。子链接按标题排序。</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>请为每个下拉菜单添加至少一个子链接。</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>添加子链接</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>添加菜单项</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>转换为链接并从草稿中移除其子链接？</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>清空自定义菜单</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>自定义菜单</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>桌面端</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>放弃所有未发布的菜单更改？</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>下拉菜单</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>编辑 {0}</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>将原链接保留为子项</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>显示名称</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>菜单数据超过 1,024 字符的上限。请缩短标题或网址，或移除部分菜单项。</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>无法加载菜单设置。</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>移动端</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>导航</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>没有子链接</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>预览布局</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>无法确认发布结果。草稿已保留。</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>发布更改</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>正在发布…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>从草稿中移除所有自定义菜单项？</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>移除子链接</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>从草稿中移除此下拉菜单及其所有子链接？</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>从草稿中移除此菜单项？</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>请选择或添加要编辑的菜单项。</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>显示自定义菜单项</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>网站导航</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>有未发布的更改</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>未命名菜单项</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>最多 {0} 个顶级菜单项</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>访客预览</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>另一个标签页已发布菜单更改。请放弃当前草稿以加载最新菜单。</value>
+  </data>
 </root>

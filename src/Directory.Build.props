@@ -3,8 +3,8 @@
 		<Authors>Edi Wang</Authors>
 		<Company>edi.wang</Company>
 		<Copyright>(C) 2026 edi.wang@outlook.com</Copyright>
-		<AssemblyVersion>16.11.1</AssemblyVersion>
-		<FileVersion>16.11.1</FileVersion>
-		<Version>16.11.1</Version>
+		<AssemblyVersion>16.12.0</AssemblyVersion>
+		<FileVersion>16.12.0</FileVersion>
+		<Version>16.12.0</Version>
 	</PropertyGroup>
 </Project>

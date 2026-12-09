@@ -5,6 +5,8 @@ using Moonglade.Features.Tag;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
+#nullable enable
+
 namespace Moonglade.Web.Controllers;
 
 [Route("api/[controller]")]
@@ -34,6 +36,24 @@ public class TagsController(
         return Ok(list);
     }
 
+    [HttpGet("{id:int}/posts")]
+    public async Task<IActionResult> ListPosts([Range(1, int.MaxValue)] int id, CancellationToken ct)
+    {
+        var posts = await queryMediator.QueryAsync(new ListTagPostsQuery(id), ct);
+        var links = posts.Select(post => new TagPostLink(post.Id, post.Title, Url.Content(
+            string.IsNullOrEmpty(post.PublicRouteLink)
+                ? $"~/admin/post/preview/{post.Id}"
+                : $"~/post/{post.PublicRouteLink}")));
+        return Ok(links);
+    }
+
+    [HttpDelete("{id:int}/posts/{postId:guid}")]
+    public async Task<IActionResult> UnlinkPost([Range(1, int.MaxValue)] int id, Guid postId, CancellationToken ct)
+    {
+        await CommandMediator.SendAsync(new UnlinkTagPostCommand(id, postId), ct);
+        return NoContent();
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([Required][FromBody] string name)
     {
@@ -55,12 +75,23 @@ public class TagsController(
         var oc = await CommandMediator.SendAsync(new UpdateTagCommand(id, name));
         if (oc == OperationCode.ObjectNotFound) return NotFound();
 
-        await LogActivityAsync(
-            ActivityEvents.TagUpdated,
-            name,
-            ActivityLogDetails.Create(("TagId", id)),
-            targetId: id.ToString(CultureInfo.InvariantCulture));
+        await LogTagRenameAsync(id, name);
+        return NoContent();
+    }
 
+    [HttpPatch("{id:int}")]
+    public async Task<IActionResult> SaveEdit([Range(1, int.MaxValue)] int id, TagEditRequest request, CancellationToken ct)
+    {
+        if (request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
+        {
+            ModelState.AddModelError(nameof(request.Name), "Enter a tag name.");
+            return ValidationProblem(ModelState);
+        }
+
+        var oc = await CommandMediator.SendAsync(new UpdateTagCommand(id, request.Name, request.PostIdsToUnlink), ct);
+        if (oc == OperationCode.ObjectNotFound) return NotFound();
+
+        if (request.Name is { } name) await LogTagRenameAsync(id, name);
         return NoContent();
     }
 
@@ -78,4 +109,14 @@ public class TagsController(
 
         return NoContent();
     }
+
+    private Task LogTagRenameAsync(int id, string name) => LogActivityAsync(
+        ActivityEvents.TagUpdated,
+        name,
+        ActivityLogDetails.Create(("TagId", id)),
+        targetId: id.ToString(CultureInfo.InvariantCulture));
+
+    public sealed record TagEditRequest([MaxLength(32)] string? Name, [Required] Guid[] PostIdsToUnlink);
+
+    private sealed record TagPostLink(Guid Id, string Title, string Url);
 }

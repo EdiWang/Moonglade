@@ -9,6 +9,7 @@ import { createOffcanvas } from './admin.offcanvas.mjs';
 Alpine.data('mentionManager', () => withPagination(10, {
 mentions: [],
 isLoading: true,
+isMultiSelectEnabled: false,
 selectedIds: [],
 domainFilter: '',
 sourceTitleFilter: '',
@@ -33,6 +34,8 @@ async init() {
 
     async loadData() {
         this.isLoading = true;
+        if (!this.isMultiSelectEnabled) this.selectedIds = [];
+
         try {
             const params = new URLSearchParams({
                 pageIndex: this.currentPage,
@@ -88,19 +91,19 @@ async init() {
         return this.totalRows;
     },
 
-    deleteMention(mentionId) {
-        showDeleteConfirmModal(getLocalizedString('confirmDeleteMention'), async () => {
-            try {
-                await fetch2('/api/mention', 'DELETE', [mentionId]);
-                this.selectedIds = this.selectedIds.filter(id => id !== mentionId);
-                await this.loadData();
-                success(getLocalizedString('mentionDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
+    toggleMultiSelect() {
+        this.isMultiSelectEnabled = !this.isMultiSelectEnabled;
+        if (!this.isMultiSelectEnabled) this.selectedIds = [];
+    },
+
+    toggleMentionSelection(mentionId) {
+        if (this.selectedIds.includes(mentionId)) {
+            this.selectedIds = this.selectedIds.filter(id => id !== mentionId);
+        } else if (this.isMultiSelectEnabled) {
+            this.selectedIds = [...this.selectedIds, mentionId];
+        } else {
+            this.selectedIds = [mentionId];
+        }
     },
 
     deleteSelectedMentions() {
@@ -117,8 +120,10 @@ async init() {
                 await fetch2('/api/mention', 'DELETE', idsToDelete);
                 this.selectedIds = [];
                 await this.loadData();
-                const template = getLocalizedString('mentionsDeleted');
-                success(template.replace('{0}', count));
+                const message = count === 1
+                    ? getLocalizedString('mentionDeleted')
+                    : getLocalizedString('mentionsDeleted').replace('{0}', count);
+                success(message);
             } catch (err) {
                 error(err);
             } finally {

@@ -2,56 +2,38 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using System.Collections.Concurrent;
 
 namespace Moonglade.BackgroundServices.Tests;
 
-public class CannonServiceTests
+public class CannonServiceTests : IDisposable
 {
-    private readonly Mock<ILogger<CannonService>> _loggerMock;
-    private readonly Mock<IServiceScopeFactory> _scopeFactoryMock;
-    private readonly Mock<IServiceScope> _scopeMock;
-    private readonly Mock<IServiceProvider> _serviceProviderMock;
-
-    public CannonServiceTests()
-    {
-        _loggerMock = new Mock<ILogger<CannonService>>();
-        _scopeFactoryMock = new Mock<IServiceScopeFactory>();
-        _scopeMock = new Mock<IServiceScope>();
-        _serviceProviderMock = new Mock<IServiceProvider>();
-
-        _scopeFactoryMock.Setup(x => x.CreateScope()).Returns(_scopeMock.Object);
-        _scopeMock.Setup(x => x.ServiceProvider).Returns(_serviceProviderMock.Object);
-    }
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    private readonly Mock<ILogger<CannonService>> _logger = new();
+    private readonly ServiceProvider _services = new ServiceCollection()
+        .AddScoped(_ => new WorkItemScope())
+        .BuildServiceProvider();
 
     [Fact]
     public async Task FireAsync_WithException_LogsError()
     {
-        // Arrange
-        var service = new CannonService(_loggerMock.Object, _scopeFactoryMock.Object);
-        var testService = new Mock<ITestService>();
+        using var service = CreateService();
         var expectedException = new InvalidOperationException("Test exception");
+        var processed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.FireAsync<WorkItemScope>(_ => Task.FromException(expectedException));
+        service.FireAsync<WorkItemScope>(_ =>
+        {
+            processed.SetResult();
+            return Task.CompletedTask;
+        });
 
-        _serviceProviderMock.Setup(x => x.GetService(typeof(ITestService)))
-            .Returns(testService.Object);
+        await RunUntilAsync(service, processed.Task);
 
-        testService.Setup(x => x.DoWorkAsync())
-            .ThrowsAsync(expectedException);
-
-        // Act
-        service.FireAsync<ITestService>(async svc => await svc.DoWorkAsync());
-
-        using var cts = new CancellationTokenSource();
-        await service.StartAsync(cts.Token);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-        cts.Cancel();
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert
-        _loggerMock.Verify(
+        _logger.Verify(
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Error executing background work item")),
+                It.Is<It.IsAnyType>((v, _) => v != null && (v.ToString() ?? string.Empty).Contains("Error executing background work item")),
                 expectedException,
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -60,98 +42,51 @@ public class CannonServiceTests
     [Fact]
     public async Task FireAsync_WithExceptionAndHandler_CallsHandler()
     {
-        // Arrange
-        var service = new CannonService(_loggerMock.Object, _scopeFactoryMock.Object);
-        var testService = new Mock<ITestService>();
+        using var service = CreateService();
         var expectedException = new InvalidOperationException("Test exception");
-        Exception? caughtException = null;
+        var caught = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.FireAsync<WorkItemScope>(_ => Task.FromException(expectedException), caught.SetResult);
 
-        _serviceProviderMock.Setup(x => x.GetService(typeof(ITestService)))
-            .Returns(testService.Object);
+        await RunUntilAsync(service, caught.Task);
 
-        testService.Setup(x => x.DoWorkAsync())
-            .ThrowsAsync(expectedException);
-
-        // Act
-        service.FireAsync<ITestService>(
-            async svc => await svc.DoWorkAsync(),
-            handler: ex => caughtException = ex);
-
-        using var cts = new CancellationTokenSource();
-        await service.StartAsync(cts.Token);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-        cts.Cancel();
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert
-        Assert.NotNull(caughtException);
-        Assert.Same(expectedException, caughtException);
+        Assert.Same(expectedException, await caught.Task);
     }
 
     [Fact]
     public async Task FireAsync_MultipleWorkItems_ExecutesAllSequentially()
     {
-        // Arrange
-        var service = new CannonService(_loggerMock.Object, _scopeFactoryMock.Object);
-        var testService = new Mock<ITestService>();
-        var executionOrder = new List<int>();
+        using var service = CreateService();
+        var executionOrder = new ConcurrentQueue<int>();
+        var lastExecuted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        _serviceProviderMock.Setup(x => x.GetService(typeof(ITestService)))
-            .Returns(testService.Object);
-
-        testService.Setup(x => x.DoWorkAsync())
-            .Returns(Task.CompletedTask);
-
-        // Act
-        service.FireAsync<ITestService>(async svc =>
+        foreach (var item in new[] { 1, 2, 3 })
         {
-            executionOrder.Add(1);
-            await svc.DoWorkAsync();
-        });
+            service.FireAsync<WorkItemScope>(_ =>
+            {
+                executionOrder.Enqueue(item);
+                if (item == 3) lastExecuted.SetResult();
+                return Task.CompletedTask;
+            });
+        }
 
-        service.FireAsync<ITestService>(async svc =>
-        {
-            executionOrder.Add(2);
-            await svc.DoWorkAsync();
-        });
+        await RunUntilAsync(service, lastExecuted.Task);
 
-        service.FireAsync<ITestService>(async svc =>
-        {
-            executionOrder.Add(3);
-            await svc.DoWorkAsync();
-        });
-
-        using var cts = new CancellationTokenSource();
-        await service.StartAsync(cts.Token);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        cts.Cancel();
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert
-        Assert.Equal(3, executionOrder.Count);
-        Assert.Equal([1, 2, 3], executionOrder);
-        testService.Verify(x => x.DoWorkAsync(), Times.Exactly(3));
+        Assert.Equal([1, 2, 3], executionOrder.ToArray());
     }
 
     [Fact]
     public void FireAsync_WhenQueueIsFull_LogsWarningAndRejectsAdditionalWork()
     {
-        // Arrange
-        var service = new CannonService(
-            _loggerMock.Object,
-            _scopeFactoryMock.Object,
-            Options.Create(new CannonServiceOptions { QueueCapacity = 1 }));
+        using var service = CreateService(new CannonServiceOptions { QueueCapacity = 1 });
 
-        // Act
-        service.FireAsync<ITestService>(svc => svc.DoWorkAsync());
-        service.FireAsync<ITestService>(svc => svc.DoWorkAsync());
+        service.FireAsync<WorkItemScope>(_ => Task.CompletedTask);
+        service.FireAsync<WorkItemScope>(_ => Task.CompletedTask);
 
-        // Assert
-        _loggerMock.Verify(
+        _logger.Verify(
             x => x.Log(
                 LogLevel.Warning,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("queue is full or stopping")),
+                It.Is<It.IsAnyType>((v, _) => v != null && (v.ToString() ?? string.Empty).Contains("queue is full or stopping")),
                 null,
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -160,71 +95,96 @@ public class CannonServiceTests
     [Fact]
     public async Task StopAsync_CompletesQueueWriter_AndDrainsRemainingItems()
     {
-        // Arrange
-        var service = new CannonService(_loggerMock.Object, _scopeFactoryMock.Object);
-        var testService = new Mock<ITestService>();
-        var executedCount = 0;
+        var ct = TestContext.Current.CancellationToken;
+        using var service = CreateService();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pendingExecuted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lateWorkExecuted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.FireAsync<WorkItemScope>(async _ =>
+        {
+            firstStarted.SetResult();
+            await releaseFirst.Task;
+        });
+        service.FireAsync<WorkItemScope>(_ =>
+        {
+            pendingExecuted.SetResult();
+            return Task.CompletedTask;
+        });
 
-        _serviceProviderMock.Setup(x => x.GetService(typeof(ITestService)))
-            .Returns(testService.Object);
+        await service.StartAsync(ct);
+        Task? stopping = null;
+        try
+        {
+            await firstStarted.Task.WaitAsync(Timeout, ct);
 
-        testService.Setup(x => x.DoWorkAsync())
-            .Callback(() => executedCount++)
-            .Returns(Task.CompletedTask);
+            stopping = service.StopAsync(CancellationToken.None);
+            Assert.False(stopping.IsCompleted);
+            Assert.False(pendingExecuted.Task.IsCompleted);
+            service.FireAsync<WorkItemScope>(_ =>
+            {
+                lateWorkExecuted.SetResult();
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            releaseFirst.SetResult();
+            await (stopping ?? service.StopAsync(CancellationToken.None)).WaitAsync(Timeout, CancellationToken.None);
+        }
 
-        // Act
-        service.FireAsync<ITestService>(async svc => await svc.DoWorkAsync());
-        service.FireAsync<ITestService>(async svc => await svc.DoWorkAsync());
-
-        using var cts = new CancellationTokenSource();
-        await service.StartAsync(cts.Token);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-
-        // Stop should drain remaining items
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert
-        Assert.Equal(2, executedCount);
-        _loggerMock.Verify(
-            x => x.Log(
-                LogLevel.Information,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Draining remaining work items")),
-                null,
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
+        Assert.True(pendingExecuted.Task.IsCompletedSuccessfully);
+        Assert.False(lateWorkExecuted.Task.IsCompleted);
     }
 
     [Fact]
     public async Task FireAsync_CreatesNewScope_ForEachWorkItem()
     {
-        // Arrange
-        var service = new CannonService(_loggerMock.Object, _scopeFactoryMock.Object);
-        var testService = new Mock<ITestService>();
+        using var service = CreateService();
+        var first = new TaskCompletionSource<WorkItemScope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource<WorkItemScope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        foreach (var observed in new[] { first, second })
+        {
+            service.FireAsync<WorkItemScope>(scope =>
+            {
+                observed.SetResult(scope);
+                return Task.CompletedTask;
+            });
+        }
 
-        _serviceProviderMock.Setup(x => x.GetService(typeof(ITestService)))
-            .Returns(testService.Object);
+        await RunUntilAsync(service, Task.WhenAll(first.Task, second.Task));
 
-        testService.Setup(x => x.DoWorkAsync())
-            .Returns(Task.CompletedTask);
-
-        // Act
-        service.FireAsync<ITestService>(async svc => await svc.DoWorkAsync());
-        service.FireAsync<ITestService>(async svc => await svc.DoWorkAsync());
-
-        using var cts = new CancellationTokenSource();
-        await service.StartAsync(cts.Token);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-        cts.Cancel();
-        await service.StopAsync(CancellationToken.None);
-
-        // Assert
-        _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Exactly(2));
-        _scopeMock.Verify(x => x.Dispose(), Times.Exactly(2));
+        var firstScope = await first.Task;
+        var secondScope = await second.Task;
+        Assert.NotSame(firstScope, secondScope);
+        Assert.True(firstScope.IsDisposed);
+        Assert.True(secondScope.IsDisposed);
     }
 
-    public interface ITestService
+    private CannonService CreateService(CannonServiceOptions? options = null) =>
+        new(_logger.Object, _services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(options ?? new CannonServiceOptions()));
+
+    private static async Task RunUntilAsync(CannonService service, Task completed)
     {
-        Task DoWorkAsync();
+        var ct = TestContext.Current.CancellationToken;
+        await service.StartAsync(ct);
+        try
+        {
+            await completed.WaitAsync(Timeout, ct);
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None).WaitAsync(Timeout, CancellationToken.None);
+        }
+    }
+
+    public void Dispose() => _services.Dispose();
+
+    private sealed class WorkItemScope : IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
     }
 }

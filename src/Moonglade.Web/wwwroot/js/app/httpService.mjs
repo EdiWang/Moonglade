@@ -1,6 +1,6 @@
 ﻿const csrfFieldName = 'CSRF-TOKEN-MOONGLADE-FORM';
 
-export async function fetch2(uri, method, request) {
+export async function fetch2(uri, method, request, { includeStatus = false, rawResponse = false } = {}) {
     const csrfValue = document.querySelector(`input[name="${csrfFieldName}"]`)?.value;
     const response = await fetch(uri, {
         method,
@@ -14,8 +14,12 @@ export async function fetch2(uri, method, request) {
     });
 
     if (!response.ok) {
-        throw await buildErrorMessage(response);
+        const message = await buildErrorMessage(response);
+        if (includeStatus) throw Object.assign(new Error(message), { status: response.status });
+        throw message;
     }
+
+    if (rawResponse) return response;
 
     if (response.status === 204) {
         return;

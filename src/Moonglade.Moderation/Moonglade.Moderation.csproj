@@ -10,7 +10,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Edi.WordFilter" Version="3.3.0" />
+		<PackageReference Include="Edi.WordFilter" Version="3.3.1" />
 	</ItemGroup>
 
 </Project>

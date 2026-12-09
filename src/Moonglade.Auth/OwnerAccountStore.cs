@@ -175,6 +175,16 @@ public sealed class OwnerAccountStore(
                 : !options.Value.Totp.Required);
     }
 
+    public async Task<bool> VerifyOidcChangeProofAsync(
+        System.Security.Claims.ClaimsPrincipal principal, string? password, string? code, CancellationToken ct)
+    {
+        var account = await OwnerQuery().SingleOrDefaultAsync(ct);
+        return account is not null && LocalAccountPrincipal.Matches(principal, Snapshot(account))
+            && (account.TotpSecret is not null
+                ? totpService.VerifyCode(account.TotpSecret, code)
+                : !string.IsNullOrWhiteSpace(password) && PasswordMatches(account, password));
+    }
+
     private async Task<OwnerAccountSnapshot> SaveEmailAsync(
         BlogAccountEntity account, (string Email, string NormalizedEmail) address, CancellationToken ct)
     {

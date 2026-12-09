@@ -10,7 +10,11 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 ## Saving Blog Settings
 
-Switches and selections save immediately. Use **Save** for edits in **Change** dialogs and on the menu page. In script editors, **Clear** empties the editor and **Save** applies it.
+Switches and selections save immediately. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+
+On **Menus**, edit the custom items in a page-local draft. Drag a top-level item by its grip to reorder it, or focus the grip and press Up or Down. Dropdown links are listed by title. Turning off **Show custom items** hides them in the preview and keeps their configuration in the draft. The desktop and mobile previews also show the built-in Categories, Tags, and Archive entries.
+
+Select **Publish changes** to apply the entire draft to visitors. **Discard changes** restores the last confirmed publication. Removal and **Clear custom menu** affect the draft until it is published. If another tab has published a different menu, the editor keeps your draft and lets you discard it to load the latest publication. Check the public navigation if a publication could not be confirmed. The page keeps the draft so you can review or retry it.
 
 | Setting | When it takes effect |
 | --- | --- |
@@ -45,11 +49,19 @@ Data Protection stores keys in `DataProtectionKeys` (`data_protection_keys` on P
 
 Under **Account Settings → Third-party sign-in**, configure one public HTTPS OpenID Connect provider, register the site's `/signin-oidc` callback, and confirm the owner binding. Choose a provider that honors `prompt=login` for reauthentication on each sign-in. A bound identity can sign in as the owner. Unbinding the account or deleting the provider revokes its Moonglade sessions. Unbinding retains the provider configuration for binding another identity.
 
+When saving changes to an existing provider or unbinding its account, enter your authenticator code in the verification dialog. If you haven't enrolled an authenticator, enter your current password.
+
 Preserve the key table when backing up or restoring the database. It also holds the keys needed to decrypt the OIDC client secret under `Moonglade.OidcCredentials`. If the OIDC key is lost, save the client secret again in Account Settings. Restrict database and backup access and use encryption at rest to protect the stored keys.
 
 ## Comments
 
 Configure review, keyword moderation, and Markdown links at `/admin/settings/comment`. Links appear as Markdown text by default on public and admin pages and in new emails. Enabled links use URL validation and `rel="nofollow ugc noopener noreferrer"`.
+
+In `/admin/comments`, start in **All** or use **Unpublished** or **Approved** to narrow the list. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
+
+Select a comment and approve it before sending a reply. Approval and unpublishing save an activity entry with the state change. Unpublishing hides the comment and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission even after the comment is unpublished. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
+
+Open **Multi-select** to delete several comments from the current results page. Check the selection count and the confirmation before deleting. Deletion permanently removes the selected comments and their replies.
 
 | Host option | Default behavior |
 | --- | --- |

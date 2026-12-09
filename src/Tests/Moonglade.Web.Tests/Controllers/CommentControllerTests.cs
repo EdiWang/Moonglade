@@ -544,6 +544,32 @@ public class CommentControllerTests
     }
 
     [Fact]
+    public async Task List_InboxReturnsArticleLinkUnderTheApplicationPathBase()
+    {
+        var postId = Guid.NewGuid();
+        _queryMediator
+            .Setup(x => x.QueryAsync(It.IsAny<ListCommentsQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CommentDetailedItem
+            {
+                Id = Guid.NewGuid(), PostId = postId, PostTitle = "Public article",
+                PublicPostRoute = "2026/11/1/article", CommentContent = "Feedback", Replies = []
+            }]);
+        _queryMediator
+            .Setup(x => x.QueryAsync(It.IsAny<CountCommentStatusesQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CommentStatusCounts(2, 1));
+        var controller = CreateController(configureHttpContext: context => context.Request.PathBase = "/blog");
+
+        var result = await controller.List(1, 1, new CommentFilter { Inbox = true, IsApproved = false });
+        var response = System.Text.Json.JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(result).Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        var row = Assert.Single(response.GetProperty("items").EnumerateArray());
+        Assert.Equal(postId, row.GetProperty("postId").GetGuid());
+        Assert.Equal("/blog/post/2026/11/1/article", row.GetProperty("postUrl").GetString());
+        Assert.Equal(1, response.GetProperty("totalItemCount").GetInt32());
+        Assert.Equal(3, response.GetProperty("statusCounts").GetProperty("all").GetInt32());
+    }
+
+    [Fact]
     public async Task Reply_WhenReplyContentIsEmpty_ReturnsBadRequest()
     {
         var controller = CreateController();
@@ -583,7 +609,7 @@ public class CommentControllerTests
             ReplyTimeUtc = DateTime.UtcNow,
             RouteLink = "hello-post"
         };
-        _commandMediator.SetResult<ReplyCommentCommand, CommentReply>(reply);
+        _commandMediator.SetResult<ReplyCommentCommand, ReplyCommentResult>(new(ReplyCommentOutcome.Saved, reply));
         var controller = CreateController("admin", IPAddress.Parse("127.0.0.1"), "unit-test-agent");
 
         var result = await controller.Reply(commentId, "Thanks");
@@ -609,15 +635,18 @@ public class CommentControllerTests
             Times.Never);
     }
 
-    [Fact]
-    public async Task Reply_WhenReplyEmailEnabled_PublishesCommentReplyEvent()
+    [Theory]
+    [InlineData("reader@example.com", true, false)]
+    [InlineData("reader@example.com", true, true)]
+    [InlineData("", false, false)]
+    public async Task Reply_WhenReplyEmailEnabled_OnlyPublishesOnceForNewReplyWithRecipient(string email, bool expectRecipient, bool replay)
     {
         var commentId = Guid.NewGuid();
         var reply = new CommentReply
         {
             Id = Guid.NewGuid(),
             CommentId = commentId,
-            Email = "reader@example.com",
+            Email = email,
             CommentContent = "Original",
             Title = "Hello Post",
             ReplyContent = "Thanks",
@@ -626,14 +655,19 @@ public class CommentControllerTests
             RouteLink = "hello-post"
         };
         _blogConfig.Publish(_blogConfig.Capture() with { NotificationSettings = _blogConfig.Capture().NotificationSettings with { SendEmailOnCommentReply = true } });
-        _commandMediator.SetResult<ReplyCommentCommand, CommentReply>(reply);
+        _commandMediator.SetResult<ReplyCommentCommand, ReplyCommentResult>(new(
+            replay ? ReplyCommentOutcome.AlreadySaved : ReplyCommentOutcome.Saved, reply));
         using var requestAbortedSource = new CancellationTokenSource();
         var controller = CreateController(
             "admin",
             configureHttpContext: httpContext => httpContext.RequestAborted = requestAbortedSource.Token);
+        requestAbortedSource.Cancel();
 
-        await controller.Reply(commentId, "Thanks");
+        var result = await controller.Reply(commentId, "Thanks", reply.Id);
 
+        Assert.Same(reply, Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(reply.Id, _commandMediator.Single<ReplyCommentCommand>().ReplyId);
+        Assert.Equal(replay ? 0 : 1, _commandMediator.Commands.OfType<CreateActivityLogCommand>().Count());
         _eventMediator.Verify(
             x => x.PublishAsync(
                 It.Is<CommentReplyEvent>(e =>
@@ -643,22 +677,28 @@ public class CommentControllerTests
                     e.ReplyContentHtml == reply.ReplyContentHtml &&
                     e.PostLink == "https://blog.example.com/post/hello-post"),
                 It.IsAny<EventMediationSettings>(),
-                It.Is<CancellationToken>(ct => ct == requestAbortedSource.Token)),
-            Times.Once);
+                CancellationToken.None),
+            expectRecipient && !replay ? Times.Once() : Times.Never());
     }
 
-    [Fact]
-    public async Task Reply_WhenCommandThrowsArgumentException_ReturnsNotFound()
+    [Theory]
+    [InlineData(ReplyCommentOutcome.NotFound, 404)]
+    [InlineData(ReplyCommentOutcome.NotApproved, 409)]
+    [InlineData(ReplyCommentOutcome.ReplyIdConflict, 409)]
+    public async Task Reply_WhenRefused_DoesNotDispatchPostCommitEffects(ReplyCommentOutcome outcome, int status)
     {
         var commentId = Guid.NewGuid();
-        _commandMediator.SetException<ReplyCommentCommand>(new ArgumentException("missing"));
+        _blogConfig.Publish(_blogConfig.Capture() with { NotificationSettings = _blogConfig.Capture().NotificationSettings with { SendEmailOnCommentReply = true } });
+        _commandMediator.SetResult<ReplyCommentCommand, ReplyCommentResult>(new(outcome));
         var controller = CreateController();
 
         var result = await controller.Reply(commentId, "Thanks");
 
-        var notFoundResult = Assert.IsType<NotFoundObjectResult>(result);
-        Assert.Equal($"Comment with ID {commentId} not found.", notFoundResult.Value);
+        Assert.Equal(status, Assert.IsAssignableFrom<ObjectResult>(result).StatusCode);
         Assert.Empty(_commandMediator.Commands.OfType<CreateActivityLogCommand>());
+        _eventMediator.Verify(
+            x => x.PublishAsync(It.IsAny<IEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private CommentController CreateController(

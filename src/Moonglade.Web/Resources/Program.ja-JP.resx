@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>選択した項目を削除</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>複数選択</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>説明</value>
   </data>
@@ -1470,7 +1473,7 @@
   <data name="Delete {0} mentions?" xml:space="preserve">
     <value>{0} 件のメンションを削除しますか？</value>
   </data>
-  <data name="Delete tag" xml:space="preserve">
+  <data name="Delete Tag" xml:space="preserve">
     <value>タグを削除</value>
   </data>
   <data name="Delete this mention?" xml:space="preserve">
@@ -2038,6 +2041,8 @@
     <value>変更するとスケジューラーが起動します。すでに開始した公開処理は取り消されません。</value>
   </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>アカウントの認証アプリをリセットしました</value></data>
+  <data name="Account signed in" xml:space="preserve"><value>アカウントにサインインしました</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>アカウントからサインアウトしました</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>アカウントプロフィールを更新しました</value>
   </data>
@@ -2339,6 +2344,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>前回のプレビューは最新の内容ではありません。</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>ドラッグまたは矢印キーでメニュー項目を並べ替える</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>ドラッグしてウィジェットを移動</value>
   </data>
@@ -2389,4 +2397,248 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>共同編集者アカウントを無効にしました</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>共同編集者アカウントを有効にしました</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>共同編集者アカウントを削除しました</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>本人確認に失敗しました。もう一度お試しください。</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>記事を読み込めませんでした。</value>
+  </data>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>選択した記事からこのタグを外すには、保存してください。</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>「{0}」からタグを外す</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>このタグが付いた記事はありません。</value>
+  </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>適用中のフィルター</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>承認する</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>承認済み</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>記事</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>記事を表示できません</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>投稿者、コメント、記事</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>コメントの詳細</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>コメントの一覧</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>コメントの状態</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>記事を読み込めませんでした。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>コメントを読み込めませんでした。</value>
+  </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>追加のコメントを読み込めませんでした。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>記事を検索</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>最初のページ</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>コメントの詳細へ移動</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最後のページ</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>次のページ</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>一致する記事がありません</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>返信はまだありません</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>新しいタブで開きます</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>ページナビゲーション</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>前のページ</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>フィルターを解除</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>返信履歴</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>コメントを検索</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>コメントを選択してください</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>コメントを選択</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>返信を送信</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>訪問者情報</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>返信を書く</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>このコメントとその返信を完全に削除しますか？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>選択したコメントとそのすべての返信を完全に削除しますか？</value>
+  </data>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>選択件数（{0}）</value>
+  </data>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>読み込み済みのコメントをすべて選択</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>返信する前に、このコメントを承認してください。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>返信を送信すると、コメント投稿者にメールで通知される場合があります。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>返信を保存しました。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>返信は拒否されました。コメントの状態を確認してから再試行してください。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>返信が保存されたか確認できませんでした。安全に再試行できます。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>返信を再試行</value>
+  </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>ドロップダウンは子リンクを表示します。子リンクはタイトル順です。</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>各ドロップダウンに子リンクを少なくとも1つ追加してください。</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>子リンクを追加</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>項目を追加</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>リンクに変更し、子リンクを下書きから削除しますか？</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>カスタムメニューを空にする</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>カスタムメニュー</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>デスクトップ</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>未公開のメニュー変更をすべて破棄しますか？</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>ドロップダウン</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>{0} を編集</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>元のリンクを子リンクとして残す</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>表示名</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>メニューデータが1,024文字の上限を超えています。タイトルやURLを短くするか、項目を削除してください。</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>メニュー設定を読み込めませんでした。</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>モバイル</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>ナビゲーション</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>子リンクがありません</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>プレビューのレイアウト</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>公開を確認できませんでした。下書きは保持されています。</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>変更を公開</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>公開中…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>カスタムメニュー項目をすべて下書きから削除しますか？</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>子リンクを削除</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>このドロップダウンとすべての子リンクを下書きから削除しますか？</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>この項目を下書きから削除しますか？</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>編集するメニュー項目を選択または追加してください。</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>カスタム項目を表示</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>サイトナビゲーション</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>種類</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>未公開の変更</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>無題のメニュー項目</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>最上位の項目は最大 {0} 件</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>訪問者向けプレビュー</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>別のタブでメニューが公開されました。最新のメニューを読み込むには、この下書きを破棄してください。</value>
+  </data>
 </root>

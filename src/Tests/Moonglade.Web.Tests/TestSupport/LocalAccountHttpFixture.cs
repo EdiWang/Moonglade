@@ -94,7 +94,7 @@ internal sealed class LocalAccountHttpFixture : IAsyncDisposable
         builder.Services.AddSingleton<PostCacheInvalidator>();
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        builder.Services.AddBlogAuthentication(builder.Configuration);
+        builder.Services.AddMoongladeAuthentication(builder.Configuration);
         if (timeProvider is not null)
             builder.Services.Configure<CookieAuthenticationOptions>(BlogAuthSchemas.LocalAccountRememberedDevice,
                 options => options.TimeProvider = timeProvider);

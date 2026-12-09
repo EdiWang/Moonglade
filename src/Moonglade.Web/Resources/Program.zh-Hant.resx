@@ -291,6 +291,9 @@
   <data name="Delete selected" xml:space="preserve">
     <value>刪除已選取項目</value>
   </data>
+  <data name="Multi-select" xml:space="preserve">
+    <value>多選</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>描述</value>
   </data>
@@ -1470,7 +1473,7 @@
   <data name="Delete {0} mentions?" xml:space="preserve">
     <value>刪除 {0} 則提及？</value>
   </data>
-  <data name="Delete tag" xml:space="preserve">
+  <data name="Delete Tag" xml:space="preserve">
     <value>刪除標籤</value>
   </data>
   <data name="Delete this mention?" xml:space="preserve">
@@ -2038,6 +2041,8 @@
     <value>變更會喚醒定時發佈工作。已經開始的發佈不會被取消。</value>
   </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>帳戶驗證器已重設</value></data>
+  <data name="Account signed in" xml:space="preserve"><value>帳號已登入</value></data>
+  <data name="Account signed out" xml:space="preserve"><value>帳號已登出</value></data>
   <data name="Account profile updated" xml:space="preserve">
     <value>帳戶資料已更新</value>
   </data>
@@ -2339,6 +2344,9 @@
   <data name="The last preview is out of date." xml:space="preserve">
     <value>上次預覽並非最新內容。</value>
   </data>
+  <data name="Drag or use arrow keys to reorder menu item" xml:space="preserve">
+    <value>拖放或使用方向鍵調整選單項目的次序</value>
+  </data>
   <data name="Drag to move widget" xml:space="preserve">
     <value>拖放以移動小工具</value>
   </data>
@@ -2389,4 +2397,248 @@
   <data name="Collaborator account disabled" xml:space="preserve"><value>已停用協同編輯帳號</value></data>
   <data name="Collaborator account enabled" xml:space="preserve"><value>已啟用協同編輯帳號</value></data>
   <data name="Collaborator account deleted" xml:space="preserve"><value>已刪除協同編輯帳號</value></data>
+  <data name="Identity verification failed. Try again." xml:space="preserve"><value>身分驗證失敗，請再試一次。</value></data>
+  <data name="Could not load posts." xml:space="preserve">
+    <value>無法載入文章。</value>
+  </data>
+  <data name="Save to remove the selected posts from this tag." xml:space="preserve">
+    <value>按下儲存後，才會移除所選文章的這個標籤。</value>
+  </data>
+  <data name="Remove tag from {0}" xml:space="preserve">
+    <value>從《{0}》移除標籤</value>
+  </data>
+  <data name="No posts are linked to this tag." xml:space="preserve">
+    <value>此標籤未有關聯文章。</value>
+  </data>
+  <data name="Applied filters" xml:space="preserve">
+    <value>已套用的篩選條件</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>已批准</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>文章</value>
+  </data>
+  <data name="Article unavailable" xml:space="preserve">
+    <value>文章無法存取</value>
+  </data>
+  <data name="Author, comment, or article" xml:space="preserve">
+    <value>作者、留言或文章</value>
+  </data>
+  <data name="Comment details" xml:space="preserve">
+    <value>留言詳情</value>
+  </data>
+  <data name="Comment results" xml:space="preserve">
+    <value>留言結果</value>
+  </data>
+  <data name="Comment status" xml:space="preserve">
+    <value>留言狀態</value>
+  </data>
+  <data name="Could not load articles." xml:space="preserve">
+    <value>無法載入文章。</value>
+  </data>
+  <data name="Could not load comments." xml:space="preserve">
+    <value>無法載入留言。</value>
+  </data>
+  <data name="Could not load more comments." xml:space="preserve">
+    <value>無法載入更多留言。</value>
+  </data>
+  <data name="Find an article" xml:space="preserve">
+    <value>搜尋文章</value>
+  </data>
+  <data name="First page" xml:space="preserve">
+    <value>第一頁</value>
+  </data>
+  <data name="Go to comment details" xml:space="preserve">
+    <value>前往留言詳情</value>
+  </data>
+  <data name="Last page" xml:space="preserve">
+    <value>最後一頁</value>
+  </data>
+  <data name="Next page" xml:space="preserve">
+    <value>下一頁</value>
+  </data>
+  <data name="No matching articles" xml:space="preserve">
+    <value>沒有相符的文章</value>
+  </data>
+  <data name="No replies yet" xml:space="preserve">
+    <value>暫無回覆</value>
+  </data>
+  <data name="Opens in a new tab" xml:space="preserve">
+    <value>在新分頁開啟</value>
+  </data>
+  <data name="Page navigation" xml:space="preserve">
+    <value>分頁導覽</value>
+  </data>
+  <data name="Previous page" xml:space="preserve">
+    <value>上一頁</value>
+  </data>
+  <data name="Remove filter" xml:space="preserve">
+    <value>移除篩選條件</value>
+  </data>
+  <data name="Reply history" xml:space="preserve">
+    <value>回覆紀錄</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>重試</value>
+  </data>
+  <data name="Search comments" xml:space="preserve">
+    <value>搜尋留言</value>
+  </data>
+  <data name="Select a comment" xml:space="preserve">
+    <value>請選取一則留言</value>
+  </data>
+  <data name="Select comment" xml:space="preserve">
+    <value>選取留言</value>
+  </data>
+  <data name="Send reply" xml:space="preserve">
+    <value>傳送回覆</value>
+  </data>
+  <data name="Visitor information" xml:space="preserve">
+    <value>訪客資料</value>
+  </data>
+  <data name="Write a reply" xml:space="preserve">
+    <value>撰寫回覆</value>
+  </data>
+  <data name="Permanently delete this comment and its replies?" xml:space="preserve">
+    <value>永久刪除這則留言及其回覆？</value>
+  </data>
+  <data name="Permanently delete this selection and all of its replies?" xml:space="preserve">
+    <value>永久刪除已選取的留言及其所有回覆？</value>
+  </data>
+  <data name="Selected ({0})" xml:space="preserve">
+    <value>已選取（{0}）</value>
+  </data>
+  <data name="Select all loaded comments" xml:space="preserve">
+    <value>選取所有已載入的留言</value>
+  </data>
+  <data name="Approve this comment before replying." xml:space="preserve">
+    <value>請先核准這則留言，再傳送回覆。</value>
+  </data>
+  <data name="Sending this reply may notify the visitor by email." xml:space="preserve">
+    <value>傳送回覆時，可能會以電子郵件通知訪客。</value>
+  </data>
+  <data name="Reply saved." xml:space="preserve">
+    <value>回覆已儲存。</value>
+  </data>
+  <data name="Reply refused. Check the comment status before trying again." xml:space="preserve">
+    <value>回覆遭拒絕，請確認留言狀態後再試。</value>
+  </data>
+  <data name="Could not confirm that the reply was saved. You can safely retry." xml:space="preserve">
+    <value>無法確認回覆是否已儲存，你可以安全地重試。</value>
+  </data>
+  <data name="Retry reply" xml:space="preserve">
+    <value>重試傳送回覆</value>
+  </data>
+  <data name="A dropdown opens its child links. Child links are sorted by title." xml:space="preserve">
+    <value>下拉選單會展開子連結。子連結按標題排序。</value>
+  </data>
+  <data name="Add at least one child link to each dropdown." xml:space="preserve">
+    <value>請為每個下拉選單加入至少一個子連結。</value>
+  </data>
+  <data name="Add child link" xml:space="preserve">
+    <value>新增子連結</value>
+  </data>
+  <data name="Add item" xml:space="preserve">
+    <value>新增選單項目</value>
+  </data>
+  <data name="Change to a link and remove its child links from the draft?" xml:space="preserve">
+    <value>轉換為連結並從草稿移除其子連結？</value>
+  </data>
+  <data name="Clear custom menu" xml:space="preserve">
+    <value>清除自訂選單</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="Custom menu" xml:space="preserve">
+    <value>自訂選單</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>桌面版</value>
+  </data>
+  <data name="Discard all unpublished menu changes?" xml:space="preserve">
+    <value>捨棄所有未發佈的選單變更？</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>下拉選單</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>編輯 {0}</value>
+  </data>
+  <data name="Keep original link as a child" xml:space="preserve">
+    <value>將原有連結保留為子項目</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>顯示名稱</value>
+  </data>
+  <data name="Menu data exceeds the 1,024-character limit. Shorten some titles or URLs, or remove items." xml:space="preserve">
+    <value>選單資料超過 1,024 個字元的上限。請縮短標題或網址，或移除部分項目。</value>
+  </data>
+  <data name="Menu settings could not be loaded." xml:space="preserve">
+    <value>無法載入選單設定。</value>
+  </data>
+  <data name="Mobile" xml:space="preserve">
+    <value>流動版</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>導覽</value>
+  </data>
+  <data name="No child links" xml:space="preserve">
+    <value>沒有子連結</value>
+  </data>
+  <data name="Preview layout" xml:space="preserve">
+    <value>預覽版面</value>
+  </data>
+  <data name="Publication could not be confirmed. Your draft is kept." xml:space="preserve">
+    <value>無法確認發佈結果。草稿已保留。</value>
+  </data>
+  <data name="Publish changes" xml:space="preserve">
+    <value>發佈變更</value>
+  </data>
+  <data name="Publishing..." xml:space="preserve">
+    <value>正在發佈…</value>
+  </data>
+  <data name="Remove all custom menu items from the draft?" xml:space="preserve">
+    <value>從草稿移除所有自訂選單項目？</value>
+  </data>
+  <data name="Remove child links" xml:space="preserve">
+    <value>移除子連結</value>
+  </data>
+  <data name="Remove this dropdown and all its child links from the draft?" xml:space="preserve">
+    <value>從草稿移除此下拉選單及其所有子連結？</value>
+  </data>
+  <data name="Remove this item from the draft?" xml:space="preserve">
+    <value>從草稿移除此選單項目？</value>
+  </data>
+  <data name="Select or add a menu item to edit." xml:space="preserve">
+    <value>請選取或新增要編輯的選單項目。</value>
+  </data>
+  <data name="Show custom items" xml:space="preserve">
+    <value>顯示自訂選單項目</value>
+  </data>
+  <data name="Site navigation" xml:space="preserve">
+    <value>網站導覽</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>類型</value>
+  </data>
+  <data name="Unpublished changes" xml:space="preserve">
+    <value>有未發佈的變更</value>
+  </data>
+  <data name="Untitled menu item" xml:space="preserve">
+    <value>未命名選單項目</value>
+  </data>
+  <data name="Up to {0} top-level items" xml:space="preserve">
+    <value>最多 {0} 個頂層選單項目</value>
+  </data>
+  <data name="Visitor preview" xml:space="preserve">
+    <value>訪客預覽</value>
+  </data>
+  <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
+    <value>另一個分頁已發佈選單變更。請捨棄目前的草稿以載入最新選單。</value>
+  </data>
 </root>

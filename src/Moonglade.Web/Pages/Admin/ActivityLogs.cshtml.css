@@ -1,9 +1,8 @@
 .activity-log-layout {
     display: grid;
     height: 100%;
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 36%);
+    grid-template-columns: minmax(0, 1fr) 1rem var(--activity-log-detail-width, 350px);
     grid-template-rows: minmax(0, 1fr);
-    gap: 1rem;
 }
 
 .activity-log-list {
@@ -27,7 +26,10 @@
 }
 
 .admin-activity-table {
+    --activity-log-time-width: 224px;
+    --activity-log-actor-width: 208px;
     table-layout: fixed;
+    min-width: calc(var(--activity-log-time-width) + var(--activity-log-actor-width) + 10rem);
 }
 
 .admin-activity-table thead {
@@ -37,19 +39,20 @@
 }
 
 .activity-log-column-time {
-    width: 14rem;
-}
-
-.admin-activity-table time {
-    white-space: nowrap;
+    width: var(--activity-log-time-width);
 }
 
 .activity-log-column-actor {
-    width: 13rem;
+    width: var(--activity-log-actor-width);
 }
 
 .admin-activity-table tbody tr {
     cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.admin-activity-table tbody td {
+    padding-block: 8px;
 }
 
 .activity-log-select {
@@ -58,7 +61,41 @@
     overflow-wrap: anywhere;
 }
 
+.activity-log-resize-handle {
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+}
+
+.activity-log-resize-handle::before {
+    content: "";
+    width: 3px;
+    height: 2rem;
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--bs-body-color) 25%, var(--bs-body-bg));
+}
+
+.activity-log-resize-handle:hover::before {
+    background-color: var(--bs-emphasis-color);
+}
+
+.activity-log-column-resize-handle {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 1rem;
+}
+
+.activity-log-column-resize-handle::before {
+    width: 1px;
+    height: 1rem;
+}
+
 .activity-log-detail {
+    grid-column: 3;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;

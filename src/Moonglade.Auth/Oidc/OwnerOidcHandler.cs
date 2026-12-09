@@ -180,7 +180,7 @@ internal sealed class OwnerOidcHandler(
         {
             await Context.SignOutAsync(BlogAuthSchemas.LocalAccountSetup);
             await Context.SignOutAsync(BlogAuthSchemas.LocalAccountTwoFactor);
-            await Context.SignInAsync(BlogAuthSchemas.Local, LocalAccountPrincipal.Create(account, BlogAuthSchemas.Local, sessionRevision));
+            await Context.SignInNewSessionAsync(LocalAccountPrincipal.Create(account, BlogAuthSchemas.Local, sessionRevision));
             Response.Redirect(context.ReturnUri ?? Request.PathBase.Add("/admin"));
         }
         context.HandleResponse();

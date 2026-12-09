@@ -1,0 +1,4 @@
+interface:
+  display_name: "Moonglade Release Acceptance"
+  short_description: "Validate a Moonglade release in isolated hosts"
+  default_prompt: "Use $moonglade-release-acceptance to verify this release and report the evidence."

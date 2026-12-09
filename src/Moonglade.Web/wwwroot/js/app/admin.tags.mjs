@@ -2,23 +2,33 @@ import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
 import { getLocalizedString } from './utils.module.mjs';
-import { showDeleteConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
+import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 
 Alpine.data('tagManager', () => ({
-tags: [],
-isLoading: true,
-tagFilter: '',
-editCanvas: null,
-formData: {
-    displayName: ''
-},
-originalTagNames: {},
+    tags: [],
+    isLoading: true,
+    isSaving: false,
+    saveError: '',
+    tagFilter: '',
+    editCanvas: null,
+    editTrigger: null,
+    selectedTag: null,
+    tagName: '',
+    tagPosts: null,
+    postIdsToUnlink: [],
+    isLoadingPosts: false,
+    postsError: '',
+    postListRequest: 0,
 
-async init() {
-    this.editCanvas = createOffcanvas(this.$refs.editTagCanvas);
-    await this.loadTags();
-},
+    async init() {
+        const canvas = this.$refs.editTagCanvas;
+        this.editCanvas = createOffcanvas(canvas);
+        canvas.addEventListener('hide.bs.offcanvas', event => {
+            if (this.isSaving) event.preventDefault();
+        });
+        await this.loadTags();
+    },
 
     async loadTags() {
         this.isLoading = true;
@@ -36,7 +46,7 @@ async init() {
     },
 
     get sortedTags() {
-        return this.tags
+        return [...this.tags]
             .sort((a, b) => a.displayName.localeCompare(b.displayName));
     },
 
@@ -65,66 +75,135 @@ async init() {
     filterTagList(tagList) {
         if (!this.tagFilter) return tagList;
         const filterLower = this.tagFilter.toLowerCase();
-        return tagList.filter(t => 
+        return tagList.filter(t =>
             t.displayName.toLowerCase().includes(filterLower)
         );
     },
 
-    filterTags() {
-        // Reactive filtering handled by computed properties
+    initCreateTag(trigger) {
+        this.editTag(null, trigger);
     },
 
-    initCreateTag() {
-        this.formData = { displayName: '' };
-        this.editCanvas.show();
+    editTag(tag, trigger) {
+        this.editTrigger = trigger;
+        this.selectedTag = tag;
+        this.tagName = tag?.displayName ?? '';
+        this.saveError = '';
+        this.tagPosts = null;
+        this.postIdsToUnlink = [];
+        this.postsError = '';
+        this.isLoadingPosts = Boolean(tag);
+        const request = ++this.postListRequest;
+        this.editCanvas.show(trigger);
+        if (tag) this.loadTagPosts(tag, request);
     },
 
-    async updateTag(event, tagId) {
-        const newTagName = event.target.textContent.trim();
-        const originalTagName = this.originalTagNames[tagId] || 
-            this.tags.find(t => t.id === tagId)?.displayName || '';
+    async loadTagPosts(tag, request) {
+        try {
+            const posts = await fetch2(`/api/tags/${tag.id}/posts`, 'GET');
+            if (request !== this.postListRequest) return;
+            this.tagPosts = posts;
+            tag.postCount = posts.length;
+        } catch {
+            if (request === this.postListRequest) this.postsError = getLocalizedString('loadPostsError');
+        } finally {
+            if (request === this.postListRequest) this.isLoadingPosts = false;
+        }
+    },
 
-        if (newTagName === originalTagName || !newTagName) {
-            event.target.textContent = originalTagName;
+    unlinkPostLabel(title) {
+        return getLocalizedString('unlinkPostLabel').replace('{post}', () => title);
+    },
+
+    stageUnlink(post, button) {
+        if (this.isSaving) return;
+        if (document.activeElement === button) {
+            const row = button.closest('li');
+            const nextRow = row.nextElementSibling ?? row.previousElementSibling;
+            (nextRow?.querySelector('button') ?? this.$refs.tagPostsHeading).focus();
+        }
+        this.postIdsToUnlink.push(post.id);
+        this.tagPosts = this.tagPosts.filter(item => item.id !== post.id);
+    },
+
+    async confirmDelete() {
+        const tag = this.selectedTag;
+        const canvas = this.$refs.editTagCanvas;
+        if (!tag || this.isSaving || !canvas.classList.contains('show') || canvas.classList.contains('hiding')) return;
+
+        const modal = document.getElementById('adminSharedModal');
+        await new Promise(resolve => {
+            canvas.addEventListener('hidden.bs.offcanvas', resolve, { once: true });
+            this.editCanvas.hide();
+        });
+
+        let shown = false;
+        let confirmed = false;
+        const shouldDelete = await new Promise(resolve => {
+            modal.addEventListener('shown.bs.modal', () => {
+                shown = true;
+                modal.querySelector('.modal-footer [data-bs-dismiss="modal"]').focus();
+            }, { once: true });
+            modal.addEventListener('hidden.bs.modal', () => resolve(confirmed), { once: true });
+
+            showConfirmModal({
+                title: getLocalizedString('confirmDeleteTitle'),
+                body: escapeHtml(getLocalizedString('confirmDelete').replace('{tag}', () => tag.displayName)),
+                confirmText: getLocalizedString('delete'),
+                onConfirm: () => {
+                    if (!shown) return;
+                    confirmed = true;
+                    hideConfirmModal();
+                }
+            });
+        });
+
+        if (shouldDelete && await this.saveTag(`/api/tags/${tag.id}`, 'DELETE', 'tagDeleted')) {
+            this.$refs.tagFilter.focus();
             return;
         }
 
-        try {
-            await fetch2(`/api/tags/${tagId}`, 'PUT', newTagName);
-            this.originalTagNames[tagId] = newTagName;
-            await this.loadTags();
-            success(getLocalizedString('tagUpdated'));
-        } catch (err) {
-            event.target.textContent = originalTagName;
-            error(err);
-        }
-    },
-
-    async deleteTag(tagId, tagName) {
-        showDeleteConfirmModal(`Confirm to delete tag: <strong>${escapeHtml(tagName)}</strong>?`, async () => {
-            try {
-                await fetch2(`/api/tags/${tagId}`, 'DELETE');
-                hideConfirmModal();
-                await this.loadTags();
-                success(getLocalizedString('tagDeleted'));
-            } catch (err) {
-                error(err);
-            }
-        });
+        canvas.addEventListener('shown.bs.offcanvas', () => this.$refs.deleteTagButton.focus(), { once: true });
+        this.editCanvas.show(this.editTrigger);
     },
 
     async handleSubmit() {
-        const tagName = this.formData.displayName.trim();
-        if (!tagName) return;
+        const tagName = this.tagName.trim();
+        if (this.isSaving || !tagName) return;
 
-        try {
-            await fetch2('/api/tags', 'POST', tagName);
-            this.formData = { displayName: '' };
+        const tag = this.selectedTag;
+        if (tag && this.postIdsToUnlink.length) {
+            const edit = {
+                name: tagName === tag.displayName ? null : tagName,
+                postIdsToUnlink: this.postIdsToUnlink
+            };
+            if (await this.saveTag(`/api/tags/${tag.id}`, 'PATCH', 'tagUpdated', edit)) this.editCanvas.hide();
+            return;
+        }
+
+        if (tagName === tag?.displayName) {
             this.editCanvas.hide();
+            return;
+        }
+
+        const saved = await this.saveTag(tag ? `/api/tags/${tag.id}` : '/api/tags',
+            tag ? 'PUT' : 'POST', tag ? 'tagUpdated' : 'tagAdded', tagName);
+        if (saved) this.editCanvas.hide();
+    },
+
+    async saveTag(uri, method, messageKey, payload) {
+        this.isSaving = true;
+        this.saveError = '';
+        try {
+            await fetch2(uri, method, payload);
             await this.loadTags();
-            success(getLocalizedString('tagAdded'));
+            success(getLocalizedString(messageKey));
+            return true;
         } catch (err) {
-            error(err);
+            this.saveError = err.message ?? String(err);
+            return false;
+        } finally {
+            this.isSaving = false;
         }
     }
 }));

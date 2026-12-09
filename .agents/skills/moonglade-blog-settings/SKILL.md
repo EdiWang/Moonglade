@@ -1,0 +1,27 @@
+---
+name: moonglade-blog-settings
+description: Implement, review, or debug ordinary persisted blog settings in Moonglade. Use when adding or changing a setting's defaults, stored JSON, validation, admin save behavior, activity history, or effect on rendering, caches, or workers. Route host options, installation metadata, and account, avatar, or OIDC settings to their owning modules.
+---
+
+# Moonglade Blog Settings
+
+Run from the Moonglade repository root. Follow `AGENTS.md`. Read Configuration in `docs/agent-reference.md` first, then the Activity History, Caching and Side Effects, or Frontend and Localization sections relevant to the change. Use Saving Blog Settings in `docs/operations.md` for when settings take effect. Check `git status --short` before editing and at the end.
+
+## Model and legacy behavior
+
+1. Identify the settings group and its consumers. Ordinary groups are immutable `IBlogSettings<T>` types in `src/Moonglade.Configuration` with a `DefaultValue`. For a new group, wire it into both `BlogSettingsSnapshot` and `BlogConfig.Parse`. Keep Auth's dedicated stores, Setup's `SystemManifestSettings`, and host configuration in their existing owners.
+2. Define the behavior of fresh installs, legacy JSON with the field absent, and JSON with an explicit value. `FromJsonWithDefaults` fills omitted fields from the current defaults. Preserve valid explicit `false`, zero, null and empty collections where the model permits them. Keep valid partial JSON and its timestamp intact on load. Keep shared model validation for HTTP, internal writes, and startup. Preserve the startup sequence in `ConfigInitializer`: validate the manifest, repair missing or invalid ordinary groups as needed, then publish the prepared snapshot after required writes.
+3. Use the existing JSON compatibility path when it fully accounts for legacy records. If a schema change or an existing-data conversion is required, use the paired manual upgrade workflow in `moonglade-db-upgrade`.
+
+## Save and expose the setting
+
+- Trace the admin request through `src/Moonglade.Web/Controllers/SettingsController.cs` or the applicable entry point. Keep existing routes, admin authorization, antiforgery, validation errors and empty `204` success responses. Reuse the appropriate save pattern for the page: immediate field saves or an explicit Save for an edited group or draft. Follow the repo's Razor and localization guidance for changed labels and validation text.
+- Use `UpdateConfigurationCommand` for a full group replacement and `PatchConfigurationCommand` for explicitly editable fields. Build immutable replacements with `with`. Patch the latest group under the shared `ConfigurationWriteGate` so overlapping edits to other fields survive. Save before publishing the complete snapshot. Publish `ConfigurationChangedEvent` for changed persisted JSON after the commit, independently of request cancellation. Preserve timestamps for identical stored JSON and preserve observable failures.
+- Decide whether the field can appear in activity details independently of whether it can be edited. Use `ConfigurationSaveResult` and `SettingsAuditFields` for approved scalar old/new projections. For a new group saved through the admin settings API, verify its mapping in `CompleteSettingsSaveAsync` and its activity definition in `ActivityEvents`. Preserve structural equality for menus and the separate comparison of effective values. Suppress audit for an effective no-op, even when stored JSON normalizes. A restricted-only setting change keeps the settings event with an empty `Changes` array. Keep historical keys readable, preserve event-specific validation for writes and reads, and keep sensitive values out of audit and diagnostics.
+- Capture `IBlogConfig.Capture()` once per operation or render, sharing the snapshot through `BlogSettingsFilter` and `ViewData.CaptureSettings` in Razor. Follow the readers owned by the feature. For cached results, use the same captured inputs for the key and result, and check whether `ConfigurationChangedEventHandler` already refreshes the affected cache or wakes the relevant worker. Verify if the change affects the next request, a future enqueue or upload, or an existing worker's next attempt. Preserve commit, cache refresh, and audit ordering, including the difference between a surfaced cache error and an isolated audit failure.
+
+## Verify the affected paths
+
+Select the owning tests from `src/Tests/README.md`. Run `dotnet test --project src/Tests/Moonglade.Configuration.Tests/Moonglade.Configuration.Tests.csproj` for model, default, validation or save changes. Run `Moonglade.Setup.Tests` for initialization or repair work and `Moonglade.Web.Tests` for HTTP, audit or cache behavior, using the same `dotnet test --project` form. Run the affected consumer tests or Node behavior tests if those paths change. Check changed UI in a browser at the supported admin width of at least 1440 CSS pixels.
+
+Use representative legacy JSON, explicit nondefault values, invalid input, and full or partial saves as applicable. For a shared write-path change, check overlapping saves, effective no-ops, and failure before and after commit. Warm affected caches before changing a setting. For example, a subscription change should exercise omitted legacy fields, disabling and re-enabling without losing the selected format, and the relevant warm public feed and discovery routes. Report the verified compatibility, save and consumer behavior, document any changes to operator-visible behavior, and identify paths left unverified.

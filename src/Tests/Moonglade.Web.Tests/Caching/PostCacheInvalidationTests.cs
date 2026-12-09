@@ -53,6 +53,8 @@ public partial class PostCacheInvalidationTests
     [InlineData("category-delete")]
     [InlineData("tag-update")]
     [InlineData("tag-delete")]
+    [InlineData("tag-unlink")]
+    [InlineData("tag-save-unlinks")]
     public async Task SuccessfulWrite_InvalidatesAllPostCachesAndPreservesUnrelatedCaches(string operation)
     {
         using var environment = await TestEnvironment.CreateAsync();
@@ -92,6 +94,8 @@ public partial class PostCacheInvalidationTests
             "category-delete" => mediator.SendAsync(new DeleteCategoryCommand(environment.CategoryId), ct),
             "tag-update" => mediator.SendAsync(new UpdateTagCommand(environment.TagId, "updated"), ct),
             "tag-delete" => mediator.SendAsync(new DeleteTagCommand(environment.TagId), ct),
+            "tag-unlink" => mediator.SendAsync(new UnlinkTagPostCommand(environment.TagId, post.Id), ct),
+            "tag-save-unlinks" => mediator.SendAsync(new UpdateTagCommand(environment.TagId, null, [post.Id]), ct),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         await write;

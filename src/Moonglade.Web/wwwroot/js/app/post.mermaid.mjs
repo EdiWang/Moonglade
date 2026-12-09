@@ -10,16 +10,20 @@ function getMermaidTheme() {
 }
 
 export async function renderMermaid() {
-    const mermaid = globalThis.mermaid;
-    if (!mermaid) {
-        return;
-    }
-
     const codeBlocks = document.querySelectorAll(mermaidCodeBlockSelector);
     if (!codeBlocks.length) {
         return;
     }
 
+    await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = new URL('../3rd/mermaid.min.js', import.meta.url);
+        script.addEventListener('load', resolve, { once: true });
+        script.addEventListener('error', () => reject(new Error('Failed to load Mermaid.')), { once: true });
+        document.head.appendChild(script);
+    });
+
+    const mermaid = globalThis.mermaid;
     try {
         mermaid.initialize({
             startOnLoad: false,

@@ -1,0 +1,23 @@
+.tag-posts {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.tag-post-list {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .tag-post-unlink {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .tag-post-link:is(:hover, :focus-visible) + .tag-post-unlink,
+    .tag-post-unlink:is(:hover, :focus-visible) {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
