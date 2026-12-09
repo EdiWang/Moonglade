@@ -13,9 +13,9 @@
 	</ItemGroup>
 	<ItemGroup>
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-		<PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+		<PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
 		<PackageReference Include="LiteBus" Version="7.2.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
 	</ItemGroup>
     <ItemGroup>
       <ProjectReference Include="..\Moonglade.Utils\Moonglade.Utils.csproj" />
