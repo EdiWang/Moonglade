@@ -75,8 +75,8 @@ public class ScheduledPublicationRegistrationTests
         Assert.Equal(1, totalCount);
         Assert.Single(activity);
 
-        await Assert.ThrowsAsync<NoHandlerFoundException>(
-            () => events.PublishAsync(new TestAssemblyProbeEvent(), cancellationToken: ct));
+        var handlers = provider.GetRequiredService<ICompositionModel>().Handlers;
+        Assert.DoesNotContain(handlers, h => h.HandlerType.Assembly == typeof(TestAssemblyProbeEventHandler).Assembly);
     }
 }
 

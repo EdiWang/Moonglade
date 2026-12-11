@@ -130,29 +130,12 @@ public static class ServiceCollectionExtensions
         {
             liteBus.AddMessaging(_ => { });
 
-            liteBus.AddCommands(module =>
+            foreach (var assembly in assemblies)
             {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
-
-            liteBus.AddQueries(module =>
-            {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
-
-            liteBus.AddEvents(module =>
-            {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
+                liteBus.AddCommands(m => m.RegisterFromAssembly(assembly));
+                liteBus.AddQueries(m => m.RegisterFromAssembly(assembly));
+                liteBus.AddEvents(m => m.RegisterFromAssembly(assembly));
+            }
         });
 
         return services;
