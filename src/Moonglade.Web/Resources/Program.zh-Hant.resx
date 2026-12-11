@@ -765,6 +765,9 @@
   <data name="Center" xml:space="preserve">
     <value>置中</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>匯出 CSV</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>匯出</value>
   </data>

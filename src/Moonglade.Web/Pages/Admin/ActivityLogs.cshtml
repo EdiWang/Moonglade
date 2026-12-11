@@ -19,6 +19,11 @@
             </button>
         </div>
         <div class="admin-toolbar-group ms-auto">
+            <a :href="isLoading ? null : exportUrl" :class="{ disabled: isLoading || !exportUrl }"
+               class="btn btn-sm btn-outline-accent">
+                <i class="bi-download" aria-hidden="true"></i>
+                @SharedLocalizer["Export CSV"]
+            </a>
             <button type="button" x-on:click="openFilter()" class="btn btn-sm btn-outline-accent">
                 <i class="bi-funnel" aria-hidden="true"></i>
                 @SharedLocalizer["Filter"]

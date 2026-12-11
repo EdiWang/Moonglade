@@ -765,6 +765,9 @@
   <data name="Center" xml:space="preserve">
     <value>Zentrieren</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>Als CSV exportieren</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>Exportieren</value>
   </data>

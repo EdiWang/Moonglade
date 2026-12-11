@@ -68,7 +68,7 @@ public class CollaboratorAccessHttpTests
         ("GET", "/api/widgets"), ("POST", "/api/widgets/preview"), ("PUT", "/api/widgets"),
         ("POST", "/api/theme"), ("DELETE", "/api/theme/100"),
         ("GET", "/api/mention/list"), ("DELETE", "/api/mention"), ("DELETE", "/api/mention/clear"),
-        ("GET", "/api/activitylog/eventtypes"), ("GET", "/api/activitylog/list"),
+        ("GET", "/api/activitylog/eventtypes"), ("GET", "/api/activitylog/list"), ("GET", "/api/activitylog/export"),
         ("GET", "/api/activitylog/1/metadata"), ("DELETE", "/api/activitylog/clear"),
         ("GET", "/api/dataporting/export/posts"), ("GET", "/api/dataporting/export/pages"),
         ("GET", "/api/site-verification-files/list"), ("GET", $"/api/site-verification-files/{Id}"),

@@ -660,6 +660,9 @@
   <data name="Center" xml:space="preserve">
     <value>Centre</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>Exporter en CSV</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>Exporter</value>
   </data>

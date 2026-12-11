@@ -10,6 +10,7 @@ Alpine.data('activityLogManager', () => withPagination(10, {
     logs: [],
     eventTypeGroups: [],
     isLoading: true,
+    exportUrl: null,
     selectedEventKeys: [],
     startDate: '',
     endDate: '',
@@ -72,6 +73,11 @@ Alpine.data('activityLogManager', () => withPagination(10, {
             const data = await fetch2(`/api/activitylog/list?${params.toString()}`, 'GET');
             this.logs = data.items ?? [];
             this.totalRows = data.totalItemCount ?? 0;
+
+            // Export the filters that produced the displayed rows, even if the filter form has pending edits.
+            params.delete('pageIndex');
+            params.delete('pageSize');
+            this.exportUrl = '/api/activitylog/export' + (params.size ? `?${params}` : '');
 
             this.$nextTick(() => {
                 this.$refs.logTable.scrollTop = 0;

@@ -5,6 +5,7 @@ using LiteBus.Queries.Abstractions;
 using Microsoft.Extensions.Localization;
 using Moonglade.ActivityLog;
 using Moonglade.Data.Entities;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -44,6 +45,58 @@ public class ActivityLogController(
         if (pageSize < 1) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
 
+        ValidateFilters(eventKeys, startTimeUtc, endTimeUtc);
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var (logs, totalCount) = await queryMediator.QueryAsync(
+            new ListActivityLogsQuery(pageSize, pageIndex, eventKeys, startTimeUtc, endTimeUtc), HttpContext.RequestAborted);
+
+        var items = logs.Select(log => new ActivityLogListItem(
+            log.Id, log.EventKey, log.EventTimeUtc, log.ActorKind, Actor(log, localizer), Summary(log, localizer))).ToList();
+        return Ok(new PagedResult<ActivityLogListItem>(items, pageIndex, pageSize, totalCount));
+    }
+
+    [HttpGet("export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Export(
+        [FromQuery] string[]? eventKeys = null,
+        [FromQuery] DateTime? startTimeUtc = null,
+        [FromQuery] DateTime? endTimeUtc = null)
+    {
+        ValidateFilters(eventKeys, startTimeUtc, endTimeUtc);
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var ct = HttpContext.RequestAborted;
+        var logs = queryMediator.StreamAsync(new ExportActivityLogsQuery(eventKeys, startTimeUtc, endTimeUtc), ct);
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = "attachment; filename=activity-logs.csv";
+        await using var writer = new StreamWriter(Response.Body, Encoding.UTF8, leaveOpen: true) { NewLine = "\r\n" };
+        await writer.WriteLineAsync("ID,Time (UTC),Actor,Activity,Event Key,Actor Type,Account ID,Target,Target ID,IP Address,User Agent,Details".AsMemory(), ct);
+        await foreach (var log in logs)
+        {
+            var row = string.Join(',',
+                log.Id.ToString(CultureInfo.InvariantCulture), log.EventTimeUtc.ToString("O", CultureInfo.InvariantCulture),
+                CsvField(Actor(log)), CsvField(Summary(log)), log.EventKey, log.ActorKind.ToString(),
+                log.ActorAccountId?.ToString(), CsvField(log.TargetDisplayName), CsvField(log.TargetId),
+                CsvField(log.IpAddress), CsvField(log.UserAgent), CsvField(JsonSerializer.Serialize(log.Details)));
+            await writer.WriteLineAsync(row.AsMemory(), ct);
+        }
+        return new EmptyResult();
+    }
+
+    private static string CsvField(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+
+        // Quoting alone does not prevent spreadsheets from evaluating formulas.
+        var text = value.AsSpan().TrimStart();
+        if (text is ['=' or '+' or '-' or '@' or '＝' or '＋' or '－' or '＠', ..] || value[0] is '\t' or '\r' or '\n')
+            value = "'" + value;
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
+
+    private void ValidateFilters(string[]? eventKeys, DateTime? startTimeUtc, DateTime? endTimeUtc)
+    {
         if (Request.Query.ContainsKey("eventTypes"))
         {
             ModelState.AddModelError("eventTypes", "Use eventKeys to filter activity events.");
@@ -56,14 +109,6 @@ public class ActivityLogController(
         {
             ModelState.AddModelError(nameof(endTimeUtc), "End time must not precede start time.");
         }
-        if (!ModelState.IsValid) return ValidationProblem(ModelState);
-
-        var (logs, totalCount) = await queryMediator.QueryAsync(
-            new ListActivityLogsQuery(pageSize, pageIndex, eventKeys, startTimeUtc, endTimeUtc));
-
-        var items = logs.Select(log => new ActivityLogListItem(
-            log.Id, log.EventKey, log.EventTimeUtc, log.ActorKind, Actor(log), Summary(log))).ToList();
-        return Ok(new PagedResult<ActivityLogListItem>(items, pageIndex, pageSize, totalCount));
     }
 
     [HttpGet("{id:long}/metadata")]
@@ -77,7 +122,7 @@ public class ActivityLogController(
             change.Key, localizer[DetailLabel(change.Key)].Value, change.OldValue, change.NewValue)).ToList();
         return Ok(new ActivityLogDetail(
             log.Id, log.EventKey, localizer[ActivityEvents.Get(log.EventKey).Label].Value,
-            log.EventTimeUtc, log.ActorKind, Actor(log),
+            log.EventTimeUtc, log.ActorKind, Actor(log, localizer),
             log.TargetId, log.TargetDisplayName, log.IpAddress, log.UserAgent,
             log.Details.Where(field => field.Key != ActivityLogSettingChange.DetailsKey)
                 .Select(field => new ActivityLogDetailField(
@@ -98,18 +143,18 @@ public class ActivityLogController(
         return NoContent();
     }
 
-    private string Actor(ActivityLogItem log) => log.ActorKind switch
+    private static string Actor(ActivityLogItem log, IStringLocalizer? localizer = null)
     {
-        ActivityActorKind.System => localizer["System"].Value,
-        _ when !string.IsNullOrWhiteSpace(log.ActorDisplayName) => log.ActorDisplayName,
-        ActivityActorKind.Collaborator => localizer["Collaborator"].Value,
-        _ => localizer["Administrator"].Value
-    };
+        if (log.ActorKind != ActivityActorKind.System && !string.IsNullOrWhiteSpace(log.ActorDisplayName))
+            return log.ActorDisplayName;
+        var kind = log.ActorKind.ToString();
+        return localizer?[kind].Value ?? kind;
+    }
 
-    private string Summary(ActivityLogItem log)
+    private static string Summary(ActivityLogItem log, IStringLocalizer? localizer = null)
     {
         var definition = ActivityEvents.Get(log.EventKey);
-        var label = localizer[definition.Label].Value;
+        var label = localizer?[definition.Label].Value ?? definition.Label;
         if (definition.SettingKeys is not null) return label;
 
         var target = string.IsNullOrWhiteSpace(log.TargetDisplayName) ? log.TargetId : log.TargetDisplayName;

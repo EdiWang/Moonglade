@@ -53,6 +53,12 @@ When saving changes to an existing provider or unbinding its account, enter your
 
 Preserve the key table when backing up or restoring the database. It also holds the keys needed to decrypt the OIDC client secret under `Moonglade.OidcCredentials`. If the OIDC key is lost, save the client secret again in Account Settings. Restrict database and backup access and use encryption at rest to protect the stored keys.
 
+## Activity Log Export
+
+In **Activity Logs**, apply the event and date filters, then select **Export CSV**. The download includes all matching records across all pages, newest first. With no filters applied, it includes the entire history.
+
+The UTF-8 CSV uses English headers and activity descriptions, ISO 8601 UTC timestamps, and one row per event. The `Details` column contains JSON, including any recorded setting changes. Treat the file as private because it can include account IDs, IP addresses and user agents.
+
 ## Comments
 
 Configure review, keyword moderation, and Markdown links at `/admin/settings/comment`. Links appear as Markdown text by default on public and admin pages and in new emails. Enabled links use URL validation and `rel="nofollow ugc noopener noreferrer"`.

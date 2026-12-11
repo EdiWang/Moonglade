@@ -765,6 +765,9 @@
   <data name="Center" xml:space="preserve">
     <value>センター</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>CSV をエクスポート</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>輸出</value>
   </data>

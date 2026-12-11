@@ -193,6 +193,16 @@ test('activityLogManager clear confirmation flow', async t => {
         assert.equal(manager.isLoading, false);
         assert.deepEqual(dateCalls, [['2026-03-01', false], ['2026-03-02', true]]);
         assert.deepEqual(events, ['format']);
+
+        manager.selectedEventKeys = [];
+        manager.startDate = '';
+        manager.endDate = '';
+        const download = new URL(manager.exportUrl, 'https://blog.example.invalid');
+        assert.equal(download.pathname, '/api/activitylog/export');
+        assert.deepEqual([...download.searchParams], [
+            ['eventKeys', 'post.created'], ['eventKeys', 'account.authenticator.reset'],
+            ['startTimeUtc', '2026-03-01T00:00:00.000Z'], ['endTimeUtc', '2026-03-02T23:59:59.9999999Z']
+        ]);
     });
 
     await t.test('key toggling filter reset and page changes preserve exact active filters', async t => {
@@ -225,10 +235,12 @@ test('activityLogManager clear confirmation flow', async t => {
         assert.equal(manager.currentPage, 1);
         await manager.goToPage(2);
         assert.equal(manager.currentPage, 2);
+        assert.equal(manager.exportUrl, '/api/activitylog/export?eventKeys=post.created');
         manager.startDate = '2026-01-01';
         manager.endDate = '2026-01-02';
         assert.equal(manager.activeFilterCount, 3);
         await manager.clearFilter();
+        assert.equal(manager.exportUrl, '/api/activitylog/export');
         assert.deepEqual(calls, [{ page: '1', keys: ['post.created'] }, { page: '2', keys: ['post.created'] }, { page: '1', keys: [] }]);
         assert.equal(manager.currentPage, 1);
         assert.equal(manager.startDate, '');

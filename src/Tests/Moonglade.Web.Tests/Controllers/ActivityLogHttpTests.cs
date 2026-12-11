@@ -244,19 +244,87 @@ public partial class ActivityLogHttpTests
     [InlineData("eventTypes=205", "eventTypes")]
     [InlineData("eventTypes=205&eventKeys=post.created", "eventTypes")]
     [InlineData("startTimeUtc=2026-02-02T00%3A00%3A00Z&endTimeUtc=2026-02-01T00%3A00%3A00Z", "endTimeUtc")]
-    public async Task List_InvalidOrObsoleteFilters_Return400ValidationProblemWithoutMutation(string query, string field)
+    public async Task ListAndExport_InvalidOrObsoleteFilters_Return400ValidationProblemWithoutMutation(string query, string field)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(ct: ct);
         using var client = fixture.App.GetTestClient();
         client.DefaultRequestHeaders.Add("X-B1-User", "admin");
-        using var response = await client.GetAsync("/api/activitylog/list?" + query, ct);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
-        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        Assert.Equal(400, problem.RootElement.GetProperty("status").GetInt32());
-        Assert.NotEmpty(problem.RootElement.GetProperty("errors").GetProperty(field).EnumerateArray());
+        foreach (var endpoint in new[] { "list", "export" })
+        {
+            using var response = await client.GetAsync($"/api/activitylog/{endpoint}?{query}", ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+            using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            Assert.Equal(400, problem.RootElement.GetProperty("status").GetInt32());
+            Assert.NotEmpty(problem.RootElement.GetProperty("errors").GetProperty(field).EnumerateArray());
+        }
         Assert.Equal(3, (await fixture.Store.ReadLogsAsync(ct)).Count);
+    }
+
+    [Fact]
+    public async Task Export_UsesInclusiveFiltersAndDescendingOrderAcrossAllPages()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(1005, ct);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        // The last two matches straddle a batch boundary with the same timestamp.
+        var start = new DateTime(2026, 1, 1, 12, 2, 0, DateTimeKind.Utc);
+        await db.ActivityLog.Where(e => e.Id == 5).ExecuteUpdateAsync(s => s.SetProperty(e => e.EventTimeUtc, start), ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("zh-Hans");
+
+        using var response = await client.GetAsync("/api/activitylog/export?pageIndex=3&pageSize=10" +
+            "&eventKeys=post.created&eventKeys=post.updated&startTimeUtc=2026-01-01T12:02:00Z&endTimeUtc=2026-01-02T04:42:00Z", ct);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("text/csv", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType.CharSet);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal("activity-logs.csv", response.Content.Headers.ContentDisposition.FileName);
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        var lines = (await response.Content.ReadAsStringAsync(ct)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("ID,Time (UTC),Actor,Activity,Event Key,Actor Type,Account ID,Target,Target ID,IP Address,User Agent,Details", lines[0]);
+        Assert.Equal(Enumerable.Range(1, 501).Reverse().Select(i => 2 * i + 1),
+            lines.Skip(1).Select(line => int.Parse(line.Split(',')[0], CultureInfo.InvariantCulture)));
+        Assert.StartsWith("1003,2026-01-02T04:42:00.0000000Z,\"historical-admin\",\"Post created: Historical target 1002\",", lines[1]);
+        Assert.EndsWith("post.created,Administrator,,\"Historical target 2\",\"snapshot-2\",\"192.0.2.10\",\"historical-agent\",\"{}\"", lines[^1]);
+
+        var empty = await client.GetStringAsync("/api/activitylog/export?eventKeys=post.updated", ct);
+        Assert.Equal(lines[0] + "\r\n", empty);
+    }
+
+    [Fact]
+    public async Task Export_QuotesUntrustedTextAndPreservesValidatedChangesAndActorPrivacy()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        db.AddRange(new ActivityLogEntity
+        {
+            EventKey = ActivityEvents.PostPublished, EventTimeUtc = time, ActorKind = ActivityActorKind.System,
+            ActorDisplayName = "hidden", UserAgent = "hidden", IpAddress = "hidden",
+            TargetDisplayName = "Title, \"quoted\"\r\n下一行"
+        }, new ActivityLogEntity
+        {
+            EventKey = ActivityEvents.SettingsGeneralUpdated, EventTimeUtc = time,
+            ActorKind = ActivityActorKind.Administrator, ActorAccountId = ActivityLogHttpFixture.OwnerId,
+            ActorDisplayName = "=1+1", UserAgent = " @example",
+            Details = """{"Changes":[{"Key":"SiteTitle","OldValue":null,"NewValue":"Title"}]}"""
+        });
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr-FR");
+        var csv = await client.GetStringAsync("/api/activitylog/export", ct);
+
+        Assert.Contains($"\"'=1+1\",\"General settings updated\",{ActivityEvents.SettingsGeneralUpdated},Administrator,{ActivityLogHttpFixture.OwnerId},", csv);
+        Assert.Contains("\"' @example\",\"{\"\"Changes\"\":[{\"\"Key\"\":\"\"SiteTitle\"\",\"\"OldValue\"\":null,\"\"NewValue\"\":\"\"Title\"\"}]}\"", csv);
+        Assert.EndsWith("\"System\",\"Post published: Title, \"\"quoted\"\"\r\n下一行\",post.published,System,,\"Title, \"\"quoted\"\"\r\n下一行\",,,,\"{}\"\r\n", csv);
+        Assert.DoesNotContain("hidden", csv);
     }
 
     [Theory]
