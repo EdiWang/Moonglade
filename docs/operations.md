@@ -20,9 +20,11 @@ Use **New Post** to start writing or **Resume draft** to open one of the three m
 
 Recorded views include historical counts for posts that are no longer public. A hollow circle marks a day without a record. A short line marks a recorded zero. When either period has gaps, the Dashboard shows the number of days with records for each period and omits the difference. A dash in a total means there were no records for that interval.
 
+**Popular posts** and **Outdated posts** use the same complete UTC days as the chart. Each list shows up to five currently published posts with positive recorded views in that period. The outdated list ranks only posts marked **Outdated**. A post can appear on both lists. Ties favor the most recently published post, then the lower post ID. The site total includes more than these lists and may include historical views of posts no longer public. Select a title to read the article in a new tab or use the pencil button to edit it.
+
 **Calendar totals** stay fixed when you switch periods. Yesterday is a complete UTC day. The week starts on Monday. This week, month and year include today's recorded views through the time the Dashboard loaded.
 
-Under **Recently published**, **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides the chart and view metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
+Under **Recently published**, **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides the chart, rankings and view metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
 
 ## Saving Blog Settings
 

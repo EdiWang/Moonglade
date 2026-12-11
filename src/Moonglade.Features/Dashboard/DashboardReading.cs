@@ -45,6 +45,8 @@ public record DashboardPeriod(DateOnly StartUtc, DateOnly EndExclusiveUtc, int R
 
 public record DashboardTrend(DashboardPeriod Current, DashboardPeriod Previous, IReadOnlyList<DashboardDay> Daily)
 {
+    public IReadOnlyList<DashboardRankedPost> Popular { get; init; } = [];
+    public IReadOnlyList<DashboardRankedPost> Outdated { get; init; } = [];
     public int Days => Daily.Count;
     public long? Change => Current.RecordedDays == Days && Previous.RecordedDays == Days
         ? Current.Total - Previous.Total

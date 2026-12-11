@@ -26,13 +26,15 @@ test('the schedule countdown uses the UTC instant and stops at the scheduled tim
     assert.equal(countdown.textContent, 'Due');
 });
 
-test('period changes preserve the current route and display exactly one matching range', async () => {
+test('period changes preserve the current route and switch the chart and rankings together', async () => {
     const buttons = [7, 28, 90].map(days => Object.assign(new EventTarget(), {
         dataset: { days: String(days) },
         setAttribute(key, value) { this[key] = value; },
         classList: { toggle() {} }
     }));
-    const periods = buttons.map(button => ({ dataset: { period: button.dataset.days } }));
+    const periods = buttons.flatMap(button => ['trend', 'rankings'].map(section => ({
+        section, dataset: { period: button.dataset.days }
+    })));
     const reading = {
         querySelectorAll: selector => ({ '[data-days]': buttons, '[data-period]': periods, '.reading-bars': [] })[selector]
     };
@@ -56,7 +58,9 @@ test('period changes preserve the current route and display exactly one matching
         buttons[index].dispatchEvent(new Event('click'));
         const selected = buttons[index].dataset.days;
         assert.equal(window.location.href, `https://example.test/blog/admin/dashboard?culture=de-DE&days=${selected}#reading`);
-        assert.deepEqual(periods.filter(p => !p.hidden), [periods[index]]);
+        const visible = periods.filter(p => !p.hidden);
+        assert.deepEqual(visible.map(p => p.section), ['trend', 'rankings']);
+        assert.ok(visible.every(p => p.dataset.period === selected));
         assert.deepEqual(buttons.filter(b => b['aria-pressed'] === 'true'), [buttons[index]]);
     }
 });

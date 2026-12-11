@@ -2782,4 +2782,16 @@
   <data name="Calendar totals" xml:space="preserve">
     <value>暦別の合計</value>
   </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>人気記事</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>古い情報を含む記事</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>{0} 日間の閲覧数</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>この期間に閲覧数が記録された該当記事はありません。</value>
+  </data>
 </root>

@@ -40,9 +40,13 @@ public class DashboardTests
         db.Post.Add(new PostEntity
         {
             Id = id, Title = "Example", Slug = "example", RouteLink = "2026/1/31/example",
-            PostStatus = PostStatus.Published, PubDateUtc = date, CreateTimeUtc = date
+            PostStatus = PostStatus.Published, PubDateUtc = date, CreateTimeUtc = date, IsOutdated = true
         });
         db.PostView.Add(new PostViewEntity { PostId = id, ViewCount = 42, BeginTimeUtc = date });
+        db.PostViewDaily.Add(new PostViewDailyEntity
+        {
+            PostId = id, ViewDateUtc = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), ViewCount = 3
+        });
         var withdrawn = new CommentEntity
         {
             Id = Guid.NewGuid(), PostId = id, CommentContent = "Withdrawn", CreateTimeUtc = date, IsApproved = true,
@@ -70,6 +74,14 @@ public class DashboardTests
 
         Assert.Equal(expectedDays, model.SelectedDays);
         Assert.Equal(views, model.Stats.Reading is not null);
+        if (views)
+        {
+            var trend = model.Stats.Reading.Trends.Single(t => t.Days == model.SelectedDays);
+            var ranked = Assert.Single(trend.Popular);
+            Assert.Equal(ranked, Assert.Single(trend.Outdated));
+            Assert.Equal(3, ranked.Views);
+            Assert.Equal("/blog/post/2026/1/31/example", model.GetPublicUrl(ranked.Post));
+        }
         var post = Assert.Single(model.Stats.RecentPublishedPosts);
         Assert.Equal(views ? 42 : null, post.TotalViews);
         var builtIn = comments && provider == CommentProvider.BuiltIn;

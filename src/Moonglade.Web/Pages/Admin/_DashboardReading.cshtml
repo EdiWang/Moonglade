@@ -117,3 +117,64 @@
         </dl>
     </div>
 </div>
+
+@foreach (var trend in reading.Trends)
+{
+    <div data-period="@trend.Days" hidden="@(trend.Days != Model.SelectedDays)">
+        <div class="reading-rankings">
+            @foreach (var (heading, icon, posts) in new[]
+            {
+                ("Popular posts", "bi-graph-up", trend.Popular),
+                ("Outdated posts", "bi-clock-history", trend.Outdated)
+            })
+            {
+                <section>
+                    <div class="d-flex align-items-baseline justify-content-between gap-2">
+                        <h3 class="admin-subtitle fw-bold mb-0">
+                            <i class="@icon me-1" aria-hidden="true"></i>
+                            @SharedLocalizer[heading]
+                        </h3>
+                        <small class="text-muted">@SharedLocalizer["Views in {0} days", trend.Days]</small>
+                    </div>
+                    @if (posts.Count == 0)
+                    {
+                        <p class="text-muted mt-3 mb-0">@SharedLocalizer["No matching posts with recorded views in this period."]</p>
+                    }
+                    else
+                    {
+                        <ol class="mt-2 mb-0 ps-3">
+                            @foreach (var entry in posts)
+                            {
+                                var post = entry.Post;
+                                var publicUrl = Model.GetPublicUrl(post);
+                                <li>
+                                    <div class="ranked-post">
+                                        <div class="ranked-title">
+                                            @if (publicUrl is not null)
+                                            {
+                                                <a href="@publicUrl" target="_blank" rel="noopener">
+                                                    @post.Title <i class="bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+                                                    <span class="visually-hidden">@SharedLocalizer["Opens in a new tab"]</span>
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                @post.Title
+                                            }
+                                        </div>
+                                        <strong>@entry.Views.ToString("N0")</strong>
+                                        <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/EditPost" asp-route-id="@post.Id"
+                                           title="@SharedLocalizer["Edit"]">
+                                            <i class="bi-pen" aria-hidden="true"></i>
+                                            <span class="visually-hidden">@SharedLocalizer["Edit"] @post.Title</span>
+                                        </a>
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+}

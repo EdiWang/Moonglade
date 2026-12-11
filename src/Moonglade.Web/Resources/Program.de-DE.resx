@@ -2782,4 +2782,16 @@
   <data name="Calendar totals" xml:space="preserve">
     <value>Kalendersummen</value>
   </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>Beliebte Beiträge</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>Veraltete Beiträge</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>Aufrufe in {0} Tagen</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>Keine passenden Beiträge mit Aufrufen in diesem Zeitraum.</value>
+  </data>
 </root>

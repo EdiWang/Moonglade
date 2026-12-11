@@ -337,6 +337,143 @@ public class DashboardQueryTests
         Assert.Empty(db.ChangeTracker.Entries());
     }
 
+    [Fact]
+    public async Task Rankings_FilterOutdatedBeforeLimitingAndExcludeNonpublicPostsFromBothLists()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var now = new DateTime(2026, 1, 5, 12, 0, 0, DateTimeKind.Utc);
+        var posts = Enumerable.Range(0, 6)
+            .Select(i => CreatePost(PostStatus.Published, Guid.NewGuid(), $"Article {i}", pubDateUtc: now.AddYears(-5)))
+            .ToArray();
+        posts[^1].IsOutdated = true;
+        for (var i = 0; i < posts.Length; i++)
+        {
+            db.Post.Add(posts[i]);
+            AddViews(posts[i], 60 - i * 10);
+        }
+        await db.SaveChangesAsync(ct);
+
+        var handler = new GetDashboardStatsQueryHandler(db);
+        var query = new GetDashboardStatsQuery(now);
+        var initial = (await handler.HandleAsync(query, ct)).Reading.Trends.Single(t => t.Days == 7);
+        Assert.Equal(210, initial.Current.Total);
+        Assert.Equal(posts.Take(5).Select(p => p.Id), initial.Popular.Select(p => p.Post.Id));
+        Assert.Equal([60L, 50L, 40L, 30L, 20L], initial.Popular.Select(p => p.Views));
+        var last = Assert.Single(initial.Outdated);
+        Assert.Equal(posts[^1].Id, last.Post.Id);
+        Assert.Equal(10, last.Views);
+
+        var recycled = CreatePost(PostStatus.Published, isDeleted: true);
+        recycled.IsOutdated = true;
+        db.Post.Add(recycled);
+        AddViews(recycled, 100);
+        await db.SaveChangesAsync(ct);
+        var updated = (await handler.HandleAsync(query, ct)).Reading.Trends.Single(t => t.Days == 7);
+        Assert.Equal(310, updated.Current.Total);
+        Assert.Equal(initial.Popular.ToArray(), updated.Popular);
+        Assert.Equal(initial.Outdated.ToArray(), updated.Outdated);
+
+        foreach (var status in new[] { PostStatus.Draft, PostStatus.Scheduled })
+        {
+            var hidden = CreatePost(status);
+            hidden.IsOutdated = true;
+            db.Post.Add(hidden);
+            AddViews(hidden, 500);
+        }
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var result = await handler.HandleAsync(query, ct);
+        Assert.All(result.Reading.Trends, trend =>
+        {
+            Assert.Equal(initial.Popular.ToArray(), trend.Popular);
+            Assert.Equal(initial.Outdated.ToArray(), trend.Outdated);
+        });
+        Assert.Empty(db.ChangeTracker.Entries());
+
+        void AddViews(PostEntity post, int count) => db.PostViewDaily.Add(new PostViewDailyEntity
+        {
+            PostId = post.Id, ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1), ViewCount = count
+        });
+    }
+
+    [Fact]
+    public async Task Rankings_UseWidePeriodSumsAndExcludeMissingZeroTodayAndOutsideDates()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var now = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var today = DateOnly.FromDateTime(now);
+        var posts = Enumerable.Range(0, 6).Select(_ => CreatePost(PostStatus.Published, pubDateUtc: now.AddYears(-1))).ToArray();
+        db.Post.AddRange(posts);
+        posts[1].IsOutdated = true;
+        posts[2].IsOutdated = true;
+        posts[3].IsOutdated = true;
+        AddViews(0, 7, 10);
+        AddViews(1, 8, 6);
+        AddViews(1, 28, 8);
+        AddViews(2, 29, int.MaxValue);
+        AddViews(2, 90, 30);
+        AddViews(3, 1, 0);
+        AddViews(4, 91, 1000);
+        AddViews(4, 0, 1000);
+        AddViews(4, -1, 1000);
+        db.PostView.Add(new PostViewEntity { PostId = posts[5].Id, ViewCount = 9999, BeginTimeUtc = now });
+        await db.SaveChangesAsync(ct);
+
+        var handler = new GetDashboardStatsQueryHandler(db);
+        var reading = (await handler.HandleAsync(new GetDashboardStatsQuery(now), ct)).Reading;
+        var week = reading.Trends.Single(t => t.Days == 7);
+        var month = reading.Trends.Single(t => t.Days == 28);
+        var quarter = reading.Trends.Single(t => t.Days == 90);
+        Assert.Equal(posts[0].Id, Assert.Single(week.Popular).Post.Id);
+        Assert.Empty(week.Outdated);
+        Assert.Equal([14L, 10L], month.Popular.Select(p => p.Views));
+        Assert.Equal(posts[1].Id, Assert.Single(month.Outdated).Post.Id);
+        Assert.Equal(posts[2].Id, quarter.Popular[0].Post.Id);
+        Assert.Equal((long)int.MaxValue + 30, quarter.Popular[0].Views);
+        Assert.Equal(3, quarter.Popular.Count);
+        Assert.Equal(quarter.Popular.Take(2), quarter.Outdated);
+        Assert.Null((await handler.HandleAsync(new GetDashboardStatsQuery(now, IncludeViews: false), ct)).Reading);
+
+        void AddViews(int index, int offset, int count) => db.PostViewDaily.Add(new PostViewDailyEntity
+        {
+            PostId = posts[index].Id, ViewDateUtc = today.AddDays(-offset), ViewCount = count
+        });
+    }
+
+    [Fact]
+    public async Task Rankings_BreakTiesByPublicationThenIdAndLimitBothLists()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var now = new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc);
+        var posts = Enumerable.Range(0, 7)
+            .Select(i => CreatePost(PostStatus.Published, pubDateUtc: now.AddDays(i == 0 ? -10 : -20)))
+            .ToArray();
+        foreach (var post in posts.Reverse())
+        {
+            post.IsOutdated = true;
+            db.Post.Add(post);
+            db.PostViewDaily.Add(new PostViewDailyEntity
+            {
+                PostId = post.Id, ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1), ViewCount = 10
+            });
+        }
+        await db.SaveChangesAsync(ct);
+        var expected = posts.Skip(1).Select(p => p.Id).Order().Prepend(posts[0].Id).Take(5).ToArray();
+
+        var result = await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct);
+        Assert.All(result.Reading.Trends, trend =>
+        {
+            Assert.Equal(expected, trend.Popular.Select(p => p.Post.Id));
+            Assert.Equal(expected, trend.Outdated.Select(p => p.Post.Id));
+        });
+    }
+
     private static PostViewDailyEntity CreatePostViewDaily(DateOnly dateUtc, int viewCount) =>
         new()
         {

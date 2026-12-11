@@ -2782,4 +2782,16 @@
   <data name="Calendar totals" xml:space="preserve">
     <value>日曆統計</value>
   </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>熱門文章</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>已過時文章</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>{0} 天閱讀量</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>此期間沒有符合條件且有閱讀記錄的文章。</value>
+  </data>
 </root>

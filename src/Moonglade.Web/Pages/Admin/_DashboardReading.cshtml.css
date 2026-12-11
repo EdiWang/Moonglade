@@ -157,3 +157,49 @@
     margin: 0;
     overflow-wrap: anywhere;
 }
+
+.reading-rankings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.reading-rankings section:first-child {
+    padding-right: 32px;
+}
+
+.reading-rankings section + section {
+    padding-left: 32px;
+    border-left: 1px solid var(--bs-border-color);
+}
+
+.reading-rankings li::marker {
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+}
+
+.reading-rankings li + li {
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.ranked-post {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 16px;
+    align-items: center;
+    padding: 8px 0 8px 4px;
+}
+
+.reading-rankings li:last-child .ranked-post {
+    padding-bottom: 0;
+}
+
+.ranked-title {
+    overflow-wrap: anywhere;
+}
+
+.ranked-title .bi-box-arrow-up-right {
+    font-size: .75rem;
+}

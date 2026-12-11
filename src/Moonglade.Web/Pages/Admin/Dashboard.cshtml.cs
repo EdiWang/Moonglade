@@ -16,7 +16,7 @@ public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig
     public int? UnpublishedCommentCount { get; private set; }
     public bool SchedulerEnabled { get; private set; }
 
-    public string GetPublicUrl(DashboardPublishedPost post)
+    public string GetPublicUrl(DashboardPostLink post)
     {
         var date = post.DateUtc;
         if (string.IsNullOrWhiteSpace(post.Slug) ||

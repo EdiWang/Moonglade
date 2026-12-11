@@ -18,9 +18,13 @@ public record DashboardScheduledPost(string Title, DateTime PublishTimeUtc);
 
 public record DashboardRecentPost(Guid Id, string Title, DateTime DateUtc);
 
+public record DashboardPostLink(Guid Id, string Title, DateTime DateUtc, string Slug, string RouteLink);
+
+public record DashboardRankedPost(DashboardPostLink Post, long Views);
+
 public record DashboardPublishedPost(
     Guid Id, string Title, DateTime DateUtc, string Slug, string RouteLink,
-    int? TotalViews, int? ApprovedComments);
+    int? TotalViews, int? ApprovedComments) : DashboardPostLink(Id, Title, DateUtc, Slug, RouteLink);
 
 public record GetDashboardStatsQuery(
     DateTime? UtcNow = null, bool IncludeViews = true, bool IncludeComments = true) : IQuery<DashboardStats>;
@@ -103,7 +107,8 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
             .Select(g => new DailyTotal(g.Key, g.Sum(v => (long)v.ViewCount)))
             .ToDictionaryAsync(v => v.Date, v => v.Views, ct);
 
-        return DashboardReading.Create(todayUtc, daily);
+        var reading = DashboardReading.Create(todayUtc, daily);
+        return await DashboardRankings.LoadAsync(db, reading, ct);
     }
 
     private sealed record DailyTotal(DateOnly Date, long Views);
