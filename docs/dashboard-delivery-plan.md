@@ -2,17 +2,26 @@
 
 ## Current state
 
-**Planning only. No implementation batch has started.** The plan is uncommitted. Wait for the owner's explicit instruction to start B1. The planning checkout was `master` at `b18ef9a91`. Recheck the checkout before work. Confirm the intended branch with the owner before starting implementation if it is still unspecified.
+**B1 is accepted on `master`.** Commit the reviewed B1 scope locally using the subject below and verify it before starting the authorized B2 batch.
 
 The owner Dashboard at `/admin` and `/admin/dashboard` should help the writer resume a draft, manage comments and scheduled posts, understand readership and find published articles worth maintaining. Keep the established Moonglade admin design. Global search and Ctrl+K belong to a separate project. They are outside all five batches.
 
 | Batch and local commit scope | Depends on | Work | Verification and evidence | Owner acceptance | Local commit |
 | --- | --- | --- | --- | --- | --- |
-| B1 · Baseline and writing workspace | Owner start | Not started | Not run | Pending | None |
+| B1 · Baseline and writing workspace | Owner start | Complete | Web build clean, Features 155/155, Web 929/929, frontend 106/106. See B1 evidence below. | Accepted | `Build the Dashboard writing workspace (B1)` |
 | B2 · Unpublished comments and scheduled posts | B1 | Not started | Not run | Pending | None |
 | B3 · Reading trends and calendar summary | B2 | Not started | Not run | Pending | None |
 | B4 · Popular and outdated posts | B3 | Not started | Not run | Pending | None |
 | B5 · Integrated verification and documentation | B4 | Not started | Not run | Pending | None |
+
+### B1 evidence and owner review
+
+- **Scope.** Dashboard query, PageModel, Razor, scoped CSS, date formatting module, five translations, Features query tests, new `src/Tests/Moonglade.Web.Tests/Pages/Admin/DashboardTests.cs`, [operator guidance](operations.md#owner-dashboard) and this tracker. No database, configuration, permission, dependency or shared shell changes.
+- **Baseline and tests.** Clean Web build before and after, with zero warnings and errors. Baseline Features 150, Web 925 and frontend 106 passed. All B1 suites in the table passed without skips. Coverage includes ordering and limits, ties, recycled posts, missing counters, approved parent comments, metric switches, UTC public routes under a path base, unavailable routes and the existing direct access matrix.
+- **Browser.** Playwright drove Edge against an isolated loopback host with compiled Razor pages, synthetic owner claims and SQL Server LocalDB fixtures. Checked both Dashboard routes and Posts. At 1440 × 820 the first draft action moved from y=569 to approximately y=200. Also checked 1440 × 680 and 1920 × 950, light and dark modes, English and all five translations across the scenarios. No horizontal overflow, gradient, missing icon, blank page, error overlay or Dashboard console error observed. Scenarios included 0, 1 and 4 drafts, 6 published posts, empty content, long titles, missing counters, disabled metrics and third-party comments. Dashboard-only reads left sampled view, request and activity totals unchanged.
+- **Database scope.** SQL Server LocalDB executed the queries. SQLite integration tests passed. Npgsql generated the queries offline with metrics enabled and disabled. No running PostgreSQL server or Docker engine was available. Actual PostgreSQL execution remains outstanding for B5. The isolated browser run did not exercise the owner's private development database or sign-in.
+- **Local fixtures.** The preview host and LocalDB instance `MgB1cc69` are stopped. Retain its four synthetic databases and `%TEMP%\MgB1cc69` outside the repository. Cleanup is deferred by the owner.
+- **Walkthrough.** Open `/admin` and `/admin/dashboard`. Verify New Post and Resume draft without scrolling. Open All Drafts and All Posts. Check that a published title opens the right article in a separate tab and Edit loads its title in the editor. Check cumulative views, approved comment counts, the UTC summary and compact management links. No save is required.
 
 ### Resuming and updating this file
 
@@ -83,7 +92,7 @@ All paths below are relative to `src/`. Inspect current callers and tests again 
 
 | Area | Starting points and constraints |
 | --- | --- |
-| Dashboard | [Query](../src/Moonglade.Features/Dashboard/GetDashboardStatsQuery.cs), [PageModel](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml.cs), [Razor](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml), [scoped styles](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml.css), [module](../src/Moonglade.Web/wwwroot/js/app/admin.dashboard.mjs). The planning baseline takes two drafts and two published posts. Both title links open the editor. |
+| Dashboard | [Query](../src/Moonglade.Features/Dashboard/GetDashboardStatsQuery.cs), [PageModel](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml.cs), [Razor](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml), [scoped styles](../src/Moonglade.Web/Pages/Admin/Dashboard.cshtml.css), [module](../src/Moonglade.Web/wwwroot/js/app/admin.dashboard.mjs), [page tests](../src/Tests/Moonglade.Web.Tests/Pages/Admin/DashboardTests.cs). The page uses captured settings to request cumulative metrics independently of calendar summaries. |
 | Admin conventions | `Moonglade.Web/Pages/Shared/_LayoutAdmin.cshtml`, `_AsideAdmin.cshtml`, `wwwroot/css/admin.css`, `Pages/Admin/Post.cshtml` and `Extensions/ServiceCollectionExtensions.cs`. Reuse existing link generation and theme tokens. |
 | Comments and schedules | [Status counts](../src/Moonglade.Features/Comment/CountCommentStatusesQuery.cs), [inbox module](../src/Moonglade.Web/wwwroot/js/app/admin.comments.mjs), [schedule query](../src/Moonglade.Features/Post/GetNextScheduledPostQuery.cs) and [scheduled page](../src/Moonglade.Web/Pages/Admin/Scheduled.cshtml). The inbox starts in All. The schedule query returns only the time. Preserve existing callers. |
 | Reading data | [Counter writer](../src/Moonglade.Features/Post/AddViewCountCommand.cs), [daily mapping](../src/Moonglade.Data/Configurations/PostViewDailyConfiguration.cs) and [post entity](../src/Moonglade.Data/Entities/PostEntity.cs). Daily data is keyed by post ID and UTC date. There is no daily collection coverage flag. |

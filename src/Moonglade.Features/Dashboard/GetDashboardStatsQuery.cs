@@ -13,11 +13,16 @@ public record DashboardStats(
     int CategoryCount,
     int TagCount,
     IReadOnlyList<DashboardRecentPost> RecentDrafts,
-    IReadOnlyList<DashboardRecentPost> RecentPublishedPosts);
+    IReadOnlyList<DashboardPublishedPost> RecentPublishedPosts);
 
 public record DashboardRecentPost(Guid Id, string Title, DateTime DateUtc);
 
-public record GetDashboardStatsQuery(DateTime? UtcNow = null) : IQuery<DashboardStats>;
+public record DashboardPublishedPost(
+    Guid Id, string Title, DateTime DateUtc, string Slug, string RouteLink,
+    int? TotalViews, int? ApprovedComments);
+
+public record GetDashboardStatsQuery(
+    DateTime? UtcNow = null, bool IncludeViews = true, bool IncludeComments = true) : IQuery<DashboardStats>;
 
 public record DashboardViewCounts(int Yesterday, int ThisWeek, int ThisMonth, long ThisYear);
 
@@ -35,7 +40,7 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
         var yearStartUtc = new DateOnly(todayUtc.Year, 1, 1);
         var viewStartUtc = new[] { yesterdayUtc, weekStartUtc, yearStartUtc }.Min();
 
-        var viewCounts = await db.PostViewDaily.AsNoTracking()
+        var viewCounts = !request.IncludeViews ? null : await db.PostViewDaily.AsNoTracking()
             .Where(v => v.ViewDateUtc >= viewStartUtc && v.ViewDateUtc < tomorrowUtc)
             .GroupBy(_ => 1)
             .Select(g => new DashboardViewCounts(
@@ -57,7 +62,8 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
         var recentDrafts = await db.Post.AsNoTracking()
             .Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Draft)
             .OrderByDescending(p => p.LastModifiedUtc ?? p.CreateTimeUtc)
-            .Take(2)
+            .ThenBy(p => p.Id)
+            .Take(3)
             .Select(p => new DashboardRecentPost(
                 p.Id,
                 p.Title,
@@ -67,11 +73,18 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
         var recentPublishedPosts = await db.Post.AsNoTracking()
             .Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Published && p.PubDateUtc != null)
             .OrderByDescending(p => p.PubDateUtc)
-            .Take(2)
-            .Select(p => new DashboardRecentPost(
+            .ThenBy(p => p.Id)
+            .Take(5)
+            .Select(p => new DashboardPublishedPost(
                 p.Id,
                 p.Title,
-                p.PubDateUtc.GetValueOrDefault()))
+                p.PubDateUtc.GetValueOrDefault(),
+                p.Slug,
+                p.RouteLink,
+                request.IncludeViews
+                    ? db.PostView.Where(v => v.PostId == p.Id).Select(v => (int?)v.ViewCount).FirstOrDefault()
+                    : null,
+                request.IncludeComments ? p.Comments.Count(c => c.IsApproved) : null))
             .ToListAsync(ct);
 
         return new DashboardStats(

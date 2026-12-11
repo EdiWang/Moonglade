@@ -2719,4 +2719,25 @@
   <data name="View the photo gallery" xml:space="preserve">
     <value>フォトギャラリーを見る</value>
   </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>最初の記事を書く</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>執筆を続ける</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>下書きの続きを書く</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>閲覧数の集計は無効です。</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>最近公開した記事</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>累計閲覧数</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>承認済みコメント</value>
+  </data>
 </root>

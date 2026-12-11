@@ -8,6 +8,12 @@ Passwords must contain at least 8 printable ASCII characters, including an Engli
 
 Pending setup redirects page requests to the setup page and returns HTTP 503 for business APIs, feeds, and protocol endpoints. Setup assets and health endpoints remain available. Moonglade caches confirmed setup, so stop it before restoring or replacing the database.
 
+## Owner Dashboard
+
+Use **New Post** to start writing or **Resume draft** to open one of the three most recently edited drafts. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
+
+The four reading summaries use UTC calendar dates. The week starts on Monday. **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides these metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
+
 ## Saving Blog Settings
 
 Switches and selections save immediately except for color schemes. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.

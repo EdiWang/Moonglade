@@ -1,7 +1,8 @@
 .admin-dashboard {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    width: 100%;
+    font-variant-numeric: tabular-nums;
 }
 
 .admin-dashboard-title {
@@ -9,120 +10,102 @@
     font-weight: 700;
 }
 
-.dashboard-metric {
+.dashboard-draft {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    display: flex;
-    gap: 1rem;
-    min-height: 112px;
+    gap: 16px;
 }
 
-.dashboard-metric > div:last-child {
-    min-width: 0;
+.admin-dashboard:not(.multiple-drafts) .dashboard-draft .dashboard-title {
+    font-size: 1.15rem;
 }
 
-.dashboard-metric-icon {
-    align-items: center;
-    border-radius: 8px;
-    display: inline-flex;
-    flex: 0 0 44px;
-    font-size: 1.25rem;
-    height: 44px;
-    justify-content: center;
-    width: 44px;
+.dashboard-toolbar ::deep a:focus-visible,
+.admin-dashboard ::deep a:focus-visible {
+    outline: 2px solid var(--bs-emphasis-color);
+    outline-offset: 3px;
 }
 
-.dashboard-metric-label,
-.dashboard-count-label {
-    color: var(--bs-secondary-color);
-    font-size: .9rem;
+.admin-dashboard ::deep a:not(.btn):hover {
+    text-decoration: underline;
 }
 
-.dashboard-metric-value {
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1.15;
+.dashboard-title {
     overflow-wrap: anywhere;
 }
 
-.dashboard-count-grid {
-    display: grid;
-    gap: .75rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.admin-dashboard:has(.dashboard-views:not(:first-child)) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 
-.dashboard-taxonomy-grid {
+.dashboard-posts,
+.dashboard-inventory {
+    grid-column: 1 / -1;
+}
+
+.dashboard-views:first-child + .dashboard-posts {
+    grid-row: 1;
+}
+
+.dashboard-views {
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-periods {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.multiple-drafts .dashboard-periods {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1;
+    align-content: space-evenly;
 }
 
-.dashboard-count-item {
-    background-color: var(--bs-secondary-bg);
-    border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: .35rem;
-    min-height: 96px;
-    padding: 1rem;
-}
-
-.dashboard-count-item strong {
-    font-size: 1.65rem;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-}
-
-.dashboard-count-link {
-    text-decoration: none;
-}
-
-.dashboard-count-item:has(.dashboard-count-link:hover),
-.dashboard-count-item:has(.dashboard-count-link:focus-visible) {
-    color: var(--bs-link-hover-color);
-}
-
-.dashboard-count-item:has(.dashboard-count-link:focus-visible) {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
-}
-
-.dashboard-empty {
-    align-items: center;
-    display: flex;
-    justify-content: center;
-    min-height: 88px;
-    padding: 1rem;
-}
-
-.dashboard-post-list {
-    display: grid;
-}
-
-.dashboard-post-list ::deep .dashboard-post-item {
-    color: inherit;
-    display: flex;
-    flex-direction: column;
-    gap: .4rem;
-    text-decoration: none;
-}
-
-.dashboard-post-list ::deep .dashboard-post-item:hover,
-.dashboard-post-list ::deep .dashboard-post-item:focus-visible {
-    color: var(--bs-link-hover-color);
-}
-
-.dashboard-post-list ::deep .dashboard-post-item:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
-}
-
-.dashboard-post-title {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.dashboard-post-meta {
+.dashboard-periods dt,
+.dashboard-posts th {
     color: var(--bs-secondary-color);
+    font-weight: 400;
+    font-size: .875rem;
+}
+
+.dashboard-periods dd {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-posts :is(th, td):not(:first-child) {
+    width: 1%;
+    white-space: nowrap;
+    padding-left: 2rem;
+}
+
+.dashboard-posts :is(th, td):first-child {
+    padding-left: 0;
+}
+
+.dashboard-posts td:last-child {
+    padding-right: 0;
+}
+
+.dashboard-posts .bi-box-arrow-up-right {
+    font-size: .75rem;
+}
+
+.dashboard-inventory {
     display: flex;
+    gap: 8px 24px;
     flex-wrap: wrap;
-    font-size: .85rem;
-    gap: .35rem .5rem;
+}
+
+.dashboard-inventory ::deep a {
+    display: inline-flex;
+    gap: .4rem;
+    align-items: baseline;
 }

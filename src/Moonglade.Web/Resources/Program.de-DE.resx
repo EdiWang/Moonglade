@@ -2719,4 +2719,25 @@
   <data name="View the photo gallery" xml:space="preserve">
     <value>Fotogalerie ansehen</value>
   </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>Ersten Beitrag schreiben</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>Weiterschreiben</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>Entwurf fortsetzen</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>Die Aufrufzählung ist deaktiviert.</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>Zuletzt veröffentlicht</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>Aufrufe insgesamt</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>Genehmigte Kommentare</value>
+  </data>
 </root>

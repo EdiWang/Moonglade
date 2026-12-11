@@ -2719,4 +2719,25 @@
   <data name="View the photo gallery" xml:space="preserve">
     <value>查看相簿</value>
   </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>撰寫第一篇文章</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>繼續寫作</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>繼續編輯草稿</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>閱讀量統計已停用。</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>最近發佈</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>累計閱讀量</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>已公開留言數</value>
+  </data>
 </root>

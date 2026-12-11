@@ -1,191 +1,181 @@
 @page "/admin/dashboard"
 @model Moonglade.Web.Pages.Admin.DashboardModel
 @{
-    ViewBag.Title = "Dashboard";
+    ViewBag.Title = SharedLocalizer["Dashboard"];
+    var stats = Model.Stats;
+    var firstPost = stats.PublishedPostCount == 0 && stats.DraftPostCount == 0 && stats.ScheduledPostCount == 0;
 }
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.dashboard.mjs"></script>
+    <script type="module" src="~/js/app/admin.dashboard.mjs" asp-append-version="true"></script>
 }
 
 @section admintoolbar {
-    <div class="admin-toolbar admin-toolbar-row justify-content-between">
-        <div>
-            <h1 class="admin-dashboard-title mb-1">@SharedLocalizer["Dashboard"]</h1>
-            <div class="text-muted">@SharedLocalizer["Blog overview"]</div>
-        </div>
-        <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/EditPost">
-            <i class="bi-plus-lg me-1"></i>
+    <div class="admin-toolbar admin-toolbar-row justify-content-between dashboard-toolbar">
+        <h1 class="admin-dashboard-title mb-0">@SharedLocalizer["Dashboard"]</h1>
+        <a class="btn btn-accent" asp-page="/Admin/EditPost">
+            <i class="bi-plus-lg me-1" aria-hidden="true"></i>
             @SharedLocalizer["New Post"]
         </a>
     </div>
 }
 
-<div class="admin-dashboard">
-    <section class="dashboard-section" aria-labelledby="viewStatsTitle">
-        <h2 id="viewStatsTitle" class="admin-subtitle fw-bold mb-2">@SharedLocalizer["Reading views"]</h2>
-        <div class="row row-cols-4 g-3">
-            <div class="col">
-                <div class="admin-panel dashboard-metric">
-                    <div class="dashboard-metric-icon text-bg-primary-subtle text-primary">
-                        <i class="bi-calendar-day"></i>
-                    </div>
-                    <div>
-                        <div class="dashboard-metric-label">@SharedLocalizer["Yesterday"]</div>
-                        <div class="dashboard-metric-value">@Model.Stats.YesterdayViews</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="admin-panel dashboard-metric">
-                    <div class="dashboard-metric-icon text-bg-success-subtle text-success">
-                        <i class="bi-calendar-week"></i>
-                    </div>
-                    <div>
-                        <div class="dashboard-metric-label">@SharedLocalizer["This Week"]</div>
-                        <div class="dashboard-metric-value">@Model.Stats.ThisWeekViews</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="admin-panel dashboard-metric">
-                    <div class="dashboard-metric-icon text-bg-warning-subtle text-warning">
-                        <i class="bi-calendar-month"></i>
-                    </div>
-                    <div>
-                        <div class="dashboard-metric-label">@SharedLocalizer["This Month"]</div>
-                        <div class="dashboard-metric-value">@Model.Stats.ThisMonthViews</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="admin-panel dashboard-metric">
-                    <div class="dashboard-metric-icon text-bg-info-subtle text-info">
-                        <i class="bi-calendar-range" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <div class="dashboard-metric-label">@SharedLocalizer["This Year"]</div>
-                        <div class="dashboard-metric-value">@Model.Stats.ThisYearViews</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <div class="row g-3">
-        <section class="col-8" aria-labelledby="postStatsTitle">
-            <div class="admin-panel dashboard-panel">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h2 id="postStatsTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Posts"]</h2>
-                </div>
-                <div class="dashboard-count-grid">
-                    <div class="dashboard-count-item position-relative">
-                        <span class="dashboard-count-label">@SharedLocalizer["Published"]</span>
-                        <strong>@Model.Stats.PublishedPostCount</strong>
-                        <a class="stretched-link dashboard-count-link"
-                           asp-page="/Admin/Post"
-                           aria-label="@SharedLocalizer["Published"]"></a>
-                    </div>
-                    <div class="dashboard-count-item position-relative">
-                        <span class="dashboard-count-label">@SharedLocalizer["Drafts"]</span>
-                        <strong>@Model.Stats.DraftPostCount</strong>
-                        <a class="stretched-link dashboard-count-link"
-                           asp-page="/Admin/Draft"
-                           aria-label="@SharedLocalizer["Drafts"]"></a>
-                    </div>
-                    <div class="dashboard-count-item position-relative">
-                        <span class="dashboard-count-label">@SharedLocalizer["Scheduled"]</span>
-                        <strong>@Model.Stats.ScheduledPostCount</strong>
-                        <a class="stretched-link dashboard-count-link"
-                           asp-page="/Admin/Scheduled"
-                           aria-label="@SharedLocalizer["Scheduled"]"></a>
-                    </div>
-                </div>
-            </div>
+<div class="admin-dashboard @(stats.RecentDrafts.Count > 1 ? "multiple-drafts" : null)">
+    @if (firstPost)
+    {
+        <section class="admin-panel" aria-labelledby="firstPostTitle">
+            <h2 id="firstPostTitle" class="admin-subtitle fw-bold mb-3">@SharedLocalizer["No Posts"]</h2>
+            <a asp-page="/Admin/EditPost" class="btn btn-outline-accent">
+                <i class="bi-pencil-square me-1" aria-hidden="true"></i>
+                @SharedLocalizer["Write your first post"]
+            </a>
         </section>
-
-        <section class="col-4" aria-labelledby="taxonomyStatsTitle">
-            <div class="admin-panel dashboard-panel">
-                <h2 id="taxonomyStatsTitle" class="admin-subtitle fw-bold mb-3">@SharedLocalizer["Taxonomy"]</h2>
-                <div class="dashboard-count-grid dashboard-taxonomy-grid">
-                    <div class="dashboard-count-item position-relative">
-                        <span class="dashboard-count-label">@SharedLocalizer["Categories"]</span>
-                        <strong>@Model.Stats.CategoryCount</strong>
-                        <a class="stretched-link dashboard-count-link"
-                           asp-page="/Admin/Category"
-                           aria-label="@SharedLocalizer["Categories"]"></a>
-                    </div>
-                    <div class="dashboard-count-item position-relative">
-                        <span class="dashboard-count-label">@SharedLocalizer["Tags"]</span>
-                        <strong>@Model.Stats.TagCount</strong>
-                        <a class="stretched-link dashboard-count-link"
-                           asp-page="/Admin/Tags"
-                           aria-label="@SharedLocalizer["Tags"]"></a>
-                    </div>
-                </div>
+    }
+    else if (stats.RecentDrafts.Count > 0)
+    {
+        <section class="admin-panel dashboard-drafts" aria-labelledby="draftsTitle">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 id="draftsTitle" class="admin-subtitle fw-bold mb-0">
+                    <i class="bi-pencil-square me-1" aria-hidden="true"></i>
+                    @SharedLocalizer["Continue writing"]
+                </h2>
+                <a asp-page="/Admin/Draft">@SharedLocalizer["All Drafts"] <i class="bi-arrow-right" aria-hidden="true"></i></a>
             </div>
-        </section>
-    </div>
-
-    <div class="row g-3">
-        <section class="col-6" aria-labelledby="recentDraftsTitle">
-            <div class="admin-panel dashboard-panel h-100">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                    <h2 id="recentDraftsTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Recent Drafts"]</h2>
-                    <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/Draft">
-                        @SharedLocalizer["All Drafts"]
+            @foreach (var draft in stats.RecentDrafts)
+            {
+                var edited = UtcDateTimeFormatter.ToIsoString(draft.DateUtc);
+                <div class="admin-list-item dashboard-draft position-relative">
+                    <div>
+                        <div class="dashboard-title fw-semibold">@draft.Title</div>
+                        <small class="text-muted">
+                            @SharedLocalizer["Last Updated"]
+                            <time datetime="@edited">@edited</time>
+                        </small>
+                    </div>
+                    <a class="btn btn-sm btn-outline-accent stretched-link" asp-page="/Admin/EditPost" asp-route-id="@draft.Id">
+                        @SharedLocalizer["Resume draft"]<span class="visually-hidden"> @draft.Title</span>
                     </a>
                 </div>
-                @if (Model.Stats.RecentDrafts.Count == 0)
-                {
-                    <div class="dashboard-empty text-muted">- @SharedLocalizer["None"] -</div>
-                }
-                else
-                {
-                    <div class="dashboard-post-list">
-                        @foreach (var post in Model.Stats.RecentDrafts)
-                        {
-                            <a class="admin-list-item dashboard-post-item" asp-page="/Admin/EditPost" asp-route-id="@post.Id">
-                                <span class="dashboard-post-title">@post.Title</span>
-                                <span class="dashboard-post-meta">
-                                    <time data-utc-label="@UtcDateTimeFormatter.ToIsoString(post.DateUtc)"
-                                          aria-label="@SharedLocalizer["Last Updated"]">@UtcDateTimeFormatter.ToIsoString(post.DateUtc)</time>
-                                </span>
-                            </a>
-                        }
-                    </div>
-                }
-            </div>
+            }
         </section>
+    }
 
-        <section class="col-6" aria-labelledby="recentPublishedTitle">
-            <div class="admin-panel dashboard-panel h-100">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                    <h2 id="recentPublishedTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Recent Published"]</h2>
-                    <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/Post">
-                        @SharedLocalizer["All"]
-                    </a>
-                </div>
-                @if (Model.Stats.RecentPublishedPosts.Count == 0)
-                {
-                    <div class="dashboard-empty text-muted">@SharedLocalizer["None"]</div>
-                }
-                else
-                {
-                    <div class="dashboard-post-list">
-                        @foreach (var post in Model.Stats.RecentPublishedPosts)
-                        {
-                            <a class="admin-list-item dashboard-post-item" asp-page="/Admin/EditPost" asp-route-id="@post.Id">
-                                <span class="dashboard-post-title">@post.Title</span>
-                                <span class="dashboard-post-meta">
-                                    <time data-utc-label="@UtcDateTimeFormatter.ToIsoString(post.DateUtc)"
-                                          aria-label="@SharedLocalizer["Publish Date"]">@UtcDateTimeFormatter.ToIsoString(post.DateUtc)</time>
-                                </span>
-                            </a>
-                        }
-                    </div>
-                }
+    @if (Model.ShowViews)
+    {
+        <section class="admin-panel dashboard-views" aria-labelledby="viewStatsTitle">
+            <div class="d-flex align-items-center justify-content-between">
+                <h2 id="viewStatsTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Reading views"]</h2>
+                <small class="text-muted">UTC</small>
             </div>
+            <dl class="dashboard-periods mb-0">
+                <div>
+                    <dt>@SharedLocalizer["Yesterday"]</dt>
+                    <dd>@stats.YesterdayViews.ToString("N0")</dd>
+                </div>
+                <div>
+                    <dt>@SharedLocalizer["This Week"]</dt>
+                    <dd>@stats.ThisWeekViews.ToString("N0")</dd>
+                </div>
+                <div>
+                    <dt>@SharedLocalizer["This Month"]</dt>
+                    <dd>@stats.ThisMonthViews.ToString("N0")</dd>
+                </div>
+                <div>
+                    <dt>@SharedLocalizer["This Year"]</dt>
+                    <dd>@stats.ThisYearViews.ToString("N0")</dd>
+                </div>
+            </dl>
         </section>
+    }
+
+    @if (stats.RecentPublishedPosts.Count > 0)
+    {
+        <section class="admin-panel dashboard-posts" aria-labelledby="publishedTitle">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 id="publishedTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Recently published"]</h2>
+                <a asp-page="/Admin/Post">@SharedLocalizer["All Posts"] <i class="bi-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <table class="table admin-data-table align-middle mb-0" aria-labelledby="publishedTitle">
+                <thead>
+                    <tr>
+                        <th scope="col">@SharedLocalizer["Title"]</th>
+                        <th scope="col">@SharedLocalizer["Publish Date"]</th>
+                        @if (Model.ShowViews)
+                        {
+                            <th scope="col" class="text-end">@SharedLocalizer["Total views"]</th>
+                        }
+                        @if (Model.ShowComments)
+                        {
+                            <th scope="col" class="text-end">@SharedLocalizer["Approved comments"]</th>
+                        }
+                        <th scope="col"><span class="visually-hidden">@SharedLocalizer["Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var post in stats.RecentPublishedPosts)
+                    {
+                        var published = UtcDateTimeFormatter.ToIsoString(post.DateUtc);
+                        var publicUrl = Model.GetPublicUrl(post);
+                        <tr>
+                            <td class="dashboard-title fw-semibold">
+                                @if (publicUrl is not null)
+                                {
+                                    <a href="@publicUrl" target="_blank" rel="noopener">
+                                        @post.Title <i class="bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+                                        <span class="visually-hidden">@SharedLocalizer["Opens in a new tab"]</span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    @post.Title
+                                }
+                            </td>
+                            <td class="text-muted"><time datetime="@published">@published</time></td>
+                            @if (Model.ShowViews)
+                            {
+                                <td class="text-end">@(post.TotalViews?.ToString("N0") ?? "—")</td>
+                            }
+                            @if (Model.ShowComments)
+                            {
+                                <td class="text-end">@post.ApprovedComments?.ToString("N0")</td>
+                            }
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/EditPost" asp-route-id="@post.Id">
+                                    <i class="bi-pen me-1" aria-hidden="true"></i>
+                                    @SharedLocalizer["Edit"]<span class="visually-hidden"> @post.Title</span>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+
+    <div class="dashboard-inventory">
+        <a asp-page="/Admin/Post">
+            <i class="bi-file-earmark-text" aria-hidden="true"></i>
+            @SharedLocalizer["Published"] <strong>@stats.PublishedPostCount.ToString("N0")</strong>
+        </a>
+        <a asp-page="/Admin/Draft">
+            <i class="bi-pencil" aria-hidden="true"></i>
+            @SharedLocalizer["Drafts"] <strong>@stats.DraftPostCount.ToString("N0")</strong>
+        </a>
+        <a asp-page="/Admin/Scheduled">
+            <i class="bi-clock" aria-hidden="true"></i>
+            @SharedLocalizer["Scheduled"] <strong>@stats.ScheduledPostCount.ToString("N0")</strong>
+        </a>
+        <a asp-page="/Admin/Category">
+            <i class="bi-folder" aria-hidden="true"></i>
+            @SharedLocalizer["Categories"] <strong>@stats.CategoryCount.ToString("N0")</strong>
+        </a>
+        <a asp-page="/Admin/Tags">
+            <i class="bi-tags" aria-hidden="true"></i>
+            @SharedLocalizer["Tags"] <strong>@stats.TagCount.ToString("N0")</strong>
+        </a>
+        @if (!Model.ShowViews)
+        {
+            <span class="text-muted ms-auto">@SharedLocalizer["View counting is disabled."]</span>
+        }
     </div>
 </div>

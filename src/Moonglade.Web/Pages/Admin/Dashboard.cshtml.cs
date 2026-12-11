@@ -1,15 +1,41 @@
 using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Moonglade.Features.Dashboard;
+using Moonglade.Web.Rendering;
 
 namespace Moonglade.Web.Pages.Admin;
 
-public class DashboardModel(IQueryMediator queryMediator) : PageModel
+public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig) : PageModel
 {
     public DashboardStats Stats { get; private set; } = default!;
+    public bool ShowViews { get; private set; }
+    public bool ShowComments { get; private set; }
+
+    public string GetPublicUrl(DashboardPublishedPost post)
+    {
+        var date = post.DateUtc;
+        if (string.IsNullOrWhiteSpace(post.Slug) ||
+            !string.Equals(post.RouteLink, UrlHelper.GenerateRouteLink(date, post.Slug), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return Url.Page("/Post", new RouteValueDictionary
+        {
+            ["year"] = date.Year,
+            ["month"] = date.Month,
+            ["day"] = date.Day,
+            ["slug"] = post.Slug
+        });
+    }
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Stats = await queryMediator.QueryAsync(new GetDashboardStatsQuery(), cancellationToken);
+        var settings = ViewData.CaptureSettings(blogConfig);
+        ShowViews = settings.ContentSettings.EnableViewCount;
+        ShowComments = settings.CommentSettings.EnableComments &&
+                       settings.CommentSettings.CommentProvider == CommentProvider.BuiltIn;
+        Stats = await queryMediator.QueryAsync(
+            new GetDashboardStatsQuery(IncludeViews: ShowViews, IncludeComments: ShowComments), cancellationToken);
     }
 }
