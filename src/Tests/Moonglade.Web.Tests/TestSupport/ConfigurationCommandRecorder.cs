@@ -11,6 +11,7 @@ using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
+using Moonglade.Features.Asset;
 using Moq;
 
 namespace Moonglade.Web.Tests.TestSupport;
@@ -66,7 +67,11 @@ internal sealed class ConfigurationCommandRecorder : ICommandMediator, IDisposab
     public async Task SendAsync(ICommand command, CommandMediationSettings? settings, CancellationToken cancellationToken)
     {
         Commands.Add(command);
-        if (command is CreateActivityLogCommand && ActivityLogFailure is not null)
+        if (command is SaveAssetCommand asset)
+        {
+            await new SaveAssetCommandHandler(Db).HandleAsync(asset, cancellationToken);
+        }
+        else if (command is CreateActivityLogCommand && ActivityLogFailure is not null)
         {
             throw ActivityLogFailure;
         }

@@ -1,12 +1,12 @@
-using LiteBus.Events.Abstractions;
+using LiteBus.Commands.Abstractions;
 
 namespace Moonglade.Features.Asset;
 
-public record SaveAssetEvent(Guid AssetId, string AssetBase64) : IEvent;
+public sealed record SaveAssetCommand(Guid AssetId, string AssetBase64) : ICommand;
 
-public class SaveAssetEventHandler(BlogDbContext db) : IEventHandler<SaveAssetEvent>
+public class SaveAssetCommandHandler(BlogDbContext db) : ICommandHandler<SaveAssetCommand>
 {
-    public async Task HandleAsync(SaveAssetEvent request, CancellationToken ct)
+    public async Task HandleAsync(SaveAssetCommand request, CancellationToken ct)
     {
         if (request.AssetId == Guid.Empty) throw new ArgumentOutOfRangeException(nameof(request.AssetId));
         if (string.IsNullOrWhiteSpace(request.AssetBase64)) throw new ArgumentNullException(nameof(request.AssetBase64));

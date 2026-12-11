@@ -1,5 +1,4 @@
 ﻿using LiteBus.Commands.Abstractions;
-using LiteBus.Events.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Moonglade.ActivityLog;
 using Moonglade.Features.Asset;
@@ -9,7 +8,6 @@ using SkiaSharp;
 namespace Moonglade.Web.Controllers;
 
 public class AssetsController(
-    IEventMediator eventMediator,
     IQueryMediator queryMediator,
     IWebHostEnvironment env,
     ILogger<AssetsController> logger,
@@ -74,7 +72,7 @@ public class AssetsController(
         if (bmp is null) return Conflict("Invalid image data.");
 
         if (bmp.Height != bmp.Width) return Conflict("image height must be equal to width");
-        await eventMediator.PublishAsync(new SaveAssetEvent(AssetId.SiteIconBase64, base64Img));
+        await CommandMediator.SendAsync(new SaveAssetCommand(AssetId.SiteIconBase64, base64Img), HttpContext.RequestAborted);
 
         // Regenerate site icons immediately after update
         await siteIconBuilder.RegenerateSiteIcons(base64Img);

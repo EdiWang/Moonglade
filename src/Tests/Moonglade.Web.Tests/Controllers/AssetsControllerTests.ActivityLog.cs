@@ -1,4 +1,4 @@
-using LiteBus.Events.Abstractions;
+using LiteBus.Commands.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -107,7 +107,6 @@ public partial class AssetsControllerTests
         mediator.Initialize(config);
         var failure = new InvalidOperationException("Site icon audit unavailable.");
         mediator.ActivityLogFailure = failure;
-        ConfigureAssetHandler(mediator);
         var logger = new Mock<ILogger<AssetsController>>();
         var controller = CreateController(commandMediator: mediator, logger: logger.Object);
         var base64 = Convert.ToBase64String(CreatePngBytes(64, 64));
@@ -120,28 +119,19 @@ public partial class AssetsControllerTests
         Assert.Equal(32, bitmap.Width);
         Assert.Equal(32, bitmap.Height);
         Assert.Equal(SKColors.Blue, bitmap.GetPixel(16, 16));
-        Assert.Equal(ActivityEvents.SiteIconUpdated, Assert.IsType<CreateActivityLogCommand>(Assert.Single(mediator.Commands)).EventKey);
+        Assert.Equal(ActivityEvents.SiteIconUpdated, mediator.Single<CreateActivityLogCommand>().EventKey);
         Assert.Equal(config.Capture().GeneralSettings, await ReadAvatarGeneralSettings(mediator));
         AssertAvatarAuditFailure(logger, controller, failure, base64);
     }
 
     private OwnerAvatarController CreateAvatarController(ConfigurationCommandRecorder store,
         ILogger<OwnerAvatarController>? logger = null, string? username = null,
-        LiteBus.Commands.Abstractions.ICommandMediator? commandMediator = null) =>
+        ICommandMediator? commandMediator = null) =>
         new(new OwnerAvatarStore(store.Db), _environment.Object, _cache.Object, _avatarCache,
             commandMediator ?? store, logger ?? Mock.Of<ILogger<OwnerAvatarController>>())
         {
             ControllerContext = CreateController(username).ControllerContext
         };
-
-    private void ConfigureAssetHandler(ConfigurationCommandRecorder mediator)
-    {
-        var assetHandler = new SaveAssetEventHandler(mediator.Db);
-        _eventMediator.Setup(p => p.PublishAsync(
-                It.IsAny<SaveAssetEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()))
-            .Returns((SaveAssetEvent request, EventMediationSettings? settings, CancellationToken token) =>
-                assetHandler.HandleAsync(request, token));
-    }
 
     private static BlogConfig CreateAvatarConfig(bool enableCdn = true)
     {
