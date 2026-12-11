@@ -28,6 +28,14 @@ function createInbox(fetch) {
     globalThis.commentInboxTest.successes = [];
     const events = new EventTarget();
     globalThis.window = events;
+    window.location = new URL('https://example.test/blog/admin/comments');
+    window.history = {
+        state: { key: 'inbox' },
+        replaceState(state, _, url) {
+            assert.equal(state, this.state);
+            window.location = new URL(url);
+        }
+    };
     globalThis.document = {
         getElementById: id => id === 'adminSharedModal' ? {
             addEventListener: (event, handler) => {
@@ -43,6 +51,8 @@ function createInbox(fetch) {
     };
     const inbox = globalThis.commentInboxTest.factory();
     inbox.$refs = { detailPane: { scrollTo() {} }, commentList: { scrollTo() {} } };
+    inbox.$refs.filterCanvas = new EventTarget();
+    globalThis.bootstrap = { Offcanvas: class {} };
     inbox.focusAfterUpdate = () => {};
     return inbox;
 }
@@ -50,6 +60,44 @@ function createInbox(fetch) {
 const items = (...ids) => ({
     items: ids.map(id => ({ id, commentContent: '<p>Comment</p>', replies: [] })),
     pageCount: 1, totalItemCount: ids.length, statusCounts: { all: ids.length, approved: 0, unpublished: ids.length }
+});
+
+test('the initial inbox request uses only recognized status links and defaults to all', async () => {
+    for (const [search, status, approved] of [
+        ['', 'all', null], ['?status=unknown', 'all', null],
+        ['?status=unpublished', 'unpublished', 'false'], ['?status=approved', 'approved', 'true']
+    ]) {
+        const queries = [];
+        const inbox = createInbox(async uri => {
+            queries.push(new URL(uri, window.location).searchParams);
+            return items();
+        });
+        window.location.search = search;
+        await inbox.init();
+        assert.equal(inbox.status, status);
+        assert.equal(queries.length, 1);
+        assert.equal(queries[0].get('inbox'), 'true');
+        assert.equal(queries[0].get('isApproved'), approved);
+        assert.equal(inbox.totalRows, 0);
+    }
+});
+
+test('switching status preserves the page URL and reply drafts without exposing search terms', async () => {
+    const inbox = createInbox(async uri => uri.includes('isApproved=false') ? items('b') : items('a'));
+    window.location.search = '?culture=fr-FR&status=approved';
+    window.location.hash = '#comments';
+    await inbox.init();
+    inbox.replyContent = 'Unsent';
+    inbox.search = 'Private search';
+    await inbox.setStatus('unpublished');
+    assert.equal(window.location.href, 'https://example.test/blog/admin/comments?culture=fr-FR&status=unpublished#comments');
+    assert.equal(inbox.selectedId, 'b');
+    await inbox.setStatus('approved');
+    assert.equal(window.location.searchParams.get('status'), 'approved');
+    assert.equal(inbox.replyContent, 'Unsent');
+    await inbox.setStatus('all');
+    assert.equal(window.location.search, '?culture=fr-FR');
+    assert.equal(inbox.search, 'Private search');
 });
 
 test('the most recent comment list request owns selection, counts and loading state', async () => {

@@ -2740,4 +2740,16 @@
   <data name="Approved comments" xml:space="preserve">
     <value>承認済みコメント</value>
   </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>未公開のコメント</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>次の公開予定記事</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>公開予定を管理</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>公開予定時刻になりました</value>
+  </data>
 </root>

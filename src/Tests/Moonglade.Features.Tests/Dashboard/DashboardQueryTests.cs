@@ -52,8 +52,41 @@ public class DashboardQueryTests
         Assert.Equal(2, stats.PublishedPostCount);
         Assert.Equal(1, stats.DraftPostCount);
         Assert.Equal(1, stats.ScheduledPostCount);
+        Assert.Null(stats.NextScheduledPost);
         Assert.Equal(2, stats.CategoryCount);
         Assert.Equal(1, stats.TagCount);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task NextScheduledPost_UsesEarliestEligibleTimeIncludingOverduePosts(int dayOffset)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var now = new DateTime(2026, 1, 31, 23, 30, 0, DateTimeKind.Utc);
+        var due = now.AddDays(dayOffset);
+        var first = CreatePost(PostStatus.Scheduled, Guid.Parse("00000000-0000-0000-0000-000000000001"), "First");
+        var tied = CreatePost(PostStatus.Scheduled, Guid.Parse("00000000-0000-0000-0000-000000000002"), "Tied");
+        var later = CreatePost(PostStatus.Scheduled);
+        var deleted = CreatePost(PostStatus.Scheduled, isDeleted: true);
+        var draft = CreatePost(PostStatus.Draft);
+        deleted.ScheduledPublishTimeUtc = draft.ScheduledPublishTimeUtc = due.AddDays(-1);
+        first.ScheduledPublishTimeUtc = tied.ScheduledPublishTimeUtc = due;
+        later.ScheduledPublishTimeUtc = due.AddDays(2);
+        db.Post.AddRange(later, deleted, draft, CreatePost(PostStatus.Scheduled), tied, first);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var stats = await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct);
+
+        Assert.Equal(4, stats.ScheduledPostCount);
+        Assert.Equal(new DashboardScheduledPost("First", due), stats.NextScheduledPost);
+        Assert.Equal(DateTimeKind.Utc, stats.NextScheduledPost.PublishTimeUtc.Kind);
+        Assert.Empty(db.ChangeTracker.Entries());
     }
 
     [Fact]

@@ -2789,4 +2789,16 @@
   <data name="Approved comments" xml:space="preserve">
     <value>Commentaires approuvés</value>
   </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>Commentaires non publiés</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>Prochain article programmé</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>Gérer le calendrier</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>Heure prévue atteinte</value>
+  </data>
 </root>

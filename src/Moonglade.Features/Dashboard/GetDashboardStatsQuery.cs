@@ -1,4 +1,5 @@
 using LiteBus.Queries.Abstractions;
+using Moonglade.Features.Post;
 
 namespace Moonglade.Features.Dashboard;
 
@@ -10,10 +11,13 @@ public record DashboardStats(
     int PublishedPostCount,
     int DraftPostCount,
     int ScheduledPostCount,
+    DashboardScheduledPost NextScheduledPost,
     int CategoryCount,
     int TagCount,
     IReadOnlyList<DashboardRecentPost> RecentDrafts,
     IReadOnlyList<DashboardPublishedPost> RecentPublishedPosts);
+
+public record DashboardScheduledPost(string Title, DateTime PublishTimeUtc);
 
 public record DashboardRecentPost(Guid Id, string Title, DateTime DateUtc);
 
@@ -56,6 +60,15 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
             .Select(g => new DashboardPostStatusCount(g.Key, g.Count()))
             .ToDictionaryAsync(g => g.Status, g => g.Count, ct);
 
+        var scheduledCount = postCounts.GetValueOrDefault(PostStatus.Scheduled);
+        var nextScheduledPost = scheduledCount == 0 ? null : await db.Post.AsNoTracking()
+            .FilterByStatus(PostStatus.Scheduled)
+            .Where(p => p.ScheduledPublishTimeUtc != null)
+            .OrderBy(p => p.ScheduledPublishTimeUtc)
+            .ThenBy(p => p.Id)
+            .Select(p => new DashboardScheduledPost(p.Title, p.ScheduledPublishTimeUtc.GetValueOrDefault()))
+            .FirstOrDefaultAsync(ct);
+
         var categoryCount = await db.Category.CountAsync(ct);
         var tagCount = await db.Tag.CountAsync(ct);
 
@@ -94,7 +107,8 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
             viewCounts?.ThisYear ?? 0,
             postCounts.GetValueOrDefault(PostStatus.Published),
             postCounts.GetValueOrDefault(PostStatus.Draft),
-            postCounts.GetValueOrDefault(PostStatus.Scheduled),
+            scheduledCount,
+            nextScheduledPost,
             categoryCount,
             tagCount,
             recentDrafts,

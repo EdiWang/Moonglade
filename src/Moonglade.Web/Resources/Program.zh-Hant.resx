@@ -2740,4 +2740,16 @@
   <data name="Approved comments" xml:space="preserve">
     <value>已公開留言數</value>
   </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>未發佈留言</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>下一篇排程文章</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>管理排程</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>已到預定發佈時間</value>
+  </data>
 </root>

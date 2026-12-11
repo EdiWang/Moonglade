@@ -1,5 +1,7 @@
 using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Moonglade.Data.DTO;
+using Moonglade.Features.Comment;
 using Moonglade.Features.Dashboard;
 using Moonglade.Web.Rendering;
 
@@ -10,6 +12,8 @@ public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig
     public DashboardStats Stats { get; private set; } = default!;
     public bool ShowViews { get; private set; }
     public bool ShowComments { get; private set; }
+    public int? UnpublishedCommentCount { get; private set; }
+    public bool SchedulerEnabled { get; private set; }
 
     public string GetPublicUrl(DashboardPublishedPost post)
     {
@@ -35,6 +39,14 @@ public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig
         ShowViews = settings.ContentSettings.EnableViewCount;
         ShowComments = settings.CommentSettings.EnableComments &&
                        settings.CommentSettings.CommentProvider == CommentProvider.BuiltIn;
+        SchedulerEnabled = settings.AdvancedSettings.EnablePostScheduler;
+        if (ShowComments)
+        {
+            var counts = await queryMediator.QueryAsync(
+                new CountCommentStatusesQuery(new CommentFilter { Inbox = true }), cancellationToken);
+            UnpublishedCommentCount = counts.Unpublished;
+        }
+
         Stats = await queryMediator.QueryAsync(
             new GetDashboardStatsQuery(IncludeViews: ShowViews, IncludeComments: ShowComments), cancellationToken);
     }

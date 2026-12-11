@@ -12,6 +12,10 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 Use **New Post** to start writing or **Resume draft** to open one of the three most recently edited drafts. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
 
+**Unpublished comments** opens the built-in inbox filtered to comments awaiting approval and comments withdrawn after approval. This reminder appears only when built-in comments are enabled and the count is positive.
+
+**Next scheduled post** shows the earliest scheduled time in your browser's time zone, including times already reached. Check **Manage schedule** for current status. The countdown stops at the scheduled time and does not confirm publication or refresh the page. When automatic publishing is disabled, queued posts trigger a warning instead of a countdown.
+
 The four reading summaries use UTC calendar dates. The week starts on Monday. **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides these metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
 
 ## Saving Blog Settings
@@ -73,7 +77,7 @@ The UTF-8 CSV uses English headers and activity descriptions, ISO 8601 UTC times
 
 Configure review, keyword moderation, and Markdown links at `/admin/settings/comment`. Links appear as Markdown text by default on public and admin pages and in new emails. Enabled links use URL validation and `rel="nofollow ugc noopener noreferrer"`.
 
-In `/admin/comments`, start in **All** or use **Unpublished** or **Approved** to narrow the list. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
+Open `/admin/comments` for **All**. Choosing **Unpublished** or **Approved** updates the URL so the status survives refresh. For example, `/admin/comments?status=unpublished` opens **Unpublished** directly. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
 
 Select a comment and approve it before sending a reply. Approval and unpublishing save an activity entry with the state change. Unpublishing hides the comment and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission even after the comment is unpublished. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
 

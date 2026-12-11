@@ -62,6 +62,8 @@ Alpine.data('commentManager', () => ({
     articleFailed: false,
 
     async init() {
+        const status = new URL(window.location.href).searchParams.get('status');
+        if (status === 'unpublished' || status === 'approved') this.status = status;
         this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
         await this.loadData();
     },
@@ -293,6 +295,10 @@ Alpine.data('commentManager', () => ({
 
     setStatus(status) {
         if (this.status === status) return;
+        const url = new URL(window.location.href);
+        if (status === 'all') url.searchParams.delete('status');
+        else url.searchParams.set('status', status);
+        window.history.replaceState(window.history.state, '', url);
         this.status = status;
         return this.resetResults();
     },

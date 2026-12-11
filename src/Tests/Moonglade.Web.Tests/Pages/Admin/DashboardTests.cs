@@ -15,18 +15,19 @@ namespace Moonglade.Web.Tests.Pages.Admin;
 public class DashboardTests
 {
     [Theory]
-    [InlineData(true, true, CommentProvider.BuiltIn)]
-    [InlineData(false, true, CommentProvider.BuiltIn)]
-    [InlineData(true, true, CommentProvider.ThirdParty)]
-    [InlineData(true, false, CommentProvider.BuiltIn)]
+    [InlineData(true, true, CommentProvider.BuiltIn, true)]
+    [InlineData(false, true, CommentProvider.BuiltIn, true)]
+    [InlineData(true, true, CommentProvider.ThirdParty, false)]
+    [InlineData(true, false, CommentProvider.BuiltIn, true)]
     public async Task Dashboard_RespectsMetricSettingsAndBuildsPublicLinksFromUtc(
-        bool views, bool comments, CommentProvider provider)
+        bool views, bool comments, CommentProvider provider, bool scheduler)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct);
         var settings = fixture.Store.Config.Capture();
         fixture.Store.Config.Publish(settings with
         {
+            AdvancedSettings = settings.AdvancedSettings with { EnablePostScheduler = scheduler },
             ContentSettings = settings.ContentSettings with { EnableViewCount = views },
             CommentSettings = settings.CommentSettings with { EnableComments = comments, CommentProvider = provider }
         });
@@ -41,6 +42,16 @@ public class DashboardTests
             PostStatus = PostStatus.Published, PubDateUtc = date, CreateTimeUtc = date
         });
         db.PostView.Add(new PostViewEntity { PostId = id, ViewCount = 42, BeginTimeUtc = date });
+        var withdrawn = new CommentEntity
+        {
+            Id = Guid.NewGuid(), PostId = id, CommentContent = "Withdrawn", CreateTimeUtc = date, IsApproved = true,
+            Replies = [new CommentReplyEntity { Id = Guid.NewGuid(), ReplyContent = "Reply", CreateTimeUtc = date }]
+        };
+        db.Comment.AddRange(withdrawn,
+            new CommentEntity { Id = Guid.NewGuid(), PostId = id, CommentContent = "Pending", CreateTimeUtc = date },
+            new CommentEntity { Id = Guid.NewGuid(), PostId = id, CommentContent = "Public", CreateTimeUtc = date, IsApproved = true });
+        await db.SaveChangesAsync(ct);
+        withdrawn.IsApproved = false;
         await db.SaveChangesAsync(ct);
 
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
@@ -57,7 +68,10 @@ public class DashboardTests
 
         var post = Assert.Single(model.Stats.RecentPublishedPosts);
         Assert.Equal(views ? 42 : null, post.TotalViews);
-        Assert.Equal(comments && provider == CommentProvider.BuiltIn ? 0 : null, post.ApprovedComments);
+        var builtIn = comments && provider == CommentProvider.BuiltIn;
+        Assert.Equal(builtIn ? 1 : null, post.ApprovedComments);
+        Assert.Equal(builtIn ? 2 : null, model.UnpublishedCommentCount);
+        Assert.Equal(scheduler, model.SchedulerEnabled);
         Assert.Equal("/blog/post/2026/1/31/example", model.GetPublicUrl(post));
         Assert.Null(model.GetPublicUrl(post with { RouteLink = null! }));
         Assert.Null(model.GetPublicUrl(post with { RouteLink = "2026/1/31/other" }));

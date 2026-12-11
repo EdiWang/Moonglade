@@ -1,4 +1,5 @@
 @page "/admin/dashboard"
+@using System.Globalization
 @model Moonglade.Web.Pages.Admin.DashboardModel
 @{
     ViewBag.Title = SharedLocalizer["Dashboard"];
@@ -23,7 +24,7 @@
 <div class="admin-dashboard @(stats.RecentDrafts.Count > 1 ? "multiple-drafts" : null)">
     @if (firstPost)
     {
-        <section class="admin-panel" aria-labelledby="firstPostTitle">
+        <section class="admin-panel dashboard-writing" aria-labelledby="firstPostTitle">
             <h2 id="firstPostTitle" class="admin-subtitle fw-bold mb-3">@SharedLocalizer["No Posts"]</h2>
             <a asp-page="/Admin/EditPost" class="btn btn-outline-accent">
                 <i class="bi-pencil-square me-1" aria-hidden="true"></i>
@@ -33,7 +34,7 @@
     }
     else if (stats.RecentDrafts.Count > 0)
     {
-        <section class="admin-panel dashboard-drafts" aria-labelledby="draftsTitle">
+        <section class="admin-panel dashboard-writing" aria-labelledby="draftsTitle">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <h2 id="draftsTitle" class="admin-subtitle fw-bold mb-0">
                     <i class="bi-pencil-square me-1" aria-hidden="true"></i>
@@ -58,6 +59,54 @@
                 </div>
             }
         </section>
+    }
+
+    @if (Model.UnpublishedCommentCount is > 0 || stats.ScheduledPostCount > 0)
+    {
+        <div class="admin-panel dashboard-reminders">
+            @if (Model.UnpublishedCommentCount is > 0)
+            {
+                <div class="admin-list-item">
+                    <a class="d-flex align-items-center gap-2 fw-semibold" asp-page="/Admin/Comments" asp-route-status="unpublished">
+                        <i class="bi-chat-left-text" aria-hidden="true"></i>
+                        @SharedLocalizer["Unpublished comments"]
+                        <strong class="ms-auto">@Model.UnpublishedCommentCount.Value.ToString("N0")</strong>
+                        <i class="bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+            }
+            @if (stats.ScheduledPostCount > 0)
+            {
+                <section class="admin-list-item" aria-labelledby="scheduleTitle">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <h2 id="scheduleTitle" class="admin-subtitle fw-bold mb-0">
+                            <i class="bi-clock me-1" aria-hidden="true"></i>
+                            @SharedLocalizer[stats.NextScheduledPost is null ? "Scheduled" : "Next scheduled post"]
+                        </h2>
+                        <a asp-page="/Admin/Scheduled">@SharedLocalizer["Manage schedule"] <i class="bi-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                    @if (stats.NextScheduledPost is { } next)
+                    {
+                        var scheduled = UtcDateTimeFormatter.ToIsoString(next.PublishTimeUtc);
+                        <div class="dashboard-title mt-2">@next.Title</div>
+                        <small class="text-muted">
+                            <time datetime="@scheduled">@scheduled</time>
+                            @if (Model.SchedulerEnabled)
+                            {
+                                <span class="ms-2 fw-semibold" lang="@CultureInfo.CurrentUICulture.Name"
+                                      data-scheduled-time="@scheduled" data-due="@SharedLocalizer["Scheduled time reached"]"></span>
+                            }
+                        </small>
+                    }
+                    @if (!Model.SchedulerEnabled)
+                    {
+                        <div class="alert alert-warning small mt-2 mb-0 py-2">
+                            @SharedLocalizer["Post scheduler is disabled, pending posts will not be published automatically."]
+                        </div>
+                    }
+                </section>
+            }
+        </div>
     }
 
     @if (Model.ShowViews)

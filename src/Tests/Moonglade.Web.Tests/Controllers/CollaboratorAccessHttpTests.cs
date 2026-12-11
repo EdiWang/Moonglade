@@ -31,7 +31,7 @@ public class CollaboratorAccessHttpTests
         ("GET", "/admin/post/recycle-bin"), ("GET", "/admin/page"), ("GET", "/admin/page/edit"),
         ("GET", $"/admin/page/edit/{Id}"), ("GET", $"/admin/page/preview/{Id}"),
         ("GET", "/admin/page/recycle-bin"), ("GET", "/admin/category"), ("GET", "/admin/tags"),
-        ("GET", "/admin/comments"),
+        ("GET", "/admin/comments"), ("GET", "/admin/comments?status=unpublished"),
         ("GET", "/api/post/list"), ("GET", "/api/post/meta"), ("GET", "/api/post/drafts"), ("GET", $"/api/post/{Id}"),
         ("POST", "/api/post/createoredit"), ("PUT", $"/api/post/{Id}/publish"), ("PUT", $"/api/post/{Id}/unpublish"),
         ("DELETE", $"/api/post/{Id}/recycle"), ("POST", "/api/post/keep-alive"), ("GET", "/api/post/list/recyclebin"),
