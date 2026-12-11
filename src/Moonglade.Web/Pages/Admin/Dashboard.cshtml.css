@@ -35,7 +35,7 @@
     overflow-wrap: anywhere;
 }
 
-.admin-dashboard:has(.dashboard-writing + :is(.dashboard-reminders, .dashboard-views)) {
+.admin-dashboard:has(.dashboard-writing + .dashboard-reminders) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 
@@ -44,70 +44,16 @@
     padding-block: 16px;
 }
 
-.multiple-drafts:has(.dashboard-reminders + .dashboard-views) {
-    grid-template-rows: auto 1fr;
-}
-
-.multiple-drafts:has(.dashboard-reminders + .dashboard-views) .dashboard-writing {
-    grid-row: span 2;
-}
-
-.admin-dashboard:not(.multiple-drafts) .dashboard-reminders + .dashboard-views {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    gap: 3rem;
-    align-items: center;
-    padding-block: 12px;
-}
-
-.admin-dashboard:not(.multiple-drafts) .dashboard-reminders + .dashboard-views > div {
-    gap: 8px;
-}
-
-.admin-dashboard:not(.multiple-drafts) .dashboard-reminders + .dashboard-views dl {
-    margin-top: 0;
-    flex: 1;
-}
-
+.dashboard-views,
 .dashboard-posts,
 .dashboard-inventory {
     grid-column: 1 / -1;
 }
 
-.dashboard-views:first-child + .dashboard-posts {
-    grid-row: 1;
-}
-
-.dashboard-views {
-    display: flex;
-    flex-direction: column;
-}
-
-.dashboard-periods {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 16px;
-}
-
-.multiple-drafts:not(:has(.dashboard-reminders section)) .dashboard-periods {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex: 1;
-    align-content: space-evenly;
-}
-
-.dashboard-periods dt,
 .dashboard-posts th {
     color: var(--bs-secondary-color);
     font-weight: 400;
     font-size: .875rem;
-}
-
-.dashboard-periods dd {
-    font-size: 1.4rem;
-    font-weight: 600;
-    margin-bottom: 0;
-    overflow-wrap: anywhere;
 }
 
 .dashboard-posts :is(th, td):not(:first-child) {

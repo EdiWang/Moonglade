@@ -1,0 +1,119 @@
+@using System.Globalization
+@using Moonglade.Features.Dashboard
+@model Moonglade.Web.Pages.Admin.DashboardModel
+@{
+    var reading = Model.Stats.Reading;
+    string Count(long? value) => value?.ToString("N0") ?? "—";
+    string Range(DashboardPeriod period) => $"{period.StartUtc:d} – {period.EndExclusiveUtc.AddDays(-1):d}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 id="viewStatsTitle" class="admin-subtitle fw-bold mb-0">
+        <i class="bi-bar-chart-line me-1" aria-hidden="true"></i>
+        @SharedLocalizer["Reading trend"] <small class="text-muted fw-normal ms-1">UTC</small>
+    </h2>
+    <div class="btn-group btn-group-sm" role="group" aria-labelledby="viewStatsTitle">
+        @foreach (var days in DashboardReading.Periods)
+        {
+            var selected = Model.SelectedDays == days;
+            <button type="button" class="btn btn-outline-accent @(selected ? "active" : null)"
+                    data-days="@days" aria-pressed="@(selected ? "true" : "false")">
+                @SharedLocalizer["{0} days", days]
+            </button>
+        }
+    </div>
+</div>
+<div class="reading-layout">
+    <div class="reading-trends">
+        @foreach (var trend in reading.Trends)
+        {
+            var current = trend.Current;
+            var previous = trend.Previous;
+            var incomplete = !trend.Change.HasValue;
+            <div data-period="@trend.Days" hidden="@(trend.Days != Model.SelectedDays)">
+                <div class="reading-totals">
+                    @foreach (var period in new[] { current, previous })
+                    {
+                        <div>
+                            <span class="small text-muted">@SharedLocalizer[period == current ? "Recorded views" : "Previous period"]</span>
+                            <strong>@Count(period.Total)</strong>
+                            <div class="small text-muted">@Range(period)</div>
+                            @if (incomplete)
+                            {
+                                <small>@SharedLocalizer["Days with records: {0}/{1}", period.RecordedDays, trend.Days]</small>
+                            }
+                        </div>
+                    }
+                    @if (trend.Change is long change)
+                    {
+                        <div>
+                            <span class="small text-muted">@SharedLocalizer["Difference"]</span>
+                            <strong>@change.ToString("+#,0;-#,0;0")</strong>
+                        </div>
+                    }
+                    else if (current.RecordedDays > 0 && current.RecordedDays < trend.Days)
+                    {
+                        <small class="text-muted">
+                            <span class="missing-key" aria-hidden="true"></span> @SharedLocalizer["No record"]
+                        </small>
+                    }
+                </div>
+                @if (current.Total.HasValue)
+                {
+                    var peak = trend.Daily.Max(d => d.Views) ?? 0;
+                    var first = trend.Daily[0];
+                    var tickInterval = trend.Days == 7 ? 1 : (int)Math.Ceiling(trend.Days / 4d);
+                    string Label(DashboardDay day) =>
+                        $"{day.DateUtc:d} · {day.Views?.ToString("N0") ?? SharedLocalizer["No record"].Value}";
+                    <div class="reading-plot">
+                        <div class="reading-scale small text-muted" aria-hidden="true">
+                            <span>@(peak > 0 ? Count(peak) : null)</span>
+                            <span>0</span>
+                        </div>
+                        <div class="reading-bars" role="slider" tabindex="0" aria-label="@SharedLocalizer["Daily views (UTC)"]"
+                             aria-valuemin="1" aria-valuemax="@trend.Days" aria-valuenow="1" aria-valuetext="@Label(first)">
+                            @for (var i = 0; i < trend.Days; i++)
+                            {
+                                var day = trend.Daily[i];
+                                var height = peak == 0 ? 0 : day.Views.GetValueOrDefault() * 100d / peak;
+                                var state = day.Views switch { null => "missing", 0 => "zero", _ => null };
+                                <span class="reading-day @state" aria-hidden="true" data-label="@Label(day)"
+                                      style="--height: @(height.ToString("0.####", CultureInfo.InvariantCulture))%;">
+                                    @if (i % tickInterval == 0 || i == trend.Days - 1)
+                                    {
+                                        <span class="reading-date small text-muted">@day.DateUtc.ToString("M")</span>
+                                    }
+                                </span>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center my-4">@SharedLocalizer["No daily records for this period."]</p>
+                }
+            </div>
+        }
+    </div>
+    <div class="reading-calendar">
+        <h3 class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Calendar totals"]</h3>
+        <dl class="dashboard-periods mb-0">
+            <div>
+                <dt>@SharedLocalizer["Yesterday"]</dt>
+                <dd>@Count(reading.Yesterday)</dd>
+            </div>
+            <div>
+                <dt>@SharedLocalizer["This Week"]</dt>
+                <dd>@Count(reading.ThisWeek)</dd>
+            </div>
+            <div>
+                <dt>@SharedLocalizer["This Month"]</dt>
+                <dd>@Count(reading.ThisMonth)</dd>
+            </div>
+            <div>
+                <dt>@SharedLocalizer["This Year"]</dt>
+                <dd>@Count(reading.ThisYear)</dd>
+            </div>
+        </dl>
+    </div>
+</div>

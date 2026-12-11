@@ -10,6 +10,7 @@ namespace Moonglade.Web.Pages.Admin;
 public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig) : PageModel
 {
     public DashboardStats Stats { get; private set; } = default!;
+    public int SelectedDays { get; private set; }
     public bool ShowViews { get; private set; }
     public bool ShowComments { get; private set; }
     public int? UnpublishedCommentCount { get; private set; }
@@ -36,6 +37,9 @@ public class DashboardModel(IQueryMediator queryMediator, IBlogConfig blogConfig
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var settings = ViewData.CaptureSettings(blogConfig);
+        SelectedDays = int.TryParse(Request.Query["days"], out var days) && DashboardReading.Periods.Contains(days)
+            ? days
+            : DashboardReading.DefaultDays;
         ShowViews = settings.ContentSettings.EnableViewCount;
         ShowComments = settings.CommentSettings.EnableComments &&
                        settings.CommentSettings.CommentProvider == CommentProvider.BuiltIn;

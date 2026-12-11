@@ -112,28 +112,7 @@
     @if (Model.ShowViews)
     {
         <section class="admin-panel dashboard-views" aria-labelledby="viewStatsTitle">
-            <div class="d-flex align-items-center justify-content-between">
-                <h2 id="viewStatsTitle" class="admin-subtitle fw-bold mb-0">@SharedLocalizer["Reading views"]</h2>
-                <small class="text-muted">UTC</small>
-            </div>
-            <dl class="dashboard-periods mb-0">
-                <div>
-                    <dt>@SharedLocalizer["Yesterday"]</dt>
-                    <dd>@stats.YesterdayViews.ToString("N0")</dd>
-                </div>
-                <div>
-                    <dt>@SharedLocalizer["This Week"]</dt>
-                    <dd>@stats.ThisWeekViews.ToString("N0")</dd>
-                </div>
-                <div>
-                    <dt>@SharedLocalizer["This Month"]</dt>
-                    <dd>@stats.ThisMonthViews.ToString("N0")</dd>
-                </div>
-                <div>
-                    <dt>@SharedLocalizer["This Year"]</dt>
-                    <dd>@stats.ThisYearViews.ToString("N0")</dd>
-                </div>
-            </dl>
+            <partial name="_DashboardReading" model="Model" />
         </section>
     }
 

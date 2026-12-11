@@ -16,7 +16,13 @@ Use **New Post** to start writing or **Resume draft** to open one of the three m
 
 **Next scheduled post** shows the earliest scheduled time in your browser's time zone, including times already reached. Check **Manage schedule** for current status. The countdown stops at the scheduled time and does not confirm publication or refresh the page. When automatic publishing is disabled, queued posts trigger a warning instead of a countdown.
 
-The four reading summaries use UTC calendar dates. The week starts on Monday. **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides these metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
+**Reading trend** compares the last 7, 28 or 90 complete UTC days with the preceding period of equal length. The default is 28 days. Selecting a period updates the URL, so you can reload or bookmark it. Point at a day or focus the chart and use the arrow keys, Home or End to inspect its date and count.
+
+Recorded views include historical counts for posts that are no longer public. A hollow circle marks a day without a record. A short line marks a recorded zero. When either period has gaps, the Dashboard shows the number of days with records for each period and omits the difference. A dash in a total means there were no records for that interval.
+
+**Calendar totals** stay fixed when you switch periods. Yesterday is a complete UTC day. The week starts on Monday. This week, month and year include today's recorded views through the time the Dashboard loaded.
+
+Under **Recently published**, **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides the chart and view metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
 
 ## Saving Blog Settings
 

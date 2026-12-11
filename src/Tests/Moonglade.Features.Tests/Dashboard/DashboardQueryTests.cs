@@ -45,10 +45,10 @@ public class DashboardQueryTests
 
         var stats = await handler.HandleAsync(new GetDashboardStatsQuery(now), TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, stats.YesterdayViews);
-        Assert.Equal(8, stats.ThisWeekViews);
-        Assert.Equal(15, stats.ThisMonthViews);
-        Assert.Equal(26, stats.ThisYearViews);
+        Assert.Equal(3, stats.Reading.Yesterday);
+        Assert.Equal(8, stats.Reading.ThisWeek);
+        Assert.Equal(15, stats.Reading.ThisMonth);
+        Assert.Equal(26, stats.Reading.ThisYear);
         Assert.Equal(2, stats.PublishedPostCount);
         Assert.Equal(1, stats.DraftPostCount);
         Assert.Equal(1, stats.ScheduledPostCount);
@@ -118,7 +118,7 @@ public class DashboardQueryTests
         var stats = await handler.HandleAsync(new GetDashboardStatsQuery(), TestContext.Current.CancellationToken);
 
         Assert.Equal([newestDraftId, newDraftId, oldDraftId], stats.RecentDrafts.Select(p => p.Id));
-        Assert.Equal(0, stats.ThisYearViews);
+        Assert.Null(stats.Reading.ThisYear);
         Assert.Equal("Newest Draft", stats.RecentDrafts[0].Title);
         Assert.Equal(new DateTime(2024, 4, 4, 0, 0, 0, DateTimeKind.Utc), stats.RecentDrafts[0].DateUtc);
         Assert.Equal([newestPublishedId, newPublishedId, oldPublishedId], stats.RecentPublishedPosts.Select(p => p.Id));
@@ -176,7 +176,8 @@ public class DashboardQueryTests
 
         var stats = await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(date, views, comments), ct);
 
-        Assert.Equal(views ? 7 : 0, stats.ThisYearViews);
+        Assert.Equal(views, stats.Reading is not null);
+        Assert.Equal(views ? 7L : null, stats.Reading?.ThisYear);
         var first = stats.RecentPublishedPosts[0];
         Assert.Equal(post.Id, first.Id);
         Assert.Equal(views ? 342 : null, first.TotalViews);
@@ -206,9 +207,9 @@ public class DashboardQueryTests
 
         var stats = await handler.HandleAsync(new GetDashboardStatsQuery(now), TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, stats.YesterdayViews);
-        Assert.Equal(15, stats.ThisWeekViews);
-        Assert.Equal(7, stats.ThisMonthViews);
+        Assert.Equal(3, stats.Reading.Yesterday);
+        Assert.Equal(15, stats.Reading.ThisWeek);
+        Assert.Equal(7, stats.Reading.ThisMonth);
     }
 
     [Fact]
@@ -229,10 +230,111 @@ public class DashboardQueryTests
 
         var stats = await handler.HandleAsync(new GetDashboardStatsQuery(now), TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, stats.YesterdayViews);
-        Assert.Equal(15, stats.ThisWeekViews);
-        Assert.Equal(7, stats.ThisMonthViews);
-        Assert.Equal(7, stats.ThisYearViews);
+        Assert.Equal(3, stats.Reading.Yesterday);
+        Assert.Equal(15, stats.Reading.ThisWeek);
+        Assert.Equal(7, stats.Reading.ThisMonth);
+        Assert.Equal(7, stats.Reading.ThisYear);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(28)]
+    [InlineData(90)]
+    public async Task Reading_UsesTwoCompleteUtcPeriodsIndependentOfCalendarTotals(int days)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var today = new DateOnly(2026, 1, 5);
+        var now = today.ToDateTime(new TimeOnly(23, 59), DateTimeKind.Utc);
+        for (var i = 1; i <= 2 * days; i++)
+        {
+            db.PostViewDaily.Add(CreatePostViewDaily(today.AddDays(-i), i <= days ? 2 : 1));
+        }
+
+        db.PostViewDaily.AddRange(CreatePostViewDaily(today, 10), CreatePostViewDaily(today.AddDays(1), 999),
+            CreatePostViewDaily(today.AddDays(-2 * days - 1), 100));
+        await db.SaveChangesAsync(ct);
+
+        var reading = (await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct)).Reading;
+
+        Assert.Equal([7, 28, 90], reading.Trends.Select(t => t.Days));
+        var trend = reading.Trends.Single(t => t.Days == days);
+        Assert.Equal(new DashboardPeriod(today.AddDays(-days), today, days, 2L * days), trend.Current);
+        Assert.Equal(new DashboardPeriod(today.AddDays(-2 * days), today.AddDays(-days), days, days), trend.Previous);
+        Assert.Equal(days, trend.Change);
+        Assert.Equal(today.AddDays(-days), trend.Daily[0].DateUtc);
+        Assert.Equal(today.AddDays(-1), trend.Daily[^1].DateUtc);
+        Assert.All(trend.Daily, d => Assert.Equal(2, d.Views));
+        Assert.Equal(2, reading.Yesterday);
+        Assert.Equal(10, reading.ThisWeek);
+        Assert.Equal(18, reading.ThisMonth);
+        Assert.Equal(18, reading.ThisYear);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(9)]
+    public async Task Reading_PreservesLeapDayAndRequiresBothCompletePeriodsForChange(int missingOffset)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var today = new DateOnly(2024, 3, 1);
+        for (var i = 1; i <= 14; i++)
+        {
+            if (i != missingOffset) db.PostViewDaily.Add(CreatePostViewDaily(today.AddDays(-i), i == 2 ? 5 : 0));
+        }
+
+        await db.SaveChangesAsync(ct);
+        var now = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var reading = (await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct)).Reading;
+        var week = reading.Trends.Single(t => t.Days == 7);
+
+        Assert.Equal(new DashboardDay(new DateOnly(2024, 2, 29), missingOffset == 1 ? null : 0), week.Daily[^1]);
+        Assert.Equal(week.Daily[^1].Views, reading.Yesterday);
+        Assert.Null(reading.ThisMonth);
+        Assert.Equal(5, week.Current.Total);
+        Assert.Equal(0, week.Previous.Total);
+        Assert.Equal(missingOffset == 0 ? 5L : null, week.Change);
+        Assert.Null(reading.Trends.Single(t => t.Days == 28).Previous.Total);
+    }
+
+    [Fact]
+    public async Task Reading_AggregatesHistoricalRowsWithWideSumsAndPreservesMissingDates()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var now = new DateTime(2026, 12, 31, 8, 0, 0, DateTimeKind.Utc);
+        var yesterday = DateOnly.FromDateTime(now).AddDays(-1);
+        var recycled = CreatePost(PostStatus.Published, isDeleted: true);
+        db.Post.Add(recycled);
+        var historical = CreatePostViewDaily(yesterday, int.MaxValue);
+        historical.PostId = recycled.Id;
+        db.PostViewDaily.AddRange(historical, CreatePostViewDaily(yesterday, 42),
+            CreatePostViewDaily(new DateOnly(2026, 1, 1), 8), CreatePostViewDaily(new DateOnly(2025, 12, 31), 99));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var reading = (await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct)).Reading;
+
+        const long expected = (long)int.MaxValue + 42;
+        Assert.Equal(expected, reading.Yesterday);
+        Assert.Equal(expected, reading.ThisWeek);
+        Assert.Equal(expected, reading.ThisMonth);
+        Assert.Equal(expected + 8, reading.ThisYear);
+        Assert.All(reading.Trends, trend =>
+        {
+            Assert.Equal(expected, trend.Current.Total);
+            Assert.Equal(1, trend.Current.RecordedDays);
+            Assert.Equal(expected, trend.Daily[^1].Views);
+            Assert.Null(trend.Daily[0].Views);
+            Assert.Null(trend.Previous.Total);
+            Assert.Null(trend.Change);
+        });
+        Assert.Empty(db.ChangeTracker.Entries());
     }
 
     private static PostViewDailyEntity CreatePostViewDaily(DateOnly dateUtc, int viewCount) =>

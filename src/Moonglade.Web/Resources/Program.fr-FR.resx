@@ -2801,4 +2801,34 @@
   <data name="Scheduled time reached" xml:space="preserve">
     <value>Heure prévue atteinte</value>
   </data>
+  <data name="Reading trend" xml:space="preserve">
+    <value>Évolution des lectures</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} jours</value>
+  </data>
+  <data name="Recorded views" xml:space="preserve">
+    <value>Lectures enregistrées</value>
+  </data>
+  <data name="Previous period" xml:space="preserve">
+    <value>Période précédente</value>
+  </data>
+  <data name="Days with records: {0}/{1}" xml:space="preserve">
+    <value>Jours avec données : {0}/{1}</value>
+  </data>
+  <data name="Difference" xml:space="preserve">
+    <value>Écart</value>
+  </data>
+  <data name="No record" xml:space="preserve">
+    <value>Aucune donnée</value>
+  </data>
+  <data name="Daily views (UTC)" xml:space="preserve">
+    <value>Lectures par jour (UTC)</value>
+  </data>
+  <data name="No daily records for this period." xml:space="preserve">
+    <value>Aucune donnée quotidienne pour cette période.</value>
+  </data>
+  <data name="Calendar totals" xml:space="preserve">
+    <value>Totaux calendaires</value>
+  </data>
 </root>

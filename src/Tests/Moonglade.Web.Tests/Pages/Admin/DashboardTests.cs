@@ -15,12 +15,13 @@ namespace Moonglade.Web.Tests.Pages.Admin;
 public class DashboardTests
 {
     [Theory]
-    [InlineData(true, true, CommentProvider.BuiltIn, true)]
-    [InlineData(false, true, CommentProvider.BuiltIn, true)]
-    [InlineData(true, true, CommentProvider.ThirdParty, false)]
-    [InlineData(true, false, CommentProvider.BuiltIn, true)]
+    [InlineData(true, true, CommentProvider.BuiltIn, true, "", 28)]
+    [InlineData(false, true, CommentProvider.BuiltIn, true, "?days=7", 7)]
+    [InlineData(true, true, CommentProvider.ThirdParty, false, "?days=90", 90)]
+    [InlineData(true, false, CommentProvider.BuiltIn, true, "?days=365", 28)]
+    [InlineData(true, true, CommentProvider.BuiltIn, false, "?days=invalid", 28)]
     public async Task Dashboard_RespectsMetricSettingsAndBuildsPublicLinksFromUtc(
-        bool views, bool comments, CommentProvider provider, bool scheduler)
+        bool views, bool comments, CommentProvider provider, bool scheduler, string query, int expectedDays)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct);
@@ -56,6 +57,7 @@ public class DashboardTests
 
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         context.Request.PathBase = "/blog";
+        context.Request.QueryString = new QueryString(query);
         context.SetEndpoint(new Endpoint(null, EndpointMetadataCollection.Empty, "Dashboard"));
         var model = ActivatorUtilities.CreateInstance<DashboardModel>(scope.ServiceProvider);
         model.PageContext = new PageContext
@@ -66,6 +68,8 @@ public class DashboardTests
         };
         await model.OnGetAsync(ct);
 
+        Assert.Equal(expectedDays, model.SelectedDays);
+        Assert.Equal(views, model.Stats.Reading is not null);
         var post = Assert.Single(model.Stats.RecentPublishedPosts);
         Assert.Equal(views ? 42 : null, post.TotalViews);
         var builtIn = comments && provider == CommentProvider.BuiltIn;
