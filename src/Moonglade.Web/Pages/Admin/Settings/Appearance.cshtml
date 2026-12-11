@@ -1,202 +1,204 @@
-﻿@page "/admin/settings/appearance"
-@{
-    var snapshot = ViewData.CaptureSettings(SettingsReader);
-}
+@page "/admin/settings/appearance"
 @using Moonglade.Data.Entities
-
-@Html.AntiForgeryToken()
-@section scripts {
-    <script type="module" src="~/js/app/admin.settings.appearance.mjs"></script>
-}
-
-<div id="localizedStrings" style="display:none"
-     data-theme-deleted="@SharedLocalizer["Theme deleted."]">
-</div>
-
-@section head {
-    <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
-    <style>
-        .theme-selector-container.active {
-            border: 2px solid black !important;
-        }
-
-        .theme-selector-footer {
-            justify-content: space-between;
-        }
-
-        .theme-color-indicator {
-            height: 24px;
-        }
-
-        .theme-selector-footer.active {
-            font-weight: bold;
-        }
-    </style>
+@using System.Text.Json
+@{
+    var themes = Themes.Select(theme =>
+    {
+        var rules = theme.CssRulesDictionary;
+        return new
+        {
+            id = theme.Id,
+            name = theme.ThemeName,
+            color = rules["--accent-color1"],
+            light = rules.GetValueOrDefault("--accent-color2"),
+            custom = theme.ThemeType == ThemeType.User
+        };
+    });
+    var preview = await Html.PartialAsync("_ThemePreview");
+    using var markup = new System.IO.StringWriter();
+    preview.WriteTo(markup, System.Text.Encodings.Web.HtmlEncoder.Default);
 }
 
 @section adminnavigation {
     <partial name="_SettingsNavigation" />
 }
 
-@section admintoolbar {
-    @{
-        ViewData["CanCreateTheme"] = UserThemes.Count < 10;
-    }
-    <partial name="_SettingsHeader" />
+@section head {
+    <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
-<form id="form-settings" class="admin-settings-page" asp-controller="Settings" asp-action="Appearance">
-    <div class="admin-settings-entry-container">
-        <div>
-            <div class="admin-panel admin-settings-gallery">
-                <h4 class="admin-subtitle fw-bold">
-                    @SharedLocalizer["Theme"]
-                </h4>
+@section scripts {
+    <script type="module" src="~/js/app/admin.settings.appearance.mjs" asp-append-version="true"></script>
+}
 
-                <section id="section-system-themes">
-                    <div class="text-muted mb-1">@SharedLocalizer["System Themes"]</div>
-                    <div class="row g-3">
-                        @foreach (var theme in Themes.Where(p => p.ThemeType == ThemeType.System))
-                        {
-                            <div class="col-4">
-                                <div class="theme-selector-container card @(ViewModel.ThemeId == theme.Id ? "active" : null)"
-                                     style="border-color: @theme.CssRulesDictionary["--accent-color1"]"
-                                     id="theme-selector-container-@theme.Id"
-                                     data-theme-id="@theme.Id">
-                                    <div class="theme-preview-body d-flex p-1">
-                                        @foreach (var dic in theme.CssRulesDictionary)
-                                        {
-                                            <div class="theme-color-indicator w-100 px-1" style="background-color: @dic.Value">
-                                            </div>
-                                        }
+<div id="localizedStrings" hidden
+     data-delete-title="@SharedLocalizer["Confirm Delete"]"
+     data-delete-label="@SharedLocalizer["Delete"]"
+     data-delete-theme="@SharedLocalizer["Delete this color scheme?"]"
+     data-theme-deleted="@SharedLocalizer["Theme deleted."]"
+     data-in-use="@SharedLocalizer["Switch to another color scheme before deleting this one."]"
+     data-duplicate="@SharedLocalizer["A color scheme with this name already exists."]"
+     data-applied="@SharedLocalizer["Settings Updated"]">
+</div>
 
-                                        <div class="theme-color-indicator w-100 px-1" style="background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), @theme.CssRulesDictionary["--accent-color1"]">
-                                        </div>
-                                    </div>
-
-                                    <div class="card-footer text-light theme-selector-footer @(ViewModel.ThemeId == theme.Id ? "active" : null)"
-                                         style="background-color: @theme.CssRulesDictionary["--accent-color1"]">
-                                        <input class="form-check-input" type="radio" asp-for="@ViewModel.ThemeId" data-setting-number="" id="ThemeId_@theme.Id" value="@theme.Id" />
-                                        <label class="form-check-label" for="ThemeId_@theme.Id">@theme.ThemeName</label>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </section>
-
-                <section id="section-user-themes" class="mt-4">
-                    <div class="text-muted mb-1">@SharedLocalizer["User Themes"]</div>
-
-                    @if (UserThemes.Count == 0)
-                    {
-                        <div class="alert alert-info mt-2" role="alert">
-                            @SharedLocalizer["No user themes found, create one to get started."]
+<div class="admin-settings-page appearance-page">
+    <section x-data="appearance" data-themes="@JsonSerializer.Serialize(themes)" data-active="@ViewModel.ThemeId"
+             data-endpoint="@Url.Action("Create", "Theme")" aria-labelledby="scheme-title" x-cloak>
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+            <h1 class="fs-5 fw-semibold mb-0" id="scheme-title">@SharedLocalizer["Color scheme"]</h1>
+            <span class="small text-body-secondary" x-show="cssEnabled">
+                <i class="bi-code-slash me-1" aria-hidden="true"></i>@SharedLocalizer["Custom CSS enabled"]
+            </span>
+        </div>
+        <div class="scheme-layout">
+            <div class="admin-panel scheme-library">
+                @foreach (var custom in new[] { false, true })
+                {
+                    var group = custom ? "custom" : "builtIn";
+                    <div class="@(custom ? "mt-3 pt-3 border-top" : null)">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <h2 class="admin-subtitle fw-semibold mb-0" id="scheme-@group">
+                                @SharedLocalizer[custom ? "My colors" : "Built-in colors"]
+                                @if (custom)
+                                {
+                                    <span class="small fw-normal text-body-secondary ms-1" x-text="custom.length + '/10'"></span>
+                                }
+                            </h2>
+                            @if (custom)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-accent" x-show="!creating && custom.length < 10"
+                                        x-ref="newColor" x-on:click="startCreate()" :disabled="busy">
+                                    <i class="bi-plus-lg" aria-hidden="true"></i> @SharedLocalizer["New color"]
+                                </button>
+                            }
                         </div>
-                    }
-
-                    <div class="row g-3 mb-2">
-                        @foreach (var theme in UserThemes)
-                        {
-                            <div class="col-4" id="user-theme-col-@theme.Id">
-                                <div class="theme-selector-container card @(ViewModel.ThemeId == theme.Id ? "active" : null)"
-                                     style="border-color: @theme.CssRulesDictionary["--accent-color1"]"
-                                     id="theme-selector-container-@theme.Id"
-                                     data-theme-id="@theme.Id">
-                                    <div class="theme-preview-body d-flex p-1">
-                                        @foreach (var dic in theme.CssRulesDictionary)
-                                        {
-                                            <div class="theme-color-indicator w-100 px-1" style="background-color: @dic.Value">
-                                            </div>
-                                        }
-
-                                        <div class="theme-color-indicator w-100 px-1" style="background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), @theme.CssRulesDictionary["--accent-color1"]">
-                                        </div>
-                                    </div>
-
-                                    <div class="card-footer text-light d-flex theme-selector-footer @(ViewModel.ThemeId == theme.Id ? "active" : null)"
-                                         style="background-color: @theme.CssRulesDictionary["--accent-color1"]">
-
-                                        <div>
-                                            <input class="form-check-input" type="radio" asp-for="@ViewModel.ThemeId" data-setting-number="" id="ThemeId_@theme.Id" value="@theme.Id" />
-                                            <label class="form-check-label" for="ThemeId_@theme.Id">@theme.ThemeName</label>
-                                        </div>
-
-                                        <a class="text-light btn-delete-theme" href="javascript:deleteTheme(@theme.Id);">
-                                            <i class="bi-trash"></i>
-                                        </a>
-                                    </div>
+                        <div class="scheme-options @(custom ? "scheme-custom" : null)" role="group" aria-labelledby="scheme-@group">
+                            <template x-for="theme in @group" :key="theme.id">
+                                <div class="d-flex align-items-center gap-1">
+                                    <button type="button" class="scheme-option" :disabled="busy"
+                                            :aria-pressed="!creating && choice.id === theme.id" x-on:click="select(theme)">
+                                        <span class="scheme-dot" :style="{ backgroundColor: theme.color }"></span>
+                                        <span class="scheme-name">
+                                            <span x-text="theme.name"></span>
+                                            <small x-show="active.id === theme.id" class="text-body-secondary">@SharedLocalizer["In use"]</small>
+                                        </span>
+                                        <i class="bi-check-lg ms-auto" aria-hidden="true" x-show="!creating && choice.id === theme.id"></i>
+                                    </button>
+                                    @if (custom)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger border-0" :disabled="busy || theme.id === active.id"
+                                                x-on:click="confirmDelete(theme)" :aria-label="t('deleteLabel') + ' ' + theme.name"
+                                                :title="theme.id === active.id ? t('inUse') : t('deleteLabel')">
+                                            <i class="bi-trash" aria-hidden="true"></i>
+                                        </button>
+                                    }
                                 </div>
-                            </div>
-                        }
-                    </div>
-
-                    @if (UserThemes.Count >= 10)
-                    {
-                        <div class="text-muted mt-2" role="alert">
-                            @SharedLocalizer["You have reached the maximum number of user themes."]
+                            </template>
                         </div>
-                    }
-                </section>
+                    </div>
+                }
+                <p x-show="custom.length >= 10" class="small text-body-secondary mt-2 mb-0">@SharedLocalizer["You have reached the maximum number of user themes."]</p>
+                <form x-show="creating" class="mt-3" x-on:submit.prevent="create()" x-on:keydown.escape.prevent="cancelCreate()">
+                    <label class="form-label" for="scheme-name">@SharedLocalizer["Name"]</label>
+                    <input id="scheme-name" class="form-control form-control-sm mb-2" required maxlength="32" pattern=".*\S.*"
+                           x-ref="name" x-model="name" :disabled="busy" />
+                    <label class="form-label" for="scheme-hex">@SharedLocalizer["Accent Color"] (HEX)</label>
+                    <div class="d-flex gap-2 mb-3">
+                        <input type="color" class="form-control form-control-color form-control-sm" :value="color"
+                               x-on:input="hex = $event.target.value.toUpperCase()" :disabled="busy" aria-label="@SharedLocalizer["Accent Color"]" />
+                        <input id="scheme-hex" class="form-control form-control-sm font-monospace" x-model="hex" required
+                               pattern="#?[0-9A-Fa-f]{6}" placeholder="#2A579A" maxlength="7" :disabled="busy" />
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-sm btn-accent" :disabled="busy">@SharedLocalizer["Save and preview"]</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="busy" x-on:click="cancelCreate()">@SharedLocalizer["Cancel"]</button>
+                    </div>
+                </form>
             </div>
-            <div class="admin-settings-section mt-4">
-                <h4 class="admin-subtitle fw-bold">
-                    @SharedLocalizer["Custom CSS"]
-                </h4>
-
-                <div class="admin-settings-expander">
-                    <div class="settings-entry admin-settings-expander-header">
-                        <div class="col-auto">
-                            <i class="bi-palette settings-entry-icon"></i>
-                        </div>
-                        <div class="col">
-                            <label asp-for="@ViewModel.EnableCustomCss" class="form-check-label"></label>
-                        </div>
-                        <div class="col-5 text-end">
-                            <div class="form-check form-switch form-control-lg">
-                                <input type="hidden" name="EnableCustomCss" value="false">
-                                <input type="checkbox" id="@Html.IdFor(m => ViewModel.EnableCustomCss)" name="EnableCustomCss" value="true" data-setting-requires="CssCode" class="form-check-input" @(@ViewModel.EnableCustomCss ? "checked" : null) />
-                            </div>
-                        </div>
-                        <button type="button" class="admin-settings-expander-toggle" data-bs-toggle="collapse" data-bs-target="#settings-custom-css" aria-controls="settings-custom-css" aria-expanded="@(ViewModel.EnableCustomCss ? "true" : "false")" aria-label="@SharedLocalizer["Custom CSS"]">
-                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                        </button>
+            <div class="admin-panel scheme-preview">
+                <div class="d-flex align-items-center flex-wrap justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2 scheme-name" aria-live="polite" aria-atomic="true">
+                        <span class="scheme-dot" :style="{ backgroundColor: color }"></span>
+                        <strong x-show="!creating || name.trim()" x-text="creating ? name.trim() : choice.name"></strong>
+                        <strong x-show="creating && !name.trim()">@SharedLocalizer["New color"]</strong>
+                        <span class="font-monospace text-body-secondary small" x-text="color"></span>
                     </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="@SharedLocalizer["Blog preview"]">
+                        <button type="button" class="btn btn-outline-secondary" :class="{active: !article}" :aria-pressed="!article" x-on:click="article = false">@SharedLocalizer["Home"]</button>
+                        <button type="button" class="btn btn-outline-secondary" :class="{active: article}" :aria-pressed="article" x-on:click="article = true">@SharedLocalizer["Article"]</button>
+                    </div>
+                </div>
+                <iframe sandbox="allow-same-origin" title="@SharedLocalizer["Blog preview"]" class="scheme-frame rounded-3 border"
+                        x-ref="frame" srcdoc="@markup.ToString()" x-on:load="refreshPreview()" x-effect="refreshPreview()"></iframe>
+                <div class="small d-flex gap-2 align-items-center flex-wrap" :class="ratio < 4.5 ? 'text-warning-emphasis' : 'text-body-secondary'">
+                    <span>@SharedLocalizer["Contrast with white text"] <span x-text="ratio.toFixed(2) + ':1'"></span></span>
+                    <span x-show="ratio < 4.5"><i class="bi-exclamation-triangle me-1" aria-hidden="true"></i>@SharedLocalizer["Low contrast for small text"]</span>
+                    <span x-show="ratio >= 4.5"><i class="bi-check2 me-1" aria-hidden="true"></i>@SharedLocalizer["Suitable for small text"]</span>
+                </div>
+            </div>
+        </div>
+        <p role="alert" class="text-danger small mt-2 mb-0" x-show="message" x-text="message"></p>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-top mt-3 pt-3">
+            <div class="d-flex flex-wrap align-items-center gap-2" role="status">
+                <span class="scheme-dot" :style="{ backgroundColor: active.color }"></span>
+                <span>@SharedLocalizer["Blog and admin"]</span>
+                <strong class="scheme-name" x-text="active.name"></strong>
+                <span class="text-body-secondary small" x-show="dirty">@SharedLocalizer["Preview only"]</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" x-show="dirty" :disabled="busy" x-on:click="select(active); focusChoice()">@SharedLocalizer["Discard preview"]</button>
+                <button type="button" class="btn btn-outline-secondary" x-show="!dirty && previous" :disabled="busy" x-on:click="apply(previous)">@SharedLocalizer["Undo"]</button>
+                <button type="button" class="btn btn-accent" :disabled="busy || !dirty || creating" x-on:click="apply(choice)">@SharedLocalizer["Apply color scheme"]</button>
+            </div>
+        </div>
+    </section>
+    <form id="form-settings" asp-controller="Settings" asp-action="Appearance" method="post">
+        <div class="admin-settings-section mt-4">
+            <h2 class="admin-subtitle fw-bold">
+                @SharedLocalizer["Custom CSS"]
+            </h2>
 
-                    <div id="settings-custom-css" class="collapse @(ViewModel.EnableCustomCss ? "show" : null)">
-                        <div class="admin-settings-expander-body">
-                            <div class="admin-settings-detail">
-                                <textarea asp-for="@ViewModel.CssCode" data-setting-edit='@SharedLocalizer["Custom CSS"]' class="form-control" rows="14" spellcheck="false"></textarea>
-                            </div>
+            <div class="admin-settings-expander">
+                <div class="settings-entry admin-settings-expander-header">
+                    <div class="col-auto">
+                        <i class="bi-palette settings-entry-icon"></i>
+                    </div>
+                    <div class="col">
+                        <label asp-for="@ViewModel.EnableCustomCss" class="form-check-label"></label>
+                    </div>
+                    <div class="col-5 text-end">
+                        <div class="form-check form-switch form-control-lg">
+                            <input type="hidden" name="EnableCustomCss" value="false">
+                            <input type="checkbox" id="@Html.IdFor(m => ViewModel.EnableCustomCss)" name="EnableCustomCss" value="true" data-setting-requires="CssCode" class="form-check-input" @(@ViewModel.EnableCustomCss ? "checked" : null) />
+                        </div>
+                    </div>
+                    <button type="button" class="admin-settings-expander-toggle" data-bs-toggle="collapse" data-bs-target="#settings-custom-css" aria-controls="settings-custom-css" aria-expanded="false" aria-label="@SharedLocalizer["Custom CSS"]">
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div id="settings-custom-css" class="collapse">
+                    <div class="admin-settings-expander-body">
+                        <div class="admin-settings-detail">
+                            <textarea asp-for="@ViewModel.CssCode" data-setting-edit='@SharedLocalizer["Custom CSS"]' class="form-control" rows="14" spellcheck="false"></textarea>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-
-</form>
+    </form>
+</div>
 
 <partial name="_SettingEditModal" />
-
-<partial name="_ThemeModal" model="ThemeRequest" />
 
 @functions
 {
     public AppearanceSettings ViewModel { get; set; }
-
-    public CreateThemeRequest ThemeRequest { get; set; }
-
     public List<BlogThemeEntity> Themes { get; set; }
-
-    public List<BlogThemeEntity> UserThemes => Themes.Where(p => p.ThemeType == ThemeType.User).ToList();
-
 
     public async Task OnGetAsync()
     {
-        var snapshot = ViewData.CaptureSettings(SettingsReader);
-        ViewModel = snapshot.AppearanceSettings;
-
-        Themes = await QueryMediator.QueryAsync(new ListThemeSegmentsQuery());
+        ViewModel = ViewData.CaptureSettings(SettingsReader).AppearanceSettings;
+        Themes = await QueryMediator.QueryAsync(new ListThemeSegmentsQuery(), HttpContext.RequestAborted);
     }
 }

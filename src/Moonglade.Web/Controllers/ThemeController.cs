@@ -9,6 +9,8 @@ namespace Moonglade.Web.Controllers;
 public class ThemeController(
     ICommandMediator commandMediator,
     ThemeCacheInvalidator themes,
+    IBlogConfig settings,
+    ConfigurationWriteGate writeGate,
     ILogger<ThemeController> logger) : BlogControllerBase(commandMediator, logger)
 {
     [HttpPost]
@@ -42,7 +44,18 @@ public class ThemeController(
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete([Range(1, int.MaxValue)] int id)
     {
-        var oc = await CommandMediator.SendAsync(new DeleteThemeCommand(id));
+        OperationCode oc;
+        int activeId;
+        await writeGate.WaitAsync(HttpContext.RequestAborted);
+        try
+        {
+            activeId = settings.Capture().AppearanceSettings.ThemeId;
+            oc = await CommandMediator.SendAsync(new DeleteThemeCommand(id, activeId), HttpContext.RequestAborted);
+        }
+        finally
+        {
+            writeGate.Release();
+        }
 
         if (oc == OperationCode.Done)
         {
@@ -57,6 +70,7 @@ public class ThemeController(
         return oc switch
         {
             OperationCode.ObjectNotFound => NotFound(),
+            OperationCode.Canceled when id == activeId => Conflict("The theme is in use."),
             OperationCode.Canceled => BadRequest("Can not delete system theme"),
             _ => NoContent()
         };

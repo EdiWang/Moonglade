@@ -2693,4 +2693,79 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>Le menu publié a changé dans un autre onglet. Abandonnez ce brouillon pour charger le dernier menu publié.</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>Palette de couleurs</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>Couleurs intégrées</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>Mes couleurs</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>Nouvelle couleur</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>En cours d’utilisation</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>CSS personnalisé activé</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>Enregistrer et prévisualiser</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>Contraste avec le texte blanc</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>Contraste insuffisant pour les petits caractères</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>Adapté aux petits caractères</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>Blog et administration</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>Aperçu uniquement</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>Annuler l’aperçu</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>Appliquer la palette</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>Supprimer cette palette de couleurs ?</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>Choisissez une autre palette avant de supprimer celle-ci.</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>Une palette portant ce nom existe déjà.</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>Un week-end à la montagne</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>Un sentier paisible, un appareil photo de poche et les derniers jours de douceur de l’automne.</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>Voyages</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>Améliorer le confort de lecture</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>Quelques ajustements de typographie et d’espacement facilitent la lecture des articles longs.</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>Au lever du soleil, la brume s’était dissipée. Depuis la crête, on distinguait toute la vallée.</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>Voir la galerie de photos</value>
+  </data>
 </root>

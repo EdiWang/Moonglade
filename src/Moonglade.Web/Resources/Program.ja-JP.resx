@@ -2644,4 +2644,79 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>別のタブでメニューが公開されました。最新のメニューを読み込むには、この下書きを破棄してください。</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>配色</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>標準の配色</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>マイカラー</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>配色を追加</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>カスタム CSS 有効</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>保存してプレビュー</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>白い文字とのコントラスト比</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>小さい文字にはコントラストが不十分です</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>小さい文字にも適しています</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>ブログと管理画面で使用中</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>プレビューのみ</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>プレビューを破棄</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>配色を適用</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>この配色を削除しますか？</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>別の配色に切り替えてから削除してください。</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>同じ名前の配色が既にあります。</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>山で過ごす週末</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>静かな山道と小さなカメラ。秋の終わりの暖かな日々を写真に収めました。</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>旅行</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>読みやすいページを作るには</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>書体や余白を少し調整するだけで、長い記事も読みやすくなります。</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>デザイン</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>日の出には霧が晴れ、尾根から谷全体を見渡せました。</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>フォトギャラリーを見る</value>
+  </data>
 </root>

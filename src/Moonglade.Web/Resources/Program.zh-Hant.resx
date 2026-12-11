@@ -2644,4 +2644,79 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>另一個分頁已發佈選單變更。請捨棄目前的草稿以載入最新選單。</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>主題配色</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>內置配色</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>我的配色</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>新增配色</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>已啟用自訂 CSS</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>儲存並預覽</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>與白色文字的對比度</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>小字對比度不足</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>適合小字</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>網誌及管理後台正在使用</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>僅供預覽，尚未套用</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>放棄預覽</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>套用配色</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>確定要刪除此配色嗎？</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>請先切換至其他配色，然後再刪除此配色。</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>已有相同名稱的配色。</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>山中週末</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>沿着寧靜的山徑，用隨身相機記錄深秋最後的暖意。</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>旅遊</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>讓閱讀更舒適</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>稍微調整字體和間距，就能讓長文讀起來更輕鬆。</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>設計</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>日出時，薄霧已經散去。站在山脊上，整個山谷盡收眼底。</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>查看相簿</value>
+  </data>
 </root>

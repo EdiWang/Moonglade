@@ -549,14 +549,6 @@
     outline-offset: 2px;
 }
 
-.admin-settings-gallery .theme-selector-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    overflow-wrap: anywhere;
-}
-
 .admin-settings-panel {
     min-width: 0;
     overflow-wrap: anywhere;

@@ -10,7 +10,11 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 ## Saving Blog Settings
 
-Switches and selections save immediately. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+Switches and selections save immediately except for color schemes. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+
+On **Appearance**, select a color scheme to preview it with localized sample posts. **Home** and **Article** use saved custom CSS when enabled. The contrast indicator compares the accent color with white text and does not evaluate CSS overrides. **New color** accepts a six-digit hex value with or without `#`. **Save and preview** adds the color to your library without activating it.
+
+**Apply color scheme** changes the blog and admin colors. **Discard preview** returns to the active scheme. **Undo** restores the previous scheme while this page remains open and that scheme still exists. Switch to another scheme before deleting an active custom color. Custom CSS saves independently of color selection.
 
 On **Menus**, edit the custom items in a page-local draft. Drag a top-level item by its grip to reorder it, or focus the grip and press Up or Down. Dropdown links are listed by title. Turning off **Show custom items** hides them in the preview and keeps their configuration in the draft. The desktop and mobile previews also show the built-in Categories, Tags, and Archive entries.
 

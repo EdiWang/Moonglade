@@ -97,6 +97,7 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
                 module.RegisterFromAssembly(typeof(ClearActivityLogsCommand).Assembly);
                 module.RegisterFromAssembly(typeof(CreateCommentCommand).Assembly);
                 module.RegisterFromAssembly(typeof(UpdateConfigurationCommand).Assembly);
+                module.RegisterFromAssembly(typeof(CreateThemeCommand).Assembly);
                 module.RegisterFromAssembly(typeof(SaveWidgetCollectionCommand).Assembly);
                 module.RegisterFromAssembly(typeof(SavePostCommand).Assembly);
             });
