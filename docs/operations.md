@@ -12,7 +12,7 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 The Dashboard is available to the owner at `/admin` and `/admin/dashboard`. Collaborators can continue to manage content through their permitted pages, including Comments and Scheduled Posts.
 
-Use **New Post** to start writing or **Resume draft** to open one of the three most recently edited drafts. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
+Use **New Post** to start writing. To open one of the three most recently edited drafts, select its title or **Resume draft**. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
 
 **Unpublished comments** opens the built-in inbox filtered to comments awaiting approval and comments withdrawn after approval. This reminder appears only when built-in comments are enabled and the count is positive.
 

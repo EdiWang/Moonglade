@@ -45,15 +45,17 @@
             @foreach (var draft in stats.RecentDrafts)
             {
                 var edited = UtcDateTimeFormatter.ToIsoString(draft.DateUtc);
-                <div class="admin-list-item dashboard-draft position-relative">
+                <div class="admin-list-item dashboard-draft">
                     <div>
-                        <div class="dashboard-title fw-semibold">@draft.Title</div>
+                        <div class="dashboard-title fw-semibold">
+                            <a asp-page="/Admin/EditPost" asp-route-id="@draft.Id">@draft.Title</a>
+                        </div>
                         <small class="text-muted">
                             @SharedLocalizer["Last Updated"]
                             <time datetime="@edited">@edited</time>
                         </small>
                     </div>
-                    <a class="btn btn-sm btn-outline-accent stretched-link" asp-page="/Admin/EditPost" asp-route-id="@draft.Id">
+                    <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/EditPost" asp-route-id="@draft.Id">
                         @SharedLocalizer["Resume draft"]<span class="visually-hidden"> @draft.Title</span>
                     </a>
                 </div>
