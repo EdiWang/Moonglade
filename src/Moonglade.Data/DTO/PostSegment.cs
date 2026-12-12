@@ -1,7 +1,15 @@
-﻿namespace Moonglade.Data.DTO;
+﻿using System.Text.Json.Serialization;
+
+namespace Moonglade.Data.DTO;
 
 public record PostSegment
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string> Categories { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string> Tags { get; init; }
+
     public Guid Id { get; init; }
     public string Title { get; init; }
     public string Slug { get; init; }

@@ -2856,4 +2856,15 @@
   </data>
   <data name="Search by title" xml:space="preserve"><value>タイトルで検索</value></data>
   <data name="Move to Recycle Bin" xml:space="preserve"><value>ごみ箱に移動</value></data>
+  <data name="List density" xml:space="preserve"><value>リストの密度</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>ゆったり</value></data>
+  <data name="Standard" xml:space="preserve"><value>標準</value></data>
+  <data name="Compact" xml:space="preserve"><value>コンパクト</value></data>
+  <data name="Add categories" xml:space="preserve"><value>カテゴリーを追加</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>カテゴリーを外す</value></data>
+  <data name="Add tags" xml:space="preserve"><value>タグを追加</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>タグを外す</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>このページのすべての投稿を選択</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>変更した投稿数：{0}</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>選択した投稿、カテゴリーまたはタグは利用できません。更新してから再度お試しください。</value></data>
 </root>

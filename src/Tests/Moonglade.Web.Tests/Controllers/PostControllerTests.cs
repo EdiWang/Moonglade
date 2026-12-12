@@ -21,6 +21,8 @@ using Moonglade.Web.Models;
 using Moonglade.Web.Tests.TestSupport;
 using Moq;
 using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -28,6 +30,54 @@ namespace Moonglade.Web.Tests.Controllers;
 
 public class PostControllerTests
 {
+    [Fact]
+    public async Task BulkPost_ValidatesTargetsAndLogsOnlyChangedPublishedPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var id = Guid.NewGuid();
+        var draft = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        db.Post.AddRange(
+            new PostEntity { Id = id, Title = "Post", PostStatus = PostStatus.Published, PubDateUtc = now, CreateTimeUtc = now },
+            new PostEntity { Id = draft, Title = "Draft", PostStatus = PostStatus.Draft, CreateTimeUtc = now });
+        db.Category.Add(new CategoryEntity { Id = 100, Slug = "cloud", DisplayName = "Cloud" });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "collaborator");
+        using var token = await client.GetAsync("/test/antiforgery", ct);
+        client.DefaultRequestHeaders.Add("Cookie", token.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
+
+        async Task Send(BulkPostCommand command, HttpStatusCode expected)
+        {
+            using var response = await client.PostAsJsonAsync("/api/post/bulk", command, ct);
+            Assert.Equal(expected, response.StatusCode);
+        }
+
+        await Send(new([id], BulkPostAction.AddTags, []), HttpStatusCode.BadRequest);
+        await Send(new([id, draft], BulkPostAction.Recycle), HttpStatusCode.Conflict);
+        await Send(new([id], BulkPostAction.AddCategories, [100, 999]), HttpStatusCode.Conflict);
+        Assert.Empty(await db.ActivityLog.ToListAsync(ct));
+        Assert.Empty(await db.PostCategory.ToListAsync(ct));
+        await Send(new([id], BulkPostAction.AddCategories, [100]), HttpStatusCode.OK);
+        await Send(new([id], BulkPostAction.AddCategories, [100]), HttpStatusCode.OK);
+        using var list = await client.GetAsync("/api/post/list?categoryId=100&featured=false", ct);
+        list.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync(ct));
+        Assert.Equal("Cloud", json.RootElement.GetProperty("items")[0].GetProperty("categories")[0].GetString());
+
+        await Send(new([id], BulkPostAction.Recycle), HttpStatusCode.OK);
+        Assert.True(await db.Post.AnyAsync(p => p.Id == id && p.IsDeleted, ct));
+        Assert.False(await db.Post.AnyAsync(p => p.Id == draft && p.IsDeleted, ct));
+        Assert.Equal(2, await db.ActivityLog.CountAsync(ct));
+    }
+
     [Theory]
     [InlineData(2_000, HttpStatusCode.OK)]
     [InlineData(2_001, HttpStatusCode.BadRequest)]

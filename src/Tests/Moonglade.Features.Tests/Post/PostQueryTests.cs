@@ -444,6 +444,42 @@ public class PostQueryTests
         Assert.Equal(2, result.Count);
     }
 
+    [Fact]
+    public async Task PublishedList_CombinesMetadataAndHalfOpenLocalDayBeforeCounting()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(8));
+        var category = new CategoryEntity { Id = 100, DisplayName = "Cloud", Slug = "cloud" };
+        var tag = new TagEntity { DisplayName = "Azure", NormalizedName = "azure" };
+        foreach (var slug in new[] { "match", "early", "late", "other", "outdated", "ordinary" })
+        {
+            var date = slug switch
+            {
+                "early" => start.AddTicks(-1),
+                "late" => start.AddDays(1),
+                _ => start
+            };
+            var post = CreatePost(Guid.NewGuid(), slug, PostStatus.Published, date.UtcDateTime, isFeatured: slug != "ordinary");
+            post.IsOutdated = slug == "outdated";
+            if (slug != "other") post.PostCategory.Add(new PostCategoryEntity { Category = category });
+            post.Tags.Add(tag);
+            db.Post.Add(post);
+        }
+        await db.SaveChangesAsync(ct);
+
+        var filter = new PostFilter(CategoryId: 100, Featured: true, Outdated: false,
+            PublishedFrom: start, PublishedBefore: start.AddDays(1));
+        var result = await new ListPostSegmentQueryHandler(db).HandleAsync(
+            new ListPostSegmentQuery(PostStatus.Published, 0, 1, filter), ct);
+
+        Assert.Equal(1, result.TotalRows);
+        var match = Assert.Single(result.Posts);
+        Assert.Equal("match", match.Slug);
+        Assert.Equal("Cloud", Assert.Single(match.Categories));
+        Assert.Equal("Azure", Assert.Single(match.Tags));
+    }
+
     private static async Task SeedPostsWithTiedSortFieldsAsync(BlogDbContext db, CancellationToken ct)
     {
         var published = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);

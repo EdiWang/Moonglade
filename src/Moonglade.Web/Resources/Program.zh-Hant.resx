@@ -2856,4 +2856,15 @@
   </data>
   <data name="Search by title" xml:space="preserve"><value>依標題搜尋</value></data>
   <data name="Move to Recycle Bin" xml:space="preserve"><value>移至資源回收筒</value></data>
+  <data name="List density" xml:space="preserve"><value>清單密度</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>寬鬆</value></data>
+  <data name="Standard" xml:space="preserve"><value>標準</value></data>
+  <data name="Compact" xml:space="preserve"><value>精簡</value></data>
+  <data name="Add categories" xml:space="preserve"><value>新增分類</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>移除分類</value></data>
+  <data name="Add tags" xml:space="preserve"><value>新增標籤</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>移除標籤</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>全選本頁文章</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>已變更 {0} 篇文章</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>所選文章、分類或標籤已無法使用，請重新整理後再試。</value></data>
 </root>

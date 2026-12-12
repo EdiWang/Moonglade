@@ -17,7 +17,7 @@ public static class PostQueryExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
         };
 
-    public static IQueryable<PostSegment> SelectToSegment(this IQueryable<PostEntity> query) =>
+    public static IQueryable<PostSegment> SelectToSegment(this IQueryable<PostEntity> query, bool includeMetadata = false) =>
         query.Select(p => new PostSegment
         {
             Id = p.Id,
@@ -31,7 +31,13 @@ public static class PostQueryExtensions
             CreateTimeUtc = p.CreateTimeUtc,
             LastModifiedUtc = p.LastModifiedUtc,
             ScheduledPublishTimeUtc = p.ScheduledPublishTimeUtc,
-            ContentAbstract = p.ContentAbstract
+            ContentAbstract = p.ContentAbstract,
+            Categories = includeMetadata
+                ? p.PostCategory.OrderBy(pc => pc.Category.DisplayName).Select(pc => pc.Category.DisplayName).ToList()
+                : null,
+            Tags = includeMetadata
+                ? p.Tags.OrderBy(t => t.DisplayName).Select(t => t.DisplayName).ToList()
+                : null
         });
 
     public static IQueryable<PostDigest> SelectToDigest(this IQueryable<PostEntity> query) =>

@@ -10,6 +10,10 @@
 }
 
 <div id="localizedStrings" style="display:none"
+     data-yes="@SharedLocalizer["Yes"]"
+     data-no="@SharedLocalizer["No"]"
+     data-selected-count="@SharedLocalizer["Selected ({0})"]"
+     data-bulk-result="@SharedLocalizer["Posts changed: {0}"]"
      data-post-deleted="@SharedLocalizer["Post moved to recycle bin"]"
      data-recycle="@SharedLocalizer["Move to Recycle Bin"]"
      data-copied="@SharedLocalizer["URL copied"]"
@@ -45,6 +49,12 @@
                     <option value="true">@SharedLocalizer["Newest first"]</option>
                     <option value="false">@SharedLocalizer["Oldest first"]</option>
                 </select>
+                <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["List density"]"
+                        :value="density" x-on:change="setDensity($event.target.value)">
+                    <option value="comfortable">@SharedLocalizer["Comfortable"]</option>
+                    <option value="standard">@SharedLocalizer["Standard"]</option>
+                    <option value="compact">@SharedLocalizer["Compact"]</option>
+                </select>
                 @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))
                 {
                     <div class="dropdown">
@@ -60,20 +70,32 @@
                 }
             </div>
         </div>
-        <div class="d-flex gap-2 mt-2" x-show.important="activeFilterCount" x-cloak>
-            <button class="btn btn-light btn-sm text-truncate" x-show="tagFilter" x-on:click="tagFilter = ''; refreshList()">
-                @SharedLocalizer["Tag"] · <span x-text="tagFilter"></span> <i class="bi-x-lg"></i>
-            </button>
-            <button class="btn btn-light btn-sm text-truncate" x-show="abstractFilter" x-on:click="abstractFilter = ''; refreshList()">
-                @SharedLocalizer["Abstract"] · <span x-text="abstractFilter"></span> <i class="bi-x-lg"></i>
-            </button>
+        <div class="d-flex gap-2 mt-2 flex-wrap" x-show.important="activeFilterCount" x-cloak>
+            @foreach (var (key, label) in new[] { ("categoryId", "Categories"), ("tag", "Tag"), ("contentAbstract", "Abstract"),
+                ("from", "Published from"), ("to", "Published to"), ("featured", "Featured"), ("outdated", "Outdated") })
+            {
+                <button class="btn btn-light btn-sm text-truncate filter-chip" x-show="filters['@key']"
+                        x-on:click="filters['@key'] = ''; refreshList()">
+                    @SharedLocalizer[label] · <span x-text="filterLabel('@key')"></span> <i class="bi-x-lg"></i>
+                </button>
+            }
+        </div>
+        <div class="admin-toolbar-group mt-2" x-show.important="selected.length" x-cloak>
+            <strong class="me-2" x-text="selectedLabel" role="status"></strong>
+            @foreach (var (action, label) in new[] { ("AddCategories", "Add categories"), ("RemoveCategories", "Remove categories"),
+                ("AddTags", "Add tags"), ("RemoveTags", "Remove tags") })
+            {
+                <button class="btn btn-outline-secondary btn-sm" x-on:click="openBulk('@action', $el.innerText)">@SharedLocalizer[label]</button>
+            }
+            <button class="btn btn-outline-danger btn-sm" x-on:click="openBulk('Recycle', $el.innerText)">@SharedLocalizer["Move to Recycle Bin"]</button>
+            <button class="btn btn-link btn-sm" x-on:click="selected = []">@SharedLocalizer["Deselect all"]</button>
         </div>
     </div>
 }
 
 @Html.AntiForgeryToken()
 
-<div class="admin-panel p-0" :aria-busy="isLoading">
+<div class="admin-panel p-0" :data-density="density" :aria-busy="isLoading">
     <div x-show="isLoading" class="p-4 text-muted" role="status">
         <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading posts..."]
     </div>
@@ -85,17 +107,30 @@
     </div>
     <div x-show="!isLoading && hasPosts" x-cloak>
         <div class="post-row post-heading text-muted">
+            <input type="checkbox" class="form-check-input m-0" aria-label="@SharedLocalizer["Select all posts on this page"]"
+                   :checked="selected.length === posts.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < posts.length"
+                   x-on:change="selected = $event.target.checked ? posts.map(post => post.id) : []" />
             <span>@SharedLocalizer["Title"]</span>
             <span>@SharedLocalizer["Published"]</span>
             <span class="text-end">@SharedLocalizer["Actions"]</span>
         </div>
         <template x-for="post in posts" :key="post.id">
-            <article class="post-row" :id="'post-' + post.id" x-data="{ expanded: false }">
+            <article class="post-row" :id="'post-' + post.id" x-data="{ expanded: false }" :class="{ 'is-selected': selected.includes(post.id) }">
+                <input type="checkbox" class="form-check-input m-0" :aria-label="post.title" :value="post.id" x-model="selected" />
                 <div class="admin-list-content">
                     <i x-show="post.isFeatured" class="bi-star-fill text-warning me-1" role="img" aria-label="@SharedLocalizer["Featured"]"></i>
                     <a class="post-title" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id" x-text="post.title"></a>
                     <span x-show="post.isOutdated" class="badge text-bg-secondary ms-2">@SharedLocalizer["Outdated"]</span>
-                    <div class="small text-muted text-truncate mt-1" :title="post.slug" x-text="post.slug"></div>
+                    <div class="post-metadata small text-muted mt-1" x-show="density !== 'compact'">
+                        <span class="text-truncate" x-show="post.categories.length" :title="post.categoriesLabel">
+                            <i class="bi-folder2 me-1" role="img" aria-label="@SharedLocalizer["Categories"]"></i><span x-text="post.categoriesLabel"></span>
+                        </span>
+                        <span class="text-truncate" x-show="post.tags.length" :title="post.tagsLabel">
+                            <i class="bi-tag me-1" role="img" aria-label="@SharedLocalizer["Tags"]"></i><span x-text="post.tags.slice(0, 3).join(' · ')"></span>
+                        </span>
+                        <span x-show="post.tags.length > 3" :title="post.tagsLabel" x-text="'+' + (post.tags.length - 3)"></span>
+                        <span class="text-truncate" x-show="!post.categories.length && !post.tags.length" x-text="post.slug"></span>
+                    </div>
                 </div>
                 <time class="text-muted" :datetime="post.pubDateUtc" :title="post.timestamp" x-text="post.date"></time>
                 <div class="d-flex align-items-center justify-content-end gap-1">
@@ -121,11 +156,11 @@
                         </div>
                     </div>
                 </div>
-                <button class="btn btn-sm post-toggle" x-show="post.contentAbstract" x-on:click="expanded = !expanded"
+                <button class="btn btn-sm post-toggle" x-show="post.contentAbstract && density !== 'comfortable'" x-on:click="expanded = !expanded"
                         :aria-expanded="expanded" :aria-controls="'abstract-' + post.id" title="@SharedLocalizer["Abstract"]" aria-label="@SharedLocalizer["Abstract"]">
                     <i :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
                 </button>
-                <p class="post-abstract" x-show="expanded" :id="'abstract-' + post.id" x-text="post.contentAbstract"></p>
+                <p class="post-abstract" x-show="expanded || (density === 'comfortable' && post.contentAbstract)" :id="'abstract-' + post.id" x-text="post.contentAbstract"></p>
             </article>
         </template>
     </div>
@@ -141,13 +176,43 @@
         <form x-on:submit.prevent="handleFilter()" class="d-flex flex-column h-100">
             <div class="flex-grow-1 p-3 pb-0" style="min-height: 0; overflow-y: auto;">
                 <div class="mb-3">
+                    <label class="form-label" for="filterCategory">@SharedLocalizer["Categories"]</label>
+                    <select class="form-select" id="filterCategory" x-model="draft.categoryId">
+                        <option value="">@SharedLocalizer["All categories"]</option>
+                        <template x-for="category in categories" :key="category.id">
+                            <option :value="category.id" x-text="category.displayName"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="mb-3">
                     <label class="form-label" for="filterAbstract">@SharedLocalizer["Abstract"]</label>
-                    <input type="text" class="form-control" id="filterAbstract" x-model="draftAbstract" maxlength="256" />
+                    <input type="text" class="form-control" id="filterAbstract" x-model="draft.contentAbstract" maxlength="256" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="filterTag">@SharedLocalizer["Tag"]</label>
-                    <input type="text" class="form-control" id="filterTag" x-model="draftTag" maxlength="64" />
+                    <input type="text" class="form-control" id="filterTag" x-model="draft.tag" maxlength="64" />
                 </div>
+                <div class="row g-2 mb-3">
+                    <div class="col">
+                        <label class="form-label" for="filterFrom">@SharedLocalizer["Published from"]</label>
+                        <input type="date" class="form-control" id="filterFrom" x-model="draft.from" :max="draft.to" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label" for="filterTo">@SharedLocalizer["Published to"]</label>
+                        <input type="date" class="form-control" id="filterTo" x-model="draft.to" :min="draft.from" />
+                    </div>
+                </div>
+                @foreach (var (key, label) in new[] { ("featured", "Featured"), ("outdated", "Outdated") })
+                {
+                    <div class="mb-3">
+                        <label class="form-label" for="filter-@key">@SharedLocalizer[label]</label>
+                        <select class="form-select" id="filter-@key" x-model="draft['@key']">
+                            <option value="">@SharedLocalizer["All"]</option>
+                            <option value="true">@SharedLocalizer["Yes"]</option>
+                            <option value="false">@SharedLocalizer["No"]</option>
+                        </select>
+                    </div>
+                }
             </div>
 
             <!-- Fixed Bottom Buttons -->
@@ -204,4 +269,44 @@
             </template>
         </select>
     </label>
+</div>
+
+<div class="modal fade" tabindex="-1" x-ref="bulkDialog" aria-labelledby="bulkTitle" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="bulkTitle" class="modal-title" x-text="bulkLabel"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" :disabled="saving" aria-label="@SharedLocalizer["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <details :open="bulkAction === 'Recycle'">
+                    <summary class="fw-semibold" x-text="selectedLabel"></summary>
+                    <ul class="mt-2 bulk-list">
+                        <template x-for="post in selectedPosts" :key="post.id">
+                            <li x-text="post.title"></li>
+                        </template>
+                    </ul>
+                </details>
+                <div x-show="bulkAction !== 'Recycle'" class="mt-3">
+                    <input class="form-control mb-2" type="search" x-model="targetSearch" aria-label="@SharedLocalizer["Search"]" placeholder="@SharedLocalizer["Search"]" />
+                    <div class="bulk-list">
+                        <template x-for="item in targetOptions" :key="item.id">
+                            <label class="d-flex gap-2 py-1">
+                                <input type="checkbox" class="form-check-input" :value="item.id" x-model="targets"
+                                       :disabled="saving || (targets.length >= 100 && !targets.includes(String(item.id)))" />
+                                <span x-text="item.displayName"></span>
+                            </label>
+                        </template>
+                        <p class="text-muted" x-show="!targetOptions.length">@SharedLocalizer["no items to show"]</p>
+                    </div>
+                    <div class="mt-2 small text-muted" x-text="targetSummary"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
+                <button class="btn" :class="bulkAction === 'Recycle' ? 'btn-danger' : 'btn-accent'" x-on:click="submitBulk()"
+                        :disabled="saving || !selected.length || (bulkAction !== 'Recycle' && !targets.length)" x-text="bulkLabel"></button>
+            </div>
+        </div>
+    </div>
 </div>

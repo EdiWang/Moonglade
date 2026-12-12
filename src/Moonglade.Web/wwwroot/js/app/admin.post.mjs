@@ -7,6 +7,16 @@ import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
 
 const sizeKey = 'admin.posts.pageSize';
+const densityKey = 'admin.posts.density';
+const densities = ['comfortable', 'standard', 'compact'];
+const emptyFilters = { categoryId: '', tag: '', contentAbstract: '', from: '', to: '', featured: '', outdated: '' };
+
+function localBoundary(date, nextDay = false) {
+    const boundary = new Date(date + 'T00:00:00');
+    if (nextDay) boundary.setDate(boundary.getDate() + 1);
+    return boundary.toISOString();
+}
+
 const sizes = [10, 20, 50, 100];
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -16,10 +26,18 @@ Alpine.data('postManager', () => withPagination(20, {
     isLoading: true,
     searchText: '',
     titleFilter: '',
-    abstractFilter: '',
-    tagFilter: '',
-    draftAbstract: '',
-    draftTag: '',
+    filters: { ...emptyFilters },
+    draft: { ...emptyFilters },
+    density: 'standard',
+    categories: [],
+    tags: [],
+    selected: [],
+    targets: [],
+    targetSearch: '',
+    bulkAction: '',
+    bulkLabel: '',
+    bulkDialog: null,
+    saving: false,
     sortDescending: 'true',
     filterCanvas: null,
     popStateHandler: null,
@@ -27,14 +45,18 @@ Alpine.data('postManager', () => withPagination(20, {
     requestId: 0,
 
     init() {
+        const density = localStorage.getItem(densityKey);
+        if (densities.includes(density)) this.density = density;
+        this.loadOptions('category', 'categories');
         this.popStateHandler = () => {
             clearTimeout(this.searchTimer);
             const savedSize = Number(localStorage.getItem(sizeKey));
             this.pageSize = sizes.includes(savedSize) ? savedSize : 20;
             const params = this.initPageFromUrl();
             this.searchText = this.titleFilter = params.get('title') || '';
-            this.abstractFilter = params.get('contentAbstract') || '';
-            this.tagFilter = params.get('tag') || '';
+            for (const key of Object.keys(emptyFilters)) {
+                this.filters[key] = params.get(key) || '';
+            }
             this.sortDescending = params.get('sortDescending') === 'false' ? 'false' : 'true';
             this.loadData(history.state?.scrollTop ?? 0);
         };
@@ -46,25 +68,31 @@ Alpine.data('postManager', () => withPagination(20, {
         window.removeEventListener('popstate', this.popStateHandler);
         clearTimeout(this.searchTimer);
         this.filterCanvas?.dispose();
+        this.bulkDialog?.dispose();
     },
 
-    get query() {
+    buildQuery(forApi = false) {
         const params = new URLSearchParams({
             pageIndex: this.currentPage,
             pageSize: this.pageSize,
             sortDescending: this.sortDescending
         });
         if (this.titleFilter) params.set('title', this.titleFilter);
-        if (this.abstractFilter) params.set('contentAbstract', this.abstractFilter);
-        if (this.tagFilter) params.set('tag', this.tagFilter);
+        for (const [key, value] of Object.entries(this.filters)) {
+            if (!value) continue;
+            if (forApi && key === 'from') params.set('publishedFrom', localBoundary(value));
+            else if (forApi && key === 'to') params.set('publishedBefore', localBoundary(value, true));
+            else params.set(key, value);
+        }
         return params.toString();
     },
 
     async loadData(scrollTop = 0) {
+        this.selected = [];
         const id = ++this.requestId;
         this.isLoading = true;
         try {
-            const data = await fetch2(`/api/post/list?${this.query}`, 'GET');
+            const data = await fetch2(`/api/post/list?${this.buildQuery(true)}`, 'GET');
             if (id !== this.requestId) return;
 
             this.totalRows = data.totalItemCount ?? 0;
@@ -72,7 +100,7 @@ Alpine.data('postManager', () => withPagination(20, {
             const lastPage = Math.max(1, this.totalPages);
             if (this.currentPage > lastPage) {
                 this.currentPage = lastPage;
-                history.replaceState(null, '', `?${this.query}`);
+                history.replaceState(null, '', `?${this.buildQuery()}`);
                 return this.loadData();
             }
 
@@ -80,6 +108,8 @@ Alpine.data('postManager', () => withPagination(20, {
                 const date = parseUtcDate(post.pubDateUtc);
                 return {
                     ...post,
+                    categoriesLabel: post.categories.join(' · '),
+                    tagsLabel: post.tags.join(' · '),
                     date: date ? dateFormat.format(date) : '',
                     timestamp: date?.toLocaleString() ?? ''
                 };
@@ -125,28 +155,97 @@ Alpine.data('postManager', () => withPagination(20, {
         this.refreshList();
     },
 
+    setDensity(value) {
+        this.density = value;
+        localStorage.setItem(densityKey, value);
+    },
+
+    async loadOptions(endpoint, key) {
+        try {
+            const options = await fetch2(`/api/${endpoint}/list`, 'GET');
+            this[key] = options.sort((a, b) => a.displayName.localeCompare(b.displayName));
+        } catch (err) {
+            error(err);
+        }
+    },
+
     openFilter() {
-        this.draftAbstract = this.abstractFilter;
-        this.draftTag = this.tagFilter;
+        this.draft = { ...this.filters };
         this.filterCanvas ??= createOffcanvas(this.$refs.filterCanvas);
         this.filterCanvas.show();
     },
 
     handleFilter() {
-        this.abstractFilter = this.draftAbstract.trim();
-        this.tagFilter = this.draftTag.trim();
+        this.filters = { ...this.draft, tag: this.draft.tag.trim(), contentAbstract: this.draft.contentAbstract.trim() };
         this.filterCanvas.hide();
         this.refreshList();
     },
 
     clearAdvancedFilters() {
-        this.draftTag = this.draftAbstract = '';
+        this.draft = { ...emptyFilters };
         this.handleFilter();
     },
 
     clearFilter() {
-        this.searchText = this.titleFilter = this.abstractFilter = this.tagFilter = '';
+        this.searchText = this.titleFilter = '';
+        this.filters = { ...emptyFilters };
         this.refreshList();
+    },
+
+    filterLabel(key) {
+        const value = this.filters[key];
+        if (key === 'categoryId') return this.categories.find(c => String(c.id) === value)?.displayName ?? value;
+        if (key === 'featured' || key === 'outdated') return getLocalizedString(value === 'true' ? 'yes' : 'no');
+        return value;
+    },
+
+    get selectedLabel() {
+        return getLocalizedString('selectedCount').replace('{0}', this.selected.length);
+    },
+
+    get targetSummary() {
+        const options = this.bulkAction.endsWith('Tags') ? this.tags : this.categories;
+        return options.filter(item => this.targets.includes(String(item.id))).map(item => item.displayName).join(' · ');
+    },
+
+    get selectedPosts() {
+        return this.posts.filter(post => this.selected.includes(post.id));
+    },
+
+    get targetOptions() {
+        const options = this.bulkAction.endsWith('Tags') ? this.tags : this.categories;
+        const search = this.targetSearch.trim().toLowerCase();
+        return options.filter(item => item.displayName.toLowerCase().includes(search));
+    },
+
+    openBulk(action, label) {
+        this.bulkAction = action;
+        this.bulkLabel = label;
+        this.targets = [];
+        this.targetSearch = '';
+        if (action.endsWith('Tags')) this.loadOptions('tags', 'tags');
+        if (action.endsWith('Categories')) this.loadOptions('category', 'categories');
+        this.bulkDialog ??= new bootstrap.Modal(this.$refs.bulkDialog);
+        this.bulkDialog.show();
+    },
+
+    async submitBulk() {
+        if (this.saving || !this.selected.length || (this.bulkAction !== 'Recycle' && !this.targets.length)) return;
+        this.saving = true;
+        try {
+            const count = await fetch2('/api/post/bulk', 'POST', {
+                postIds: this.selected,
+                action: this.bulkAction,
+                targetIds: this.targets.map(Number)
+            });
+            this.bulkDialog.hide();
+            success(getLocalizedString('bulkResult').replace('{0}', count));
+            await this.loadData(document.querySelector('.admin-main-body').scrollTop);
+        } catch (err) {
+            error(err);
+        } finally {
+            this.saving = false;
+        }
     },
 
     refreshList() {
@@ -162,7 +261,7 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     updateUrl() {
-        history.pushState(null, '', `?${this.query}`);
+        history.pushState(null, '', `?${this.buildQuery()}`);
     },
 
     async copyUrl(post) {
@@ -206,7 +305,7 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     get activeFilterCount() {
-        return Number(!!this.abstractFilter) + Number(!!this.tagFilter);
+        return Object.values(this.filters).filter(Boolean).length;
     },
 
     getPostUrl(post) {

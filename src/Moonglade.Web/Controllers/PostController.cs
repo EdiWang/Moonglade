@@ -28,11 +28,36 @@ public class PostController(
         [FromQuery] PostFilter filter = null)
     {
         filter ??= new();
+        if (filter.CategoryId is <= 0 || filter.PublishedFrom >= filter.PublishedBefore)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid category or publication range.");
+
         var offset = (pageIndex - 1) * pageSize;
         var (posts, totalRows) = await queryMediator.QueryAsync(
             new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
 
         return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows, PostQueryExtensions.MaxPageIndex));
+    }
+
+    [HttpPost("bulk")]
+    [PostWriteConflict]
+    public async Task<IActionResult> Bulk([FromBody] BulkPostCommand command, CancellationToken ct)
+    {
+        var result = await CommandMediator.SendAsync(command, ct);
+        if (result.Status == BulkPostStatus.Invalid)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid bulk post operation.");
+        if (result.Status == BulkPostStatus.Unavailable)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
+
+        var eventKey = command.Action == BulkPostAction.Recycle ? ActivityEvents.PostDeleted : ActivityEvents.PostUpdated;
+        foreach (var id in result.ChangedIds)
+        {
+            await LogActivityAsync(eventKey, $"Post #{id}",
+                ActivityLogDetails.Create(("PostId", id)),
+                targetId: id.ToString());
+        }
+
+        return Ok(result.ChangedIds.Length);
     }
 
     [HttpPost("createoredit")]

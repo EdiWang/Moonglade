@@ -2905,4 +2905,15 @@
   </data>
   <data name="Search by title" xml:space="preserve"><value>Rechercher par titre</value></data>
   <data name="Move to Recycle Bin" xml:space="preserve"><value>Déplacer dans la corbeille</value></data>
+  <data name="List density" xml:space="preserve"><value>Densité de la liste</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>Confortable</value></data>
+  <data name="Standard" xml:space="preserve"><value>Standard</value></data>
+  <data name="Compact" xml:space="preserve"><value>Compact</value></data>
+  <data name="Add categories" xml:space="preserve"><value>Ajouter des catégories</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>Retirer des catégories</value></data>
+  <data name="Add tags" xml:space="preserve"><value>Ajouter des tags</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>Retirer des tags</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>Sélectionner tous les articles de cette page</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>Articles modifiés : {0}</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>Un article, une catégorie ou un tag sélectionné est indisponible. Actualisez la page et réessayez.</value></data>
 </root>

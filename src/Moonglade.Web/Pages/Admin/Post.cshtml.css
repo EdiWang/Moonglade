@@ -30,7 +30,7 @@
 
 .post-row {
     display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr) 10rem 7.5rem;
+    grid-template-columns: 1rem 2rem minmax(0, 1fr) 10rem 7.5rem;
     align-items: center;
     column-gap: .75rem;
     padding: .75rem 1rem;
@@ -45,12 +45,12 @@
     font-size: .875rem;
 }
 
-.post-row > :first-child {
-    grid-column: 2;
+.post-row > :nth-child(2) {
+    grid-column: 3;
 }
 
 .post-toggle {
-    grid-area: 1 / 1;
+    grid-area: 1 / 2;
 }
 
 .post-row .btn {
@@ -82,8 +82,36 @@ article.post-row:focus-within {
 }
 
 .post-abstract {
-    grid-column: 2 / -1;
+    grid-column: 3 / -1;
     max-width: 95ch;
     margin: .75rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.post-metadata {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.post-row.is-selected {
+    background: color-mix(in srgb, var(--accent-color1) 10%, transparent);
+}
+
+[data-density="compact"] article.post-row {
+    padding-block: .375rem;
+}
+
+[data-density="compact"] .post-title {
+    font-size: .9375rem;
+}
+
+.filter-chip {
+    max-width: 20rem;
+}
+
+.bulk-list {
+    max-height: 16rem;
+    overflow: auto;
     overflow-wrap: anywhere;
 }

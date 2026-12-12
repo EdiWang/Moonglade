@@ -53,6 +53,21 @@ public class ListPostSegmentQueryHandler(BlogDbContext db) :
                 t.NormalizedName.Contains(request.Filter.Tag)));
         }
 
+        if (request.Filter.CategoryId is int categoryId)
+            query = query.Where(p => p.PostCategory.Any(pc => pc.CategoryId == categoryId));
+
+        if (request.Filter.Featured is bool featured)
+            query = query.Where(p => p.IsFeatured == featured);
+
+        if (request.Filter.Outdated is bool outdated)
+            query = query.Where(p => p.IsOutdated == outdated);
+
+        if (request.Filter.PublishedFrom is { } from)
+            query = query.Where(p => p.PubDateUtc >= from.UtcDateTime);
+
+        if (request.Filter.PublishedBefore is { } before)
+            query = query.Where(p => p.PubDateUtc < before.UtcDateTime);
+
         var totalRows = await query.CountAsync(ct);
         if (request.Offset >= totalRows) return ([], totalRows);
 
@@ -64,7 +79,8 @@ public class ListPostSegmentQueryHandler(BlogDbContext db) :
             .ThenBy(p => p.Id)
             .Skip(request.Offset)
             .Take(request.PageSize)
-            .SelectToSegment()
+            .AsSplitQuery()
+            .SelectToSegment(includeMetadata: true)
             .ToListAsync(ct);
 
         return (posts, totalRows);
