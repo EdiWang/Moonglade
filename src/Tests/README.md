@@ -103,6 +103,16 @@ Web JavaScript behavior tests use Node.js's built-in test runner without additio
 node --test src\Tests\Moonglade.Web.Tests\JavaScript\*.mjs
 ```
 
+## Dashboard Integrated Acceptance
+
+Run the full solution and frontend suites and build Web separately in Release. Publish outside the repository for browser verification. Use equivalent fixtures on isolated live PostgreSQL and SQL Server. Keep fixture helpers and logs outside the repository.
+
+- Compare the 7, 28 and 90 day windows, today's exclusion from the chart and rankings, the calendar summaries and site totals at UTC boundaries. Include missing days, stored zeroes, excluded historical posts and a populated fixture large enough to exercise grouped 64-bit sums and the batched ranking lookup.
+- Verify both routes with owner, collaborator and anonymous contexts. Exercise the comment deep link, scheduled management, draft and article editor links, public article links, keyboard chart navigation, and period switching and reload. Compare stored content, counters and activity before and after opening the Dashboard. Check public article visits separately.
+- Use Edge with English and each resource culture, light and dark modes, a nondefault accent, 1440 and 1920 CSS pixels, a short viewport and long titles. Include empty and disabled states. Keep visual and translated wording assertions out of C# tests.
+
+The [delivery tracker](../../docs/dashboard-delivery-plan.md#b5-evidence) records the fixture coverage and observed results.
+
 ## Widget Composer Release Acceptance
 
 Run the full solution and Node suites and build Web separately. Use independent fresh and representative legacy-widget databases on both providers; verify native backups/restoration and repeat script 12 before/after edits with hosts stopped. Exercise actual transactions, complete collection/last-save-wins, protected nonpersisting preview, public URLs/cache/audit and the real composer in a browser. Include 1440/1920, short windows, all five resource cultures, current light/dark themes, sidebar settings, long/empty/disabled content and keyboard/movement alternatives. Bring the tested tab to the foreground for native keyboard scrolling. Use published Release assets in isolated Production hosts for TOTP acceptance and exclude private development overrides from temporary outputs. Keep migration/browser helpers outside the repository. The [synthetic legacy-widget fixtures](../../docs/tasks/widget-composer-fixtures.json) define upgrade inputs and expected placement/order. Follow the [upgrade and recovery guide](../../database/README.md#widget-regionorder-upgrade-12) for real targets. User acceptance does not authorize deployment.

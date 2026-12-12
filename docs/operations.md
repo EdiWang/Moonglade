@@ -10,6 +10,8 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 ## Owner Dashboard
 
+The Dashboard is available to the owner at `/admin` and `/admin/dashboard`. Collaborators can continue to manage content through their permitted pages, including Comments and Scheduled Posts.
+
 Use **New Post** to start writing or **Resume draft** to open one of the three most recently edited drafts. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
 
 **Unpublished comments** opens the built-in inbox filtered to comments awaiting approval and comments withdrawn after approval. This reminder appears only when built-in comments are enabled and the count is positive.
@@ -20,7 +22,7 @@ Use **New Post** to start writing or **Resume draft** to open one of the three m
 
 Recorded views include historical counts for posts that are no longer public. A hollow circle marks a day without a record. A short line marks a recorded zero. When either period has gaps, the Dashboard shows the number of days with records for each period and omits the difference. A dash in a total means there were no records for that interval.
 
-**Popular posts** and **Outdated posts** use the same complete UTC days as the chart. Each list shows up to five currently published posts with positive recorded views in that period. The outdated list ranks only posts marked **Outdated**. A post can appear on both lists. Ties favor the most recently published post, then the lower post ID. The site total includes more than these lists and may include historical views of posts no longer public. Select a title to read the article in a new tab or use the pencil button to edit it.
+**Popular posts** and **Outdated posts** use the same complete UTC days as the chart. Each list shows up to five currently published posts with positive recorded views in that period. The outdated list ranks only posts marked **Outdated**. A post can appear on both lists. Ties favor the most recently published post, then the lower post ID. When a period has no eligible posts, the list shows an empty-state message. The site total includes more than these lists and may include historical views of posts no longer public. Select a title to read the article in a new tab or use the pencil button to edit it.
 
 **Calendar totals** stay fixed when you switch periods. Yesterday is a complete UTC day. The week starts on Monday. This week, month and year include today's recorded views through the time the Dashboard loaded.
 

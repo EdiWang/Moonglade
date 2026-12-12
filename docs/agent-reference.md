@@ -99,6 +99,13 @@ Use the [database guide](../database/README.md) for paired manual scripts, order
 - Configuration changes refresh feeds for General, SEO, Feed, and Image, sitemap for General and SEO, and theme CSS for Appearance. Advanced changes wake scheduled publishing. Profile changes refresh feeds, and theme creation or deletion advances its generation. Preserve custom CSS ETags.
 - Reuse LiteBus events, `CannonService`, and the email outbox for side effects. Keep bounded queue overflow off the request path.
 
+## Dashboard
+
+- Both Dashboard routes use the administrator policy. Comment links use the existing inbox policy and can preselect Unpublished. Counts reflect the same built-in comment statuses as the inbox. Capture settings for each request. Read the earliest eligible scheduled time and the scheduler setting without triggering publication.
+- Keep trend and ranking windows aligned on complete UTC days, with a separate current-day-inclusive calendar summary. Read daily counts with grouped 64-bit sums. Preserve the difference between an absent day and a stored zero. Compare two periods only when each contains records for every day.
+- Aggregate the ranking totals for the three windows across currently published, nondeleted posts. Filter outdated posts before limiting that list, apply the publication-date and ID tie breakers and batch-fetch winning metadata. Historical views can contribute to the site trend even when an article is excluded from both lists.
+- Keep the chart and rankings in the same period selection. The owner can change `?days=7`, `?days=28` or `?days=90` without another data request. Use the Dashboard query and HTTP tests for semantics and access, and Edge for labels, focus and layout. [Integrated acceptance](../src/Tests/README.md#dashboard-integrated-acceptance)
+
 ## Frontend and Localization
 
 - Build on Razor, Bootstrap, Alpine.js, and modules under `wwwroot/js/app`. Prefer shared admin patterns. Keep secondary navigation links accessible, toolbars outside the main scroller, and the editor full-screen. Restore focus after offcanvas use and preserve page-size focus on refresh.
