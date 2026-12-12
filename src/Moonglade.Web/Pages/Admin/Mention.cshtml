@@ -90,136 +90,138 @@
     </div>
 }
 
-<div x-cloak class="mention-panel" :aria-busy="isLoading">
-    <div class="p-4 text-center text-muted" role="status" x-show="isLoading">
-        <span class="spinner-border spinner-border-sm"></span> @SharedLocalizer["Loading mentions..."]
-    </div>
-    <div class="p-4 text-center" x-show="failed">
-        <button type="button" class="btn btn-outline-accent" x-on:click="loadData()">@SharedLocalizer["Retry"]</button>
-    </div>
-    <div class="p-5 text-center text-muted" x-show="!failed && !isLoading && !totalRows">
-        <i class="bi-inbox fs-2 d-block mb-2"></i>
-        <span x-show="!filtered">@SharedLocalizer["No mentions yet."]</span>
-        <span x-show="filtered">@SharedLocalizer["No matching mentions"]</span>
-    </div>
-    <table class="table table-hover align-middle mb-0" x-show="!grouped && rows.length">
-        <thead>
-            <tr>
-                <th class="check-col"><input type="checkbox" class="form-check-input" aria-label="@SharedLocalizer["Select this page"]"
-                    :checked="rows.length > 0 && selected.length === rows.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < rows.length"
-                    x-on:change="selectPage($event.target.checked)" /></th>
-                <th>@SharedLocalizer["Source website"]</th>
-                <th class="arrow-col"></th>
-                <th>@SharedLocalizer["Referenced post"]</th>
-                <th class="time-col" :aria-sort="timeSort">
-                    <button type="button" class="btn btn-sm p-0 fw-semibold" x-on:click="sortTime()">
-                        @SharedLocalizer["Received"] <i :class="timeIcon"></i>
-                    </button>
-                </th>
-                <th class="action-col"></th>
-            </tr>
-        </thead>
-        <tbody>
-            <template x-for="(item, index) in rows" :key="item.id">
-                <tr :class="{ 'table-active': selected.includes(item.id) }" x-on:click="showDetails(item, $el)">
-                    <td class="check-col" x-on:click.stop>
-                        <input class="form-check-input" type="checkbox" :aria-label="item.title"
-                               :checked="selected.includes(item.id)" x-on:click="select(index, $event)" />
-                    </td>
-                    <td>
-                        <button type="button" class="mention-domain text-truncate" x-on:click.stop="filterSite(item.domain)"
-                                :title="item.domain" x-text="item.domain"></button>
-                        <a class="d-flex align-items-center gap-1" :href="item.link" :title="item.title" target="_blank"
-                           rel="noopener noreferrer" x-on:click.stop>
-                            <span class="text-truncate" x-text="item.title"></span><i class="bi-box-arrow-up-right small"></i>
-                        </a>
-                    </td>
-                    <td class="text-muted"><i class="bi-arrow-right"></i></td>
-                    <td>
-                        <a class="mention-post" :class="{ 'text-muted': !item.post }" :href="item.post" :title="item.targetPostTitle" x-on:click="item.post && $event.stopPropagation()"
-                           target="_blank" rel="noopener" x-text="item.targetPostTitle"></a>
-                    </td>
-                    <td :title="formatTime(item.pingTimeUtc)">
-                        <time :datetime="item.pingTimeUtc" x-text="item.date"></time>
-                        <small class="d-block text-muted" x-text="item.time"></small>
-                    </td>
-                    <td>
-                        <button class="btn btn-sm btn-light" type="button" :aria-label="item.domain + ' · ' + detailsLabel"
-                                title="@SharedLocalizer["Mention details"]" x-on:click.stop="showDetails(item, $el)">
-                            <i class="bi-layout-sidebar-reverse"></i>
+<div x-cloak class="mention-layout">
+    <div class="mention-panel" x-ref="results" tabindex="0" role="region" aria-label="@SharedLocalizer["Mentions"]" :aria-busy="isLoading">
+        <div class="p-4 text-center text-muted" role="status" x-show="isLoading">
+            <span class="spinner-border spinner-border-sm"></span> @SharedLocalizer["Loading mentions..."]
+        </div>
+        <div class="p-4 text-center" x-show="failed">
+            <button type="button" class="btn btn-outline-accent" x-on:click="loadData()">@SharedLocalizer["Retry"]</button>
+        </div>
+        <div class="p-5 text-center text-muted" x-show="!failed && !isLoading && !totalRows">
+            <i class="bi-inbox fs-2 d-block mb-2"></i>
+            <span x-show="!filtered">@SharedLocalizer["No mentions yet."]</span>
+            <span x-show="filtered">@SharedLocalizer["No matching mentions"]</span>
+        </div>
+        <table class="table table-hover align-middle mb-0" x-show="!grouped && rows.length">
+            <thead>
+                <tr>
+                    <th class="check-col"><input type="checkbox" class="form-check-input" aria-label="@SharedLocalizer["Select this page"]"
+                        :checked="rows.length > 0 && selected.length === rows.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < rows.length"
+                        x-on:change="selectPage($event.target.checked)" /></th>
+                    <th>@SharedLocalizer["Source website"]</th>
+                    <th class="arrow-col"></th>
+                    <th>@SharedLocalizer["Referenced post"]</th>
+                    <th class="time-col" :aria-sort="timeSort">
+                        <button type="button" class="btn btn-sm p-0 fw-semibold" x-on:click="sortTime()">
+                            @SharedLocalizer["Received"] <i :class="timeIcon"></i>
                         </button>
-                    </td>
+                    </th>
+                    <th class="action-col"></th>
                 </tr>
-            </template>
-        </tbody>
-    </table>
-    <table class="table table-hover align-middle mb-0" x-show="grouped && groups.length">
-        <thead>
-            <tr>
-                <th><span x-show="view === 'post'">@SharedLocalizer["Referenced post"]</span><span x-show="view === 'website'">@SharedLocalizer["Source website"]</span></th>
-                <th class="count-col">@SharedLocalizer["Mentions"]</th>
-                <th class="count-col"><span x-show="view === 'post'">@SharedLocalizer["Websites"]</span><span x-show="view === 'website'">@SharedLocalizer["Posts"]</span></th>
-                <th class="latest-col">@SharedLocalizer["Last received"]</th>
-                <th class="action-col"></th>
-            </tr>
-        </thead>
-        <tbody>
-            <template x-for="item in groups" :key="item.postId || item.name">
-                <tr x-on:click="drill(item)">
-                    <td><button type="button" class="mention-domain text-truncate" x-text="item.name" :title="item.name"></button></td>
-                    <td><strong x-text="item.count"></strong></td>
-                    <td x-text="item.relatedCount"></td>
-                    <td x-text="formatTime(item.latestUtc)"></td>
-                    <td><i class="bi-chevron-right"></i></td>
+            </thead>
+            <tbody>
+                <template x-for="(item, index) in rows" :key="item.id">
+                    <tr :class="{ 'table-active': selected.includes(item.id) }" x-on:click="showDetails(item, $el)">
+                        <td class="check-col" x-on:click.stop>
+                            <input class="form-check-input" type="checkbox" :aria-label="item.title"
+                                   :checked="selected.includes(item.id)" x-on:click="select(index, $event)" />
+                        </td>
+                        <td>
+                            <button type="button" class="mention-domain text-truncate" x-on:click.stop="filterSite(item.domain)"
+                                    :title="item.domain" x-text="item.domain"></button>
+                            <a class="d-flex align-items-center gap-1" :href="item.link" :title="item.title" target="_blank"
+                               rel="noopener noreferrer" x-on:click.stop>
+                                <span class="text-truncate" x-text="item.title"></span><i class="bi-box-arrow-up-right small"></i>
+                            </a>
+                        </td>
+                        <td class="text-muted"><i class="bi-arrow-right"></i></td>
+                        <td>
+                            <a class="mention-post" :class="{ 'text-muted': !item.post }" :href="item.post" :title="item.targetPostTitle" x-on:click="item.post && $event.stopPropagation()"
+                               target="_blank" rel="noopener" x-text="item.targetPostTitle"></a>
+                        </td>
+                        <td :title="formatTime(item.pingTimeUtc)">
+                            <time :datetime="item.pingTimeUtc" x-text="item.date"></time>
+                            <small class="d-block text-muted" x-text="item.time"></small>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-light" type="button" :aria-label="item.domain + ' · ' + detailsLabel"
+                                    title="@SharedLocalizer["Mention details"]" x-on:click.stop="showDetails(item, $el)">
+                                <i class="bi-layout-sidebar-reverse"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+        <table class="table table-hover align-middle mb-0" x-show="grouped && groups.length">
+            <thead>
+                <tr>
+                    <th><span x-show="view === 'post'">@SharedLocalizer["Referenced post"]</span><span x-show="view === 'website'">@SharedLocalizer["Source website"]</span></th>
+                    <th class="count-col">@SharedLocalizer["Mentions"]</th>
+                    <th class="count-col"><span x-show="view === 'post'">@SharedLocalizer["Websites"]</span><span x-show="view === 'website'">@SharedLocalizer["Posts"]</span></th>
+                    <th class="latest-col">@SharedLocalizer["Last received"]</th>
+                    <th class="action-col"></th>
                 </tr>
-            </template>
-        </tbody>
-    </table>
-</div>
+            </thead>
+            <tbody>
+                <template x-for="item in groups" :key="item.postId || item.name">
+                    <tr x-on:click="drill(item)">
+                        <td><button type="button" class="mention-domain text-truncate" x-text="item.name" :title="item.name"></button></td>
+                        <td><strong x-text="item.count"></strong></td>
+                        <td x-text="item.relatedCount"></td>
+                        <td x-text="formatTime(item.latestUtc)"></td>
+                        <td><i class="bi-chevron-right"></i></td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+    </div>
 
-<div x-show.important="totalRows > 0" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-    <nav x-show="totalPages > 1" aria-label="@SharedLocalizer["Page navigation"]">
-        <ul class="pagination pagination-sm mb-0">
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(1)">
-                    <span aria-hidden="true">&laquo;&laquo;</span>
-                </a>
-            </li>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage - 1)">
-                    <span aria-hidden="true">&laquo;</span>
-                </a>
-            </li>
-
-            <template x-for="page in paginationPages" :key="page">
-                <li class="page-item" :class="{ 'active': page === currentPage }">
-                    <a class="page-link" href="#" x-on:click.prevent="goToPage(page)" x-text="page"></a>
+    <div x-show.important="totalRows > 0" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+        <nav x-show="totalPages > 1" aria-label="@SharedLocalizer["Page navigation"]">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
+                    <a class="page-link" href="#" x-on:click.prevent="goToPage(1)">
+                        <span aria-hidden="true">&laquo;&laquo;</span>
+                    </a>
                 </li>
-            </template>
 
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage + 1)">
-                    <span aria-hidden="true">&raquo;</span>
-                </a>
-            </li>
+                <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
+                    <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage - 1)">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
 
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(totalPages)">
-                    <span aria-hidden="true">&raquo;&raquo;</span>
-                </a>
-            </li>
-        </ul>
-    </nav>
+                <template x-for="page in paginationPages" :key="page">
+                    <li class="page-item" :class="{ 'active': page === currentPage }">
+                        <a class="page-link" href="#" x-on:click.prevent="goToPage(page)" x-text="page"></a>
+                    </li>
+                </template>
 
-    <div class="d-flex align-items-center gap-2 ms-auto">
-        <label class="form-label mb-0 text-nowrap">@SharedLocalizer["Page Size"]</label>
-        <select class="form-select form-select-sm" style="width: auto;"
-                x-on:change="changePageSize($event.target.value)">
-            <template x-for="size in pageSizeOptions" :key="size">
-                <option :value="size" x-text="size" :selected="size === pageSize"></option>
-            </template>
-        </select>
+                <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
+                    <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage + 1)">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+
+                <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
+                    <a class="page-link" href="#" x-on:click.prevent="goToPage(totalPages)">
+                        <span aria-hidden="true">&raquo;&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <label class="form-label mb-0 text-nowrap">@SharedLocalizer["Page Size"]</label>
+            <select class="form-select form-select-sm" style="width: auto;"
+                    x-on:change="changePageSize($event.target.value)">
+                <template x-for="size in pageSizeOptions" :key="size">
+                    <option :value="size" x-text="size" :selected="size === pageSize"></option>
+                </template>
+            </select>
+        </div>
     </div>
 </div>
 

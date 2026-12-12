@@ -34,11 +34,20 @@
     max-width: 22rem;
 }
 
+.mention-layout {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100%;
+}
+
 .mention-panel {
     border: 1px solid var(--bs-border-color);
     border-radius: .6rem;
     background: var(--bs-body-bg);
-    overflow: clip;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-top: 3rem;
 }
 
 .mention-panel table {

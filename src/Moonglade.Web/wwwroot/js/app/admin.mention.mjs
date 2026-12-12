@@ -120,10 +120,10 @@ Alpine.data('mentionManager', () => withPagination(20, {
     refresh() {
         this.currentPage = 1;
         this.loadData();
-        document.querySelector('.admin-main-body').scrollTop = 0;
     },
 
     async loadData() {
+        this.$refs.results.scrollTop = 0;
         const id = ++this.requestId;
         this.isLoading = true;
         this.failed = false;
