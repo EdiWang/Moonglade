@@ -27,7 +27,7 @@ export function prepareDrafts(posts) {
     }).sort((a, b) => b.edited - a.edited || a.id.localeCompare(b.id));
 }
 
-export function draftList(posts, search, sort, now, locale) {
+export function draftList(posts, search, sort, now, locale, pinned = [], inactive = false) {
     const words = search.trim().toLowerCase().split(/\s+/);
     const matches = posts.filter(post => words.every(word => post.search.includes(word)));
     if (sort === 'oldest') matches.reverse();
@@ -36,10 +36,13 @@ export function draftList(posts, search, sort, now, locale) {
     const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     const timestamp = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
     const groups = new Map();
+    const pins = new Set(pinned);
+    if (pins.size) groups.set('pinned', { key: 'pinned', posts: [] });
     for (const post of matches) {
         const days = Math.max(0, dayNumber(now) - dayNumber(post.edited));
+        if (inactive && days < 90) continue;
         const minutes = Math.max(0, Math.floor((now - post.edited) / 60000));
-        const key = sort === 'title' ? 'all' : groupKey(days);
+        const key = pins.has(post.id) ? 'pinned' : sort === 'title' ? 'all' : groupKey(days);
         if (!groups.has(key)) groups.set(key, { key, posts: [] });
         let age;
         if (days) age = relative.format(-days, 'day');
@@ -48,5 +51,5 @@ export function draftList(posts, search, sort, now, locale) {
         else age = relative.format(0, 'second');
         groups.get(key).posts.push({ ...post, age, timestamp: timestamp.format(post.edited) });
     }
-    return Array.from(groups.values());
+    return Array.from(groups.values()).filter(group => group.posts.length);
 }

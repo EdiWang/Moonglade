@@ -47,10 +47,18 @@ public class PostController(
 
     [HttpPost("{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> Preview([NotEmpty] Guid id, CancellationToken ct)
+    public Task<IActionResult> Preview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostStatus.Published, ct);
+
+    [HttpPost("drafts/{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> DraftPreview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostStatus.Draft, ct);
+
+    private async Task<IActionResult> RenderPreview(Guid id, PostStatus status, CancellationToken ct)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
-        if (post is not { IsDeleted: false, PostStatus: PostStatus.Published }) return NotFound();
+        if (post is not { IsDeleted: false } || post.PostStatus != status) return NotFound();
 
         return new ViewResult
         {
@@ -257,6 +265,12 @@ public class PostController(
 
         return Ok(response);
     }
+
+    [HttpPost("drafts/word-counts")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DraftWordCounts(
+        [FromBody, Required, MinLength(1), MaxLength(24)] Guid[] ids, CancellationToken ct) =>
+        Ok(await queryMediator.QueryAsync(new DraftWordCountsQuery(ids), ct));
 
     [HttpGet("drafts")]
     public async Task<IActionResult> Drafts()

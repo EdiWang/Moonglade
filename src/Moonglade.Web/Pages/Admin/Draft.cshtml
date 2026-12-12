@@ -10,6 +10,13 @@
 }
 
 <div id="localizedStrings" hidden
+     data-account="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value"
+     data-pinned="@SharedLocalizer["Pinned"]"
+     data-pin="@SharedLocalizer["Pin draft"]"
+     data-unpin="@SharedLocalizer["Unpin draft"]"
+     data-pins-error="@SharedLocalizer["Could not save pinned drafts."]"
+     data-words="@SharedLocalizer["{0} words"]"
+     data-one-word="@SharedLocalizer["{0} word"]"
      data-locale="@System.Globalization.CultureInfo.CurrentUICulture.Name"
      data-draft="@SharedLocalizer["Draft"]"
      data-published="@SharedLocalizer["Published"]"
@@ -48,13 +55,26 @@
             <div class="admin-toolbar-group ms-auto">
                 <span class="small text-muted me-2" role="status" x-show="posts.length" x-cloak>
                     @SharedLocalizer["Drafts"]
-                    <span x-text="searchText.trim() ? groups.reduce((sum, group) => sum + group.posts.length, 0) + ' / ' + posts.length : posts.length"></span>
+                    <span x-text="inactive || searchText.trim() ? previewItems.length + ' / ' + posts.length : posts.length"></span>
                 </span>
+                <button class="btn btn-sm btn-outline-secondary" :class="{ active: inactive }" :aria-pressed="inactive"
+                        x-on:click="inactive = !inactive" title="@SharedLocalizer["Not edited for at least 90 days"]">
+                    <i class="bi-clock-history"></i> @SharedLocalizer["Inactive (90+ days)"]
+                </button>
                 <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["Sort Order"]" x-model="sort">
                     <option value="recent">@SharedLocalizer["Recently edited"]</option>
                     <option value="oldest">@SharedLocalizer["Least recently edited"]</option>
                     <option value="title">@SharedLocalizer["Title A-Z"]</option>
                 </select>
+                <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["List density"]"
+                        :value="density" x-on:change="setDensity($event.target.value)">
+                    <option value="comfortable">@SharedLocalizer["Comfortable"]</option>
+                    <option value="standard">@SharedLocalizer["Standard"]</option>
+                    <option value="compact">@SharedLocalizer["Compact"]</option>
+                </select>
+                <button class="btn btn-sm btn-outline-secondary" :aria-pressed="!!previewPost" :class="{ active: previewPost }"
+                        :disabled="!previewItems.length || isLoading" x-on:click="previewPost ? closePreview() : preview(previewItems[0])"
+                        aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
                 @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))
                 {
                     <div class="dropdown">
@@ -90,11 +110,11 @@
     </div>
     <div class="admin-panel text-center py-5" x-show="!isLoading && !failed && posts.length && !groups.length && !resume">
         <p>@SharedLocalizer["No matching drafts"]</p>
-        <button class="btn btn-sm btn-outline-accent" x-on:click="searchText = ''; $refs.search.focus()">@SharedLocalizer["Clear"]</button>
+        <button class="btn btn-sm btn-outline-accent" x-on:click="searchText = ''; inactive = false; $refs.search.focus()">@SharedLocalizer["Clear"]</button>
     </div>
 
     <div x-show="!isLoading && !failed">
-        <template x-for="post in resume ? [resume] : []" :key="post.id">
+        <template x-for="post in resume && !previewPost ? [resume] : []" :key="post.id">
             <section class="admin-panel draft-resume">
                 <button class="resume-toggle" :aria-expanded="!collapsed" aria-controls="resumeBody" x-on:click="toggleResume()">
                     <i class="bi-pencil-square"></i> @SharedLocalizer["Continue writing"]
@@ -109,47 +129,62 @@
                         <time class="text-nowrap" :datetime="post.edited.toISOString()" :title="post.timestamp">
                             @SharedLocalizer["Last edited"] <span x-text="post.age"></span>
                         </time>
+                        <span class="text-nowrap" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>
                         <span class="text-truncate" :title="post.metadata" x-text="post.metadata"></span>
                     </div>
                     <div class="d-flex gap-2">
                         <a class="btn btn-sm btn-accent" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()">
                             @SharedLocalizer["Resume draft"] <i class="bi-arrow-right ms-1"></i>
                         </a>
-                        <a class="btn btn-sm btn-outline-secondary" :href="'/admin/post/preview/' + post.id" target="_blank" rel="noopener">
-                            <i class="bi-eye"></i> @SharedLocalizer["Preview"]
-                        </a>
+                        <button class="btn btn-sm btn-outline-secondary" x-on:click="preview(post)">
+                            <i class="bi-layout-split"></i> @SharedLocalizer["Preview"]
+                        </button>
                         <partial name="_DraftMenu" />
                     </div>
                 </div>
             </section>
         </template>
 
-        <template x-for="group in groups" :key="group.key">
-            <section class="draft-group">
-                <h6 class="small fw-semibold text-muted d-flex gap-2">
-                    <span x-text="label(group.key)"></span>
-                    <span x-text="group.posts.length"></span>
-                </h6>
-                <div class="admin-panel p-0">
-                    <template x-for="post in group.posts" :key="post.id">
-                        <article class="draft-row">
-                            <div class="overflow-hidden">
-                                <a class="draft-title text-truncate d-block" :title="post.title" :href="'/admin/post/edit/' + post.id"
-                                   x-on:click="rememberPosition()" x-text="post.title"></a>
-                                <div class="text-muted small text-truncate" :title="post.metadata" x-text="post.metadata"></div>
-                            </div>
-                            <time class="small text-muted text-end" :datetime="post.edited.toISOString()" :title="post.timestamp">
-                                <span class="visually-hidden">@SharedLocalizer["Last edited"]</span>
-                                <span x-text="post.age"></span>
-                            </time>
-                            <a class="btn btn-sm" :href="'/admin/post/preview/' + post.id" target="_blank" rel="noopener"
-                               aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-eye"></i></a>
-                            <partial name="_DraftMenu" />
-                        </article>
-                    </template>
-                </div>
-            </section>
-        </template>
+        <div class="draft-workspace" :class="{ 'with-preview': previewPost }" :style="{ '--preview-width': previewWidth + '%' }"
+             :data-density="density" x-show="!resume || collapsed || posts.length > 1 || previewPost"
+             x-on:keydown.arrow-down="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(1) }"
+             x-on:keydown.arrow-up="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(-1) }">
+            <div>
+                <template x-for="group in groups" :key="group.key">
+                    <section class="draft-group">
+                        <h6 class="small fw-semibold text-muted d-flex gap-2">
+                            <span x-text="label(group.key)"></span>
+                            <span x-text="group.posts.length"></span>
+                        </h6>
+                        <div class="admin-panel p-0">
+                            <template x-for="post in group.posts" :key="post.id">
+                                <article class="draft-row" :id="'post-' + post.id" :class="{ 'is-previewed': previewPost?.id === post.id }">
+                                    <button class="btn btn-sm draft-pin" x-on:click="togglePin(post)" :aria-pressed="group.key === 'pinned'"
+                                            :title="label(group.key === 'pinned' ? 'unpin' : 'pin')" :aria-label="label(group.key === 'pinned' ? 'unpin' : 'pin')">
+                                        <i :class="group.key === 'pinned' ? 'bi-pin-angle-fill' : 'bi-pin-angle'"></i>
+                                    </button>
+                                    <div class="overflow-hidden">
+                                        <a class="draft-title post-title text-truncate d-block" :title="post.title" :href="'/admin/post/edit/' + post.id"
+                                           x-on:click="if (previewPost && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); preview(post) } else rememberPosition()" x-text="post.title"></a>
+                                        <p class="draft-abstract small my-1" x-show="density === 'comfortable' && post.contentAbstract" x-text="post.contentAbstract"></p>
+                                        <div class="text-muted small text-truncate" x-show="density !== 'compact'" :title="post.metadata" x-text="post.metadata"></div>
+                                    </div>
+                                    <span class="small text-muted text-end draft-count" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>
+                                    <time class="small text-muted text-end" :datetime="post.edited.toISOString()" :title="post.timestamp">
+                                        <span class="visually-hidden">@SharedLocalizer["Last edited"]</span>
+                                        <span x-text="post.age"></span>
+                                    </time>
+                                    <button class="btn btn-sm draft-preview" x-on:click="preview(post)"
+                                            aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
+                                    <partial name="_DraftMenu" />
+                                </article>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+            </div>
+            <partial name="_PostPreviewPane" model="true" />
+        </div>
     </div>
 </div>
 

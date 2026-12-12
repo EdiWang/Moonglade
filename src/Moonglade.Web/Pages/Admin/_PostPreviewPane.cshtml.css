@@ -1,0 +1,18 @@
+.preview-resizer {
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.preview-resizer:hover {
+    background: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+}
+
+.post-preview {
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - 160px);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}

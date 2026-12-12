@@ -215,38 +215,7 @@
         </div>
     </div>
 
-    <div class="preview-resizer" x-cloak x-show="previewPost" role="separator" aria-orientation="vertical"
-         tabindex="0" :aria-valuenow="previewWidth" aria-valuemin="38" aria-valuemax="60" aria-label="@SharedLocalizer["Preview"]"
-         x-on:pointerdown="startResize($event)" x-on:keydown.left.prevent="previewWidth = Math.min(60, previewWidth + 2)"
-         x-on:keydown.right.prevent="previewWidth = Math.max(38, previewWidth - 2)"></div>
-    <aside class="post-preview border rounded bg-body" x-cloak x-show="previewPost" aria-label="@SharedLocalizer["Preview"]">
-        <div class="p-3">
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(-1)" :disabled="previewPost?.id === posts[0]?.id" aria-label="@SharedLocalizer["Previous post"]"><i class="bi-chevron-up"></i></button>
-                <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(1)" :disabled="previewPost?.id === posts.at(-1)?.id" aria-label="@SharedLocalizer["Next post"]"><i class="bi-chevron-down"></i></button>
-                <a class="btn btn-sm btn-accent" :href="'/admin/post/edit/' + previewPost?.id" x-on:click="rememberPosition()">@SharedLocalizer["Edit"]</a>
-                <button class="btn btn-sm btn-outline-secondary" x-on:click="openQuickEdit(previewPost)">@SharedLocalizer["Quick edit"]</button>
-                <a class="btn btn-sm" :href="previewPost ? getPostUrl(previewPost) : '#'" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
-                <button class="btn btn-sm" x-on:click="copyUrl(previewPost)" aria-label="@SharedLocalizer["Copy URL"]"><i class="bi-copy"></i></button>
-                <button class="btn-close ms-auto" x-on:click="closePreview()" aria-label="@SharedLocalizer["Close"]"></button>
-            </div>
-            <h5 class="text-break" x-text="previewPost?.title"></h5>
-            <div class="small text-muted text-break">
-                @SharedLocalizer["Published"] <span x-text="previewPost?.date"></span>
-                <span x-show="previewPost?.updated"> · @SharedLocalizer["Last Updated"] <span x-text="previewPost?.updated"></span></span>
-                <div x-text="[previewPost?.categoriesLabel, previewPost?.tagsLabel].filter(Boolean).join(' · ')"></div>
-            </div>
-            <details class="small mt-2" x-show="previewPost?.contentAbstract">
-                <summary>@SharedLocalizer["Abstract"]</summary>
-                <p class="text-break mb-0" x-text="previewPost?.contentAbstract"></p>
-            </details>
-        </div>
-        <span class="p-3 text-muted" x-show="!previewHtml && !previewError">@SharedLocalizer["Updating preview..."]</span>
-        <button class="btn btn-link" x-show="previewError" x-on:click="preview(previewPost)">@SharedLocalizer["Refresh preview"]</button>
-        <template x-if="previewHtml">
-            <iframe sandbox="" class="flex-grow-1 w-100 border-0" title="@SharedLocalizer["Preview"]" :srcdoc="previewHtml"></iframe>
-        </template>
-    </aside>
+    <partial name="_PostPreviewPane" model="false" />
 </div>
 
 <!-- Filter Offcanvas -->

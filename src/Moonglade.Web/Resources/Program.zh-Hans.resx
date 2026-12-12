@@ -2888,4 +2888,12 @@
   <data name="No drafts yet" xml:space="preserve"><value>暂无草稿</value></data>
   <data name="No matching drafts" xml:space="preserve"><value>没有匹配的草稿</value></data>
   <data name="Could not load drafts." xml:space="preserve"><value>无法加载草稿。</value></data>
+  <data name="Pinned" xml:space="preserve"><value>已置顶</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>置顶草稿</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>取消置顶</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>无法保存草稿置顶设置。</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>90 天未编辑</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>至少 90 天未编辑的草稿</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} 字</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} 字</value></data>
 </root>

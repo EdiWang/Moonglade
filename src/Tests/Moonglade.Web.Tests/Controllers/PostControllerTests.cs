@@ -70,6 +70,23 @@ public class PostControllerTests
         using var excluded = await client.PostAsync($"/api/post/{deleted.Id}/preview", null, ct);
         Assert.Equal(HttpStatusCode.NotFound, excluded.StatusCode);
 
+        using var draftPreview = await client.PostAsync($"/api/post/drafts/{draft.Id}/preview", null, ct);
+        draftPreview.EnsureSuccessStatusCode();
+        Assert.True(draftPreview.Headers.CacheControl?.NoStore);
+        Assert.Contains("<strong>Original</strong>", await draftPreview.Content.ReadAsStringAsync(ct));
+        using var wrongStatus = await client.PostAsync($"/api/post/drafts/{post.Id}/preview", null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, wrongStatus.StatusCode);
+        using var wrongRoute = await client.PostAsync($"/api/post/{draft.Id}/preview", null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, wrongRoute.StatusCode);
+        using var counts = await client.PostAsJsonAsync("/api/post/drafts/word-counts", new[] { draft.Id, post.Id, deleted.Id }, ct);
+        counts.EnsureSuccessStatusCode();
+        Assert.True(counts.Headers.CacheControl?.NoStore);
+        var count = Assert.Single((await counts.Content.ReadFromJsonAsync<Dictionary<Guid, int>>(ct))!);
+        Assert.Equal(draft.Id, count.Key);
+        Assert.Equal(1, count.Value);
+        using var oversized = await client.PostAsJsonAsync("/api/post/drafts/word-counts", new Guid[25], ct);
+        Assert.Equal(HttpStatusCode.BadRequest, oversized.StatusCode);
+
         async Task Patch(Guid id, QuickPostChanges changes, HttpStatusCode expected)
         {
             using var response = await client.PatchAsJsonAsync($"/api/post/{id}/metadata", changes, ct);

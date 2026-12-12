@@ -63,7 +63,7 @@
 
 .draft-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto 12rem auto auto;
     align-items: center;
     column-gap: .5rem;
     padding: .625rem 1rem;
@@ -89,4 +89,41 @@
 
 .draft-title:hover, .draft-title:focus-visible, .draft-row .btn:hover {
     color: var(--accent-color1);
+}
+
+.draft-pin {
+    color: var(--bs-secondary-color);
+}
+
+.draft-pin[aria-pressed="true"] {
+    color: var(--accent-color1);
+}
+
+.draft-count {
+    font-variant-numeric: tabular-nums;
+}
+
+[data-density="compact"] .draft-row {
+    padding-block: .25rem;
+}
+
+.with-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem var(--preview-width);
+    align-items: start;
+}
+
+.with-preview .draft-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    padding-inline: .5rem;
+}
+
+.with-preview .draft-preview,
+.with-preview .draft-row time {
+    display: none;
+}
+
+.draft-row.is-previewed {
+    box-shadow: inset 3px 0 var(--accent-color1);
+    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
 }

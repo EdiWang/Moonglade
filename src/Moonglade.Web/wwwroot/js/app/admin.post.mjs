@@ -295,6 +295,10 @@ Alpine.data('postManager', () => withPagination(20, {
         });
     },
 
+    get previewItems() {
+        return this.posts;
+    },
+
     get hasPosts() {
         return this.posts.length > 0;
     },

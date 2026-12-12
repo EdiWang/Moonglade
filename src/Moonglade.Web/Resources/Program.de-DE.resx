@@ -2888,4 +2888,12 @@
   <data name="No drafts yet" xml:space="preserve"><value>Noch keine Entwürfe</value></data>
   <data name="No matching drafts" xml:space="preserve"><value>Keine passenden Entwürfe</value></data>
   <data name="Could not load drafts." xml:space="preserve"><value>Entwürfe konnten nicht geladen werden.</value></data>
+  <data name="Pinned" xml:space="preserve"><value>Angeheftet</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>Entwurf anheften</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>Entwurf lösen</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>Angeheftete Entwürfe konnten nicht gespeichert werden.</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>Inaktiv (90+ Tage)</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>Seit mindestens 90 Tagen nicht bearbeitet</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} Wörter</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} Wort</value></data>
 </root>

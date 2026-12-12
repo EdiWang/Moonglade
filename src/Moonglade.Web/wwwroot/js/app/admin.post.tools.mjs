@@ -3,6 +3,7 @@ import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { createPostPreview } from './admin.post.preview.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
 
 const scroller = () => document.querySelector('.admin-main-body');
@@ -10,13 +11,10 @@ const sameSet = (a, b) => a.length === b.length && a.every(item => b.includes(it
 
 export function createPostTools() {
     let editor, tagInput, viewsKey;
-    let previewVersion = 0, editVersion = 0;
+    let editVersion = 0;
 
     return {
-        previewPost: null,
-        previewHtml: '',
-        previewError: false,
-        previewWidth: 48,
+        ...createPostPreview(),
         ...createQuickOpen(),
         editPost: null,
         editDraft: null,
@@ -49,7 +47,7 @@ export function createPostTools() {
 
         destroyTools() {
             this.destroyFinder();
-            previewVersion++;
+            this.closePreview();
             editVersion++;
             tagInput?.destroy();
             editor?.dispose();
@@ -97,51 +95,6 @@ export function createPostTools() {
                     hideConfirmModal();
                 }
             });
-        },
-
-        closePreview() {
-            previewVersion++;
-            this.previewPost = null;
-            this.previewHtml = '';
-        },
-
-        async preview(post) {
-            if (!post) return;
-            const version = ++previewVersion;
-            this.previewPost = post;
-            this.previewHtml = '';
-            this.previewError = false;
-            this.$nextTick(() => {
-                if (version !== previewVersion) return;
-                const row = document.getElementById('post-' + post.id);
-                row?.scrollIntoView({ block: 'nearest' });
-                if (document.activeElement.matches('.post-title')) row?.querySelector('.post-title')?.focus({ preventScroll: true });
-            });
-            try {
-                const response = await fetch2('/api/post/' + post.id + '/preview', 'POST', null, { rawResponse: true });
-                const html = await response.text();
-                await this.$nextTick();
-                if (version === previewVersion) this.previewHtml = html;
-            } catch (err) {
-                if (version !== previewVersion) return;
-                this.previewError = true;
-                error(err);
-            }
-        },
-
-        movePreview(offset) {
-            const index = this.posts.findIndex(p => p.id === this.previewPost?.id);
-            if (index >= 0) this.preview(this.posts[index + offset]);
-        },
-
-        startResize(event) {
-            const handle = event.currentTarget;
-            const rect = handle.parentElement.getBoundingClientRect();
-            handle.setPointerCapture(event.pointerId);
-            handle.onpointermove = move => {
-                this.previewWidth = Math.max(38, Math.min(60, Math.round(100 * (rect.right - move.clientX) / rect.width)));
-            };
-            handle.onlostpointercapture = () => handle.onpointermove = null;
         },
 
         async openQuickEdit(post) {

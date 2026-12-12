@@ -16,6 +16,28 @@ public class PostQueryTests
         return new BlogDbContext(options);
     }
 
+    [Theory]
+    [InlineData("markdown", "# Hello世界 [Cloud](https://example.com) `skip me`\n\n```cs\nvar code = 123;\n```", 4)]
+    [InlineData("html", "<p>It's <em>one</em>中文 &amp; two</p><pre><code>skip this</code></pre>", 5)]
+    [InlineData("html", "<!-- ignore --><script>alert('test')</script><style>p {}</style><p>co<b>de</b></p><p>cats</p>", 2)]
+    [InlineData("html", "<img alt='image' src='photo.jpg'>", 0)]
+    public async Task DraftCounts_IncludeOnlyActiveDraftProse(string type, string content, int expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var draft = CreatePost(Guid.NewGuid(), "draft", PostStatus.Draft, null);
+        draft.ContentType = type;
+        draft.PostContent = content;
+        var deleted = CreatePost(Guid.NewGuid(), "old", PostStatus.Draft, null, isDeleted: true);
+        db.Post.AddRange(draft, deleted, CreatePost(Guid.NewGuid(), "other", PostStatus.Draft, null));
+        await db.SaveChangesAsync(ct);
+
+        var counts = await new DraftWordCountsQueryHandler(db).HandleAsync(new([draft.Id, deleted.Id]), ct);
+
+        Assert.Single(counts);
+        Assert.Equal(expected, counts[draft.Id]);
+    }
+
     [Fact]
     public async Task DraftSegments_IncludeMetadataAndExcludeDeletedAndPublishedPosts()
     {

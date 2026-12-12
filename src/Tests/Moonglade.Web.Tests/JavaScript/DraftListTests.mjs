@@ -34,3 +34,13 @@ test('draft search matches terms across title, slug, abstract, category and tag'
     assert.deepEqual(result[0].posts.map(p => p.id), ['Email']);
     assert.deepEqual(draftList(posts, 'missing', 'recent', now, 'en-US'), []);
 });
+
+test('pins lead without duplication, stay sorted and obey the 90-day filter and search', () => {
+    const posts = prepareDrafts([draft('B', 90), draft('C', 89), draft('A', 91), draft('D', 92)]);
+    const pinned = ['C', 'B', 'A', 'missing'];
+    const groups = draftList(posts, '', 'title', now, 'en-US', pinned, true);
+    assert.deepEqual(groups.map(g => [g.key, ...g.posts.map(p => p.id)]), [['pinned', 'A', 'B'], ['all', 'D']]);
+    assert.deepEqual(draftList(posts, 'C', 'recent', now, 'en-US', pinned, true), []);
+    assert.equal(draftList(posts, 'D', 'recent', now, 'en-US', pinned)[0].key, 'earlier');
+    assert.equal(posts[0].id, 'C');
+});

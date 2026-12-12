@@ -2888,4 +2888,12 @@
   <data name="No drafts yet" xml:space="preserve"><value>下書きはまだありません</value></data>
   <data name="No matching drafts" xml:space="preserve"><value>該当する下書きはありません</value></data>
   <data name="Could not load drafts." xml:space="preserve"><value>下書きを読み込めませんでした。</value></data>
+  <data name="Pinned" xml:space="preserve"><value>ピン留め済み</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>下書きをピン留め</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>ピン留めを解除</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>ピン留めを保存できませんでした。</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>90日以上未編集</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>90日以上編集されていない下書き</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} 語</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} 語</value></data>
 </root>

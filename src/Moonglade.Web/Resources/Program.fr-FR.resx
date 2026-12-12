@@ -2937,4 +2937,12 @@
   <data name="No drafts yet" xml:space="preserve"><value>Aucun brouillon pour le moment</value></data>
   <data name="No matching drafts" xml:space="preserve"><value>Aucun brouillon correspondant</value></data>
   <data name="Could not load drafts." xml:space="preserve"><value>Impossible de charger les brouillons.</value></data>
+  <data name="Pinned" xml:space="preserve"><value>Épinglés</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>Épingler le brouillon</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>Détacher le brouillon</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>Impossible d’enregistrer les brouillons épinglés.</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>Inactifs (90 j et plus)</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>Sans modification depuis au moins 90 jours</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} mots</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} mot</value></data>
 </root>
