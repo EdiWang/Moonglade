@@ -26,6 +26,23 @@
     margin-right: .35rem;
 }
 
+/* Keep the total and bulk actions in the same slot without reflowing the toolbar. */
+.mention-selection {
+    display: grid;
+    place-items: center end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mention-selection > * {
+    grid-area: 1 / 1;
+}
+
+.mention-selection button span {
+    display: inline-block;
+    min-width: 2ch;
+}
+
 .mention-search {
     width: 18rem;
 }

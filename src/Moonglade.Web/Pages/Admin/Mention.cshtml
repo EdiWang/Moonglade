@@ -42,9 +42,17 @@
                 </button>
             </div>
             <div class="admin-toolbar-group">
-                <span class="text-muted me-2" aria-live="polite" x-show="!isLoading && !failed">
-                    <span x-text="totalRows"></span> @SharedLocalizer["item(s)"]
-                </span>
+                <div class="mention-selection" aria-live="polite">
+                    <span class="text-muted me-2" :class="{ 'invisible': isLoading || failed || selected.length }">
+                        <span x-text="totalRows"></span> @SharedLocalizer["item(s)"]
+                    </span>
+                    <div class="admin-toolbar-group flex-nowrap" x-show="!grouped" :class="{ 'invisible': !selected.length }">
+                        <button type="button" class="btn btn-sm btn-outline-danger" :disabled="busy" x-on:click="remove(selected)">
+                            <i class="bi-trash"></i> @SharedLocalizer["Delete selected"] (<span x-text="selected.length"></span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light" x-on:click="clearSelection()">@SharedLocalizer["Deselect all"]</button>
+                    </div>
+                </div>
                 <form class="position-relative" x-on:submit.prevent="searchNow()">
                     <i class="bi-search position-absolute start-0 top-50 translate-middle-y ms-3 text-muted"></i>
                     <input type="search" class="mention-search form-control form-control-sm ps-5" maxlength="256"
@@ -70,7 +78,7 @@
                 </div>
             </div>
         </div>
-        <div class="admin-toolbar-group mt-2" x-show="group || chips.length || selected.length">
+        <div class="admin-toolbar-group mt-2" x-show="group || chips.length">
             <button type="button" x-show="group" class="btn btn-sm btn-outline-accent mention-chip text-truncate" x-on:click="back()">
                 <i class="bi-arrow-left"></i> @SharedLocalizer["Back"] · <span x-text="group?.name"></span>
             </button>
@@ -80,12 +88,6 @@
                 </button>
             </template>
             <button type="button" class="btn btn-sm btn-link" x-show="chips.length" x-on:click="resetFilters()">@SharedLocalizer["Clear"]</button>
-            <div class="admin-toolbar-group ms-auto" x-show="selected.length">
-                <button type="button" class="btn btn-sm btn-outline-danger" :disabled="busy" x-on:click="remove(selected)">
-                    <i class="bi-trash"></i> @SharedLocalizer["Delete selected"] (<span x-text="selected.length"></span>)
-                </button>
-                <button type="button" class="btn btn-sm btn-light" x-on:click="clearSelection()">@SharedLocalizer["Deselect all"]</button>
-            </div>
         </div>
     </div>
 }
