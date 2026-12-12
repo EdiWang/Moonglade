@@ -95,22 +95,6 @@
     width: 16rem;
 }
 
-.mention-avatar {
-    display: grid;
-    place-items: center;
-    flex: 0 0 2.45rem;
-    height: 2.45rem;
-    font-size: 1.05rem;
-    font-weight: 700;
-    border-radius: .75rem;
-}
-
-.tone-0 { background: #e3eeff; color: #315999; }
-.tone-1 { background: #dcf5ed; color: #146354; }
-.tone-2 { background: #ffead6; color: #94471a; }
-.tone-3 { background: #eee8ff; color: #6442a0; }
-.tone-4 { background: #fce3ec; color: #913455; }
-
 .mention-domain {
     display: block;
     max-width: 100%;

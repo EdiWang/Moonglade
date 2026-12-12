@@ -127,17 +127,12 @@
                                :checked="selected.includes(item.id)" x-on:click="select(index, $event)" />
                     </td>
                     <td>
-                        <div class="d-flex align-items-center gap-3">
-                            <span class="mention-avatar" :class="item.color" aria-hidden="true" x-text="item.initial"></span>
-                            <div class="overflow-hidden">
-                                <button type="button" class="mention-domain text-truncate" x-on:click.stop="filterSite(item.domain)"
-                                        :title="item.domain" x-text="item.domain"></button>
-                                <a class="d-flex align-items-center gap-1" :href="item.link" :title="item.title" target="_blank"
-                                   rel="noopener noreferrer" x-on:click.stop>
-                                    <span class="text-truncate" x-text="item.title"></span><i class="bi-box-arrow-up-right small"></i>
-                                </a>
-                            </div>
-                        </div>
+                        <button type="button" class="mention-domain text-truncate" x-on:click.stop="filterSite(item.domain)"
+                                :title="item.domain" x-text="item.domain"></button>
+                        <a class="d-flex align-items-center gap-1" :href="item.link" :title="item.title" target="_blank"
+                           rel="noopener noreferrer" x-on:click.stop>
+                            <span class="text-truncate" x-text="item.title"></span><i class="bi-box-arrow-up-right small"></i>
+                        </a>
                     </td>
                     <td class="text-muted"><i class="bi-arrow-right"></i></td>
                     <td>

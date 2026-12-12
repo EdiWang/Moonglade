@@ -21,7 +21,6 @@ function calendarDay(date) {
 }
 
 function present(item) {
-    const domain = (item.domain || '').replace(/^www\./i, '');
     const date = parseUtcDate(item.pingTimeUtc);
     const age = date && calendarDay(new Date()) - calendarDay(date);
     return {
@@ -29,8 +28,6 @@ function present(item) {
         title: item.displayTitle || item.sourceUrl,
         link: /^https?:\/\//i.test(item.sourceUrl) ? item.sourceUrl : null,
         post: item.publicRoute ? root + 'post/' + item.publicRoute : null,
-        initial: domain.charAt(0).toUpperCase(),
-        color: 'tone-' + Array.from(domain).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) % 5, 0),
         date: date && age >= 0 && age < 7 ? relative.format(-age, 'day') : date?.toLocaleDateString() ?? item.pingTimeUtc,
         time: date?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
