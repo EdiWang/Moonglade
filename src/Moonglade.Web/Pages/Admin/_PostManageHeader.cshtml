@@ -26,17 +26,4 @@
             </a>
         }
     </div>
-    @if (currentPage == "/Admin/Post")
-    {
-        <div class="admin-toolbar-group ms-auto">
-            <div class="text-muted admin-toolbar-text">
-                <span x-text="postCount"></span> @SharedLocalizer["item(s)"]
-            </div>
-            <button type="button" x-on:click="openFilter()" class="btn btn-sm btn-outline-accent">
-                <i class="bi-funnel" aria-hidden="true"></i>
-                @SharedLocalizer["Filter"]
-                <span x-show="activeFilterCount > 0" class="badge bg-danger ms-1" x-text="activeFilterCount"></span>
-            </button>
-        </div>
-    }
 </div>

@@ -10,7 +10,10 @@
 }
 
 <div id="localizedStrings" style="display:none"
-     data-post-deleted="@SharedLocalizer["Post deleted"]"
+     data-post-deleted="@SharedLocalizer["Post moved to recycle bin"]"
+     data-recycle="@SharedLocalizer["Move to Recycle Bin"]"
+     data-copied="@SharedLocalizer["URL copied"]"
+     data-copy-error="@SharedLocalizer["Could not copy URL"]"
      data-confirm-delete="@SharedLocalizer["Are you sure you want to delete this post?"]">
 </div>
 
@@ -19,61 +22,114 @@
 }
 
 @section admintoolbar {
-    <partial name="_PostManageHeader" />
+    <div class="admin-toolbar" x-on:keydown.window="focusSearch($event)">
+        <div class="admin-toolbar-row">
+            <a class="btn btn-sm btn-accent" asp-page="./EditPost">
+                <i class="bi-plus-lg"></i> @SharedLocalizer["New Post"]
+            </a>
+            <div class="post-search">
+                <i class="bi-search" aria-hidden="true"></i>
+                <input type="search" class="form-control form-control-sm" maxlength="128"
+                       placeholder="@SharedLocalizer["Search by title"]" aria-label="@SharedLocalizer["Search by title"]"
+                       aria-keyshortcuts="/" x-ref="search" x-model="searchText" x-on:input="queueSearch($event)" x-on:keydown.enter="if (!$event.isComposing) search()" />
+                <kbd x-show="!searchText" aria-hidden="true">/</kbd>
+            </div>
+            <div class="admin-toolbar-group ms-auto">
+                <span class="text-muted small me-2" x-cloak x-text="rangeLabel"></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="openFilter()">
+                    <i class="bi-funnel"></i> @SharedLocalizer["Filter"]
+                    <span x-show="activeFilterCount" class="badge text-bg-secondary" x-text="activeFilterCount"></span>
+                </button>
+                <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["Sort Order"]"
+                        :value="sortDescending" x-on:change="sortDescending = $event.target.value; refreshList()">
+                    <option value="true">@SharedLocalizer["Newest first"]</option>
+                    <option value="false">@SharedLocalizer["Oldest first"]</option>
+                </select>
+                @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))
+                {
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]">
+                            <i class="bi-three-dots"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item" asp-action="ExportDownload" asp-controller="DataPorting" asp-route-type="Posts" target="_blank">
+                                <i class="bi-upload me-2"></i>@SharedLocalizer["Export"]
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-2" x-show.important="activeFilterCount" x-cloak>
+            <button class="btn btn-light btn-sm text-truncate" x-show="tagFilter" x-on:click="tagFilter = ''; refreshList()">
+                @SharedLocalizer["Tag"] · <span x-text="tagFilter"></span> <i class="bi-x-lg"></i>
+            </button>
+            <button class="btn btn-light btn-sm text-truncate" x-show="abstractFilter" x-on:click="abstractFilter = ''; refreshList()">
+                @SharedLocalizer["Abstract"] · <span x-text="abstractFilter"></span> <i class="bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
 }
 
 @Html.AntiForgeryToken()
 
-<div class="admin-panel">
-    <div x-show="isLoading"
-         class="text-muted"
-         :class="{ 'd-flex align-items-center': isLoading }">
-        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-        <span>@SharedLocalizer["Loading posts..."]</span>
+<div class="admin-panel p-0" :aria-busy="isLoading">
+    <div x-show="isLoading" class="p-4 text-muted" role="status">
+        <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading posts..."]
     </div>
-
-    <div x-show="!isLoading && !hasPosts">
+    <div x-show="!isLoading && !hasPosts" class="p-4" x-cloak>
         <partial name="_NoPosts" />
+        <div class="text-center" x-show="titleFilter || activeFilterCount">
+            <button class="btn btn-link" x-on:click="clearFilter()">@SharedLocalizer["Clear all"]</button>
+        </div>
     </div>
-
-    <div x-show="!isLoading && hasPosts" class="admin-list">
+    <div x-show="!isLoading && hasPosts" x-cloak>
+        <div class="post-row post-heading text-muted">
+            <span>@SharedLocalizer["Title"]</span>
+            <span>@SharedLocalizer["Published"]</span>
+            <span class="text-end">@SharedLocalizer["Actions"]</span>
+        </div>
         <template x-for="post in posts" :key="post.id">
-            <div :id="`post-${post.id}`" class="admin-post-entry admin-list-item">
-                <div class="row">
-                    <div class="col admin-list-content">
-                        <a :href="getPostUrl(post)"
-                           class="d-inline-block"
-                           :title="post.slug"
-                           target="_blank">
-                            <h6>
-                                <span x-text="post.title"></span>
-                                <i x-show="post.isFeatured" class="bi-star-fill text-warning"></i>
-                                <span x-show="post.isOutdated" class="badge rounded-pill text-bg-secondary ms-2">@SharedLocalizer["Outdated"]</span>
-                            </h6>
-                        </a>
-                        <div class="mb-2" x-text="post.contentAbstract"></div>
-                        <div>
-                            <i class="bi-calendar-event"></i>
-                            <span class="text-muted me-2">
-                                <time :data-utc-label="post.pubDateUtc" x-text="post.pubDateUtc"></time>
-                            </span>
+            <article class="post-row" :id="'post-' + post.id" x-data="{ expanded: false }">
+                <div class="admin-list-content">
+                    <i x-show="post.isFeatured" class="bi-star-fill text-warning me-1" role="img" aria-label="@SharedLocalizer["Featured"]"></i>
+                    <a class="post-title" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id" x-text="post.title"></a>
+                    <span x-show="post.isOutdated" class="badge text-bg-secondary ms-2">@SharedLocalizer["Outdated"]</span>
+                    <div class="small text-muted text-truncate mt-1" :title="post.slug" x-text="post.slug"></div>
+                </div>
+                <time class="text-muted" :datetime="post.pubDateUtc" :title="post.timestamp" x-text="post.date"></time>
+                <div class="d-flex align-items-center justify-content-end gap-1">
+                    <a class="btn btn-sm" :href="getPostUrl(post)" target="_blank" rel="noopener"
+                       title="@SharedLocalizer["Open in new tab"]" aria-label="@SharedLocalizer["Open in new tab"]">
+                        <i class="bi-box-arrow-up-right"></i>
+                    </a>
+                    <button class="btn btn-sm" x-on:click="copyUrl(post)" title="@SharedLocalizer["Copy URL"]" aria-label="@SharedLocalizer["Copy URL"]">
+                        <i class="bi-copy"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]">
+                            <i class="bi-three-dots"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id">
+                                <i class="bi-pen me-2"></i>@SharedLocalizer["Edit"]
+                            </a>
+                            <hr class="dropdown-divider" />
+                            <button class="dropdown-item text-danger" x-on:click="deletePost(post)">
+                                <i class="bi-trash me-2"></i>@SharedLocalizer["Move to Recycle Bin"]
+                            </button>
                         </div>
                     </div>
-
-                    <div class="col-auto admin-list-actions">
-                        <a class="btn btn-outline-accent btn-sm btn-edit"
-                           :href="`/admin/post/edit/${post.id}`">
-                            <i class="bi-pen"></i>
-                        </a>
-                        <button class="btn btn-outline-danger btn-sm btn-delete"
-                                x-on:click="deletePost(post.id)">
-                            <i class="bi-trash"></i>
-                        </button>
-                    </div>
                 </div>
-            </div>
+                <button class="btn btn-sm post-toggle" x-show="post.contentAbstract" x-on:click="expanded = !expanded"
+                        :aria-expanded="expanded" :aria-controls="'abstract-' + post.id" title="@SharedLocalizer["Abstract"]" aria-label="@SharedLocalizer["Abstract"]">
+                    <i :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+                </button>
+                <p class="post-abstract" x-show="expanded" :id="'abstract-' + post.id" x-text="post.contentAbstract"></p>
+            </article>
         </template>
     </div>
+</div>
 
 <!-- Filter Offcanvas -->
 <div class="offcanvas offcanvas-end" tabindex="-1" x-ref="filterCanvas" aria-labelledby="filterCanvasLabel">
@@ -85,32 +141,12 @@
         <form x-on:submit.prevent="handleFilter()" class="d-flex flex-column h-100">
             <div class="flex-grow-1 p-3 pb-0" style="min-height: 0; overflow-y: auto;">
                 <div class="mb-3">
-                    <label class="form-label" for="filterTitle">@SharedLocalizer["Title"]</label>
-                    <input type="text" class="form-control" id="filterTitle" x-model="titleFilter" maxlength="128" />
-                </div>
-                <div class="mb-3">
                     <label class="form-label" for="filterAbstract">@SharedLocalizer["Abstract"]</label>
-                    <input type="text" class="form-control" id="filterAbstract" x-model="abstractFilter" maxlength="256" />
+                    <input type="text" class="form-control" id="filterAbstract" x-model="draftAbstract" maxlength="256" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="filterTag">@SharedLocalizer["Tag"]</label>
-                    <input type="text" class="form-control" id="filterTag" x-model="tagFilter" maxlength="64" />
-                </div>
-                <hr />
-                <div class="mb-3">
-                    <label class="form-label" for="filterSortBy">@SharedLocalizer["Sort By"]</label>
-                    <select class="form-select" id="filterSortBy" x-model="sortBy">
-                        <template x-for="opt in sortByOptions" :key="opt.value">
-                            <option :value="opt.value" x-text="opt.label" :selected="opt.value === sortBy"></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="filterSortOrder">@SharedLocalizer["Sort Order"]</label>
-                    <select class="form-select" id="filterSortOrder" x-model="sortDescending">
-                        <option value="true">@SharedLocalizer["Descending"]</option>
-                        <option value="false">@SharedLocalizer["Ascending"]</option>
-                    </select>
+                    <input type="text" class="form-control" id="filterTag" x-model="draftTag" maxlength="64" />
                 </div>
             </div>
 
@@ -120,7 +156,7 @@
                     <button type="submit" class="btn btn-sm btn-accent">
                         <i class="bi-funnel"></i> @SharedLocalizer["Apply Filter"]
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearFilter()">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearAdvancedFilters()">
                         <i class="bi-x-circle"></i> @SharedLocalizer["Clear"]
                     </button>
                 </div>
@@ -129,50 +165,43 @@
     </div>
 </div>
 
-</div>
-
-<div x-show.important="hasPosts" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-    <nav x-show="totalPages > 1" aria-label="Page navigation">
+<div x-show.important="hasPosts" class="admin-pagination d-flex flex-wrap align-items-center gap-3 mt-3" x-cloak>
+    <span class="text-muted me-auto" role="status" x-text="rangeLabel"></span>
+    <nav x-show="totalPages > 1" aria-label="@SharedLocalizer["Page navigation"]">
         <ul class="pagination pagination-sm mb-0">
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(1)">
-                    <span aria-hidden="true">&laquo;&laquo;</span>
-                </a>
+            <li class="page-item">
+                <button class="page-link" :disabled="currentPage === 1" x-on:click="goToPage(1)" aria-label="@SharedLocalizer["First page"]">
+                    <i class="bi-chevron-double-left"></i>
+                </button>
             </li>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage - 1)">
-                    <span aria-hidden="true">&laquo;</span>
-                </a>
+            <li class="page-item">
+                <button class="page-link" :disabled="currentPage === 1" x-on:click="goToPage(currentPage - 1)" aria-label="@SharedLocalizer["Previous page"]">
+                    <i class="bi-chevron-left"></i>
+                </button>
             </li>
-
             <template x-for="page in paginationPages" :key="page">
-                <li class="page-item" :class="{ 'active': page === currentPage }">
-                    <a class="page-link" href="#" x-on:click.prevent="goToPage(page)" x-text="page"></a>
+                <li class="page-item" :class="{ active: page === currentPage }">
+                    <button class="page-link" :aria-current="page === currentPage ? 'page' : null" x-on:click="goToPage(page)" x-text="page"></button>
                 </li>
             </template>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(currentPage + 1)">
-                    <span aria-hidden="true">&raquo;</span>
-                </a>
+            <li class="page-item">
+                <button class="page-link" :disabled="currentPage === totalPages" x-on:click="goToPage(currentPage + 1)" aria-label="@SharedLocalizer["Next page"]">
+                    <i class="bi-chevron-right"></i>
+                </button>
             </li>
-
-            <li class="page-item" :class="{ 'disabled': currentPage === totalPages }">
-                <a class="page-link" href="#" x-on:click.prevent="goToPage(totalPages)">
-                    <span aria-hidden="true">&raquo;&raquo;</span>
-                </a>
+            <li class="page-item">
+                <button class="page-link" :disabled="currentPage === totalPages" x-on:click="goToPage(totalPages)" aria-label="@SharedLocalizer["Last page"]">
+                    <i class="bi-chevron-double-right"></i>
+                </button>
             </li>
         </ul>
     </nav>
-
-    <div class="d-flex align-items-center gap-2 ms-auto">
-        <label class="form-label mb-0 text-nowrap">@SharedLocalizer["Page Size"]</label>
-        <select class="form-select form-select-sm" style="width: auto;"
-                x-on:change="changePageSize($event.target.value)">
+    <label class="d-flex align-items-center gap-2 text-nowrap">
+        @SharedLocalizer["Page Size"]
+        <select class="form-select form-select-sm w-auto" x-on:change="changePageSize($event.target.value)">
             <template x-for="size in pageSizeOptions" :key="size">
                 <option :value="size" x-text="size" :selected="size === pageSize"></option>
             </template>
         </select>
-    </div>
+    </label>
 </div>

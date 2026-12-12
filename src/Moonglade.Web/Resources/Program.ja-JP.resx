@@ -2854,4 +2854,6 @@
   <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
     <value>この表示に含まれないものも含め、全 {0} 件のメンションを削除しますか？</value>
   </data>
+  <data name="Search by title" xml:space="preserve"><value>タイトルで検索</value></data>
+  <data name="Move to Recycle Bin" xml:space="preserve"><value>ごみ箱に移動</value></data>
 </root>
