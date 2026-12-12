@@ -5,11 +5,24 @@
     ViewBag.XData = "postManager";
 }
 
+@section head {
+    <link href="~/lib/tagify/tagify.css" rel="stylesheet" />
+}
+
 @section scripts {
+    <script src="~/lib/tagify/tagify.js"></script>
     <script type="module" src="~/js/app/admin.post.mjs"></script>
 }
 
 <div id="localizedStrings" style="display:none"
+     data-account="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value"
+     data-draft="@SharedLocalizer["Draft"]"
+     data-published="@SharedLocalizer["Published"]"
+     data-scheduled="@SharedLocalizer["Scheduled"]"
+     data-saved="@SharedLocalizer["Saved"]"
+     data-delete="@SharedLocalizer["Delete"]"
+     data-delete-view="@SharedLocalizer["Delete saved view?"]"
+     data-views-error="@SharedLocalizer["Saved views are unavailable."]"
      data-yes="@SharedLocalizer["Yes"]"
      data-no="@SharedLocalizer["No"]"
      data-selected-count="@SharedLocalizer["Selected ({0})"]"
@@ -38,6 +51,9 @@
                        aria-keyshortcuts="/" x-ref="search" x-model="searchText" x-on:input="queueSearch($event)" x-on:keydown.enter="if (!$event.isComposing) search()" />
                 <kbd x-show="!searchText" aria-hidden="true">/</kbd>
             </div>
+            <button class="btn btn-sm btn-outline-secondary" x-ref="findButton" x-on:click="openFinder()" aria-keyshortcuts="Control+k">
+                <i class="bi-command"></i> @SharedLocalizer["Quick Open"] <small class="ms-1">Ctrl+K</small>
+            </button>
             <div class="admin-toolbar-group ms-auto">
                 <span class="text-muted small me-2" x-cloak x-text="rangeLabel"></span>
                 <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="openFilter()">
@@ -55,6 +71,30 @@
                     <option value="standard">@SharedLocalizer["Standard"]</option>
                     <option value="compact">@SharedLocalizer["Compact"]</option>
                 </select>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                            x-ref="viewsButton" aria-expanded="false" aria-label="@SharedLocalizer["Saved views"]" title="@SharedLocalizer["Saved views"]">
+                        <i class="bi-bookmarks"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end p-2 post-views">
+                        <h6 class="dropdown-header">@SharedLocalizer["Saved views"]</h6>
+                        <template x-for="view in savedViews" :key="view.name">
+                            <div class="d-flex">
+                                <button class="dropdown-item text-truncate" x-on:click="applyView(view)" x-text="view.name"></button>
+                                <button class="btn btn-sm text-danger" x-on:click="deleteView(view)" aria-label="@SharedLocalizer["Delete"]"><i class="bi-trash"></i></button>
+                            </div>
+                        </template>
+                        <hr class="dropdown-divider" />
+                        <div class="input-group input-group-sm">
+                            <input class="form-control" x-model="viewName" maxlength="60" placeholder="@SharedLocalizer["View name"]"
+                                   aria-label="@SharedLocalizer["View name"]" x-on:keydown.enter.prevent="saveView()" />
+                            <button class="btn btn-accent" x-on:click="saveView()" :disabled="!viewName.trim() || savedViews.some(v => v.name === viewName.trim())">@SharedLocalizer["Save view"]</button>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" :aria-pressed="!!previewPost" :class="{ active: previewPost }"
+                        :disabled="!hasPosts || isLoading" x-on:click="previewPost ? closePreview() : preview(posts[0])"
+                        aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
                 @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))
                 {
                     <div class="dropdown">
@@ -95,75 +135,118 @@
 
 @Html.AntiForgeryToken()
 
-<div class="admin-panel p-0" :data-density="density" :aria-busy="isLoading">
-    <div x-show="isLoading" class="p-4 text-muted" role="status">
-        <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading posts..."]
-    </div>
-    <div x-show="!isLoading && !hasPosts" class="p-4" x-cloak>
-        <partial name="_NoPosts" />
-        <div class="text-center" x-show="titleFilter || activeFilterCount">
-            <button class="btn btn-link" x-on:click="clearFilter()">@SharedLocalizer["Clear all"]</button>
+<div class="post-workspace" :class="{ 'with-preview': previewPost }" :style="{ '--preview-width': previewWidth + '%' }"
+     x-on:keydown.arrow-down="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(1) }"
+     x-on:keydown.arrow-up="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(-1) }">
+    <div class="admin-panel p-0" :data-density="density" :aria-busy="isLoading">
+        <div x-show="isLoading" class="p-4 text-muted" role="status">
+            <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading posts..."]
         </div>
-    </div>
-    <div x-show="!isLoading && hasPosts" x-cloak>
-        <div class="post-row post-heading text-muted">
-            <input type="checkbox" class="form-check-input m-0" aria-label="@SharedLocalizer["Select all posts on this page"]"
-                   :checked="selected.length === posts.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < posts.length"
-                   x-on:change="selected = $event.target.checked ? posts.map(post => post.id) : []" />
-            <span>@SharedLocalizer["Title"]</span>
-            <span>@SharedLocalizer["Published"]</span>
-            <span class="text-end">@SharedLocalizer["Actions"]</span>
+        <div x-show="!isLoading && !hasPosts" class="p-4" x-cloak>
+            <partial name="_NoPosts" />
+            <div class="text-center" x-show="titleFilter || activeFilterCount">
+                <button class="btn btn-link" x-on:click="clearFilter()">@SharedLocalizer["Clear all"]</button>
+            </div>
         </div>
-        <template x-for="post in posts" :key="post.id">
-            <article class="post-row" :id="'post-' + post.id" x-data="{ expanded: false }" :class="{ 'is-selected': selected.includes(post.id) }">
-                <input type="checkbox" class="form-check-input m-0" :aria-label="post.title" :value="post.id" x-model="selected" />
-                <div class="admin-list-content">
-                    <i x-show="post.isFeatured" class="bi-star-fill text-warning me-1" role="img" aria-label="@SharedLocalizer["Featured"]"></i>
-                    <a class="post-title" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id" x-text="post.title"></a>
-                    <span x-show="post.isOutdated" class="badge text-bg-secondary ms-2">@SharedLocalizer["Outdated"]</span>
-                    <div class="post-metadata small text-muted mt-1" x-show="density !== 'compact'">
-                        <span class="text-truncate" x-show="post.categories.length" :title="post.categoriesLabel">
-                            <i class="bi-folder2 me-1" role="img" aria-label="@SharedLocalizer["Categories"]"></i><span x-text="post.categoriesLabel"></span>
-                        </span>
-                        <span class="text-truncate" x-show="post.tags.length" :title="post.tagsLabel">
-                            <i class="bi-tag me-1" role="img" aria-label="@SharedLocalizer["Tags"]"></i><span x-text="post.tags.slice(0, 3).join(' · ')"></span>
-                        </span>
-                        <span x-show="post.tags.length > 3" :title="post.tagsLabel" x-text="'+' + (post.tags.length - 3)"></span>
-                        <span class="text-truncate" x-show="!post.categories.length && !post.tags.length" x-text="post.slug"></span>
-                    </div>
-                </div>
-                <time class="text-muted" :datetime="post.pubDateUtc" :title="post.timestamp" x-text="post.date"></time>
-                <div class="d-flex align-items-center justify-content-end gap-1">
-                    <a class="btn btn-sm" :href="getPostUrl(post)" target="_blank" rel="noopener"
-                       title="@SharedLocalizer["Open in new tab"]" aria-label="@SharedLocalizer["Open in new tab"]">
-                        <i class="bi-box-arrow-up-right"></i>
-                    </a>
-                    <button class="btn btn-sm" x-on:click="copyUrl(post)" title="@SharedLocalizer["Copy URL"]" aria-label="@SharedLocalizer["Copy URL"]">
-                        <i class="bi-copy"></i>
-                    </button>
-                    <div class="dropdown">
-                        <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]">
-                            <i class="bi-three-dots"></i>
-                        </button>
-                        <div class="dropdown-menu dropdown-menu-end">
-                            <a class="dropdown-item" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id">
-                                <i class="bi-pen me-2"></i>@SharedLocalizer["Edit"]
-                            </a>
-                            <hr class="dropdown-divider" />
-                            <button class="dropdown-item text-danger" x-on:click="deletePost(post)">
-                                <i class="bi-trash me-2"></i>@SharedLocalizer["Move to Recycle Bin"]
-                            </button>
+        <div x-show="!isLoading && hasPosts" x-cloak>
+            <div class="post-row post-heading text-muted">
+                <input type="checkbox" class="form-check-input m-0" aria-label="@SharedLocalizer["Select all posts on this page"]"
+                       :checked="selected.length === posts.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < posts.length"
+                       x-on:change="selected = $event.target.checked ? posts.map(post => post.id) : []" />
+                <span>@SharedLocalizer["Title"]</span>
+                <span>@SharedLocalizer["Published"]</span>
+                <span class="text-end">@SharedLocalizer["Actions"]</span>
+            </div>
+            <template x-for="post in posts" :key="post.id">
+                <article class="post-row" :id="'post-' + post.id" x-data="{ expanded: false }" :class="{ 'is-selected': selected.includes(post.id), 'is-previewed': previewPost?.id === post.id }">
+                    <input type="checkbox" class="form-check-input m-0" :aria-label="post.title" :value="post.id" x-model="selected" />
+                    <div class="admin-list-content">
+                        <i x-show="post.isFeatured" class="bi-star-fill text-warning me-1" role="img" aria-label="@SharedLocalizer["Featured"]"></i>
+                        <a class="post-title" :title="post.slug" x-on:click="if (previewPost && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); preview(post) } else rememberPosition()" :href="'/admin/post/edit/' + post.id" x-text="post.title"></a>
+                        <span x-show="post.isOutdated" class="badge text-bg-secondary ms-2">@SharedLocalizer["Outdated"]</span>
+                        <div class="post-metadata small text-muted mt-1" x-show="density !== 'compact'">
+                            <span class="text-truncate" x-show="post.categories.length" :title="post.categoriesLabel">
+                                <i class="bi-folder2 me-1" role="img" aria-label="@SharedLocalizer["Categories"]"></i><span x-text="post.categoriesLabel"></span>
+                            </span>
+                            <span class="text-truncate" x-show="post.tags.length" :title="post.tagsLabel">
+                                <i class="bi-tag me-1" role="img" aria-label="@SharedLocalizer["Tags"]"></i><span x-text="post.tags.slice(0, 3).join(' · ')"></span>
+                            </span>
+                            <span x-show="post.tags.length > 3" :title="post.tagsLabel" x-text="'+' + (post.tags.length - 3)"></span>
+                            <span class="text-truncate" x-show="!post.categories.length && !post.tags.length" x-text="post.slug"></span>
                         </div>
                     </div>
-                </div>
-                <button class="btn btn-sm post-toggle" x-show="post.contentAbstract && density !== 'comfortable'" x-on:click="expanded = !expanded"
-                        :aria-expanded="expanded" :aria-controls="'abstract-' + post.id" title="@SharedLocalizer["Abstract"]" aria-label="@SharedLocalizer["Abstract"]">
-                    <i :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
-                </button>
-                <p class="post-abstract" x-show="expanded || (density === 'comfortable' && post.contentAbstract)" :id="'abstract-' + post.id" x-text="post.contentAbstract"></p>
-            </article>
-        </template>
+                    <time class="text-muted" :datetime="post.pubDateUtc" :title="post.timestamp" x-text="post.date"></time>
+                    <div class="d-flex align-items-center justify-content-end gap-1">
+                        <button class="btn btn-sm" x-on:click="openQuickEdit(post)" title="@SharedLocalizer["Quick edit"]" aria-label="@SharedLocalizer["Quick edit"]">
+                            <i class="bi-sliders"></i>
+                        </button>
+                        <a class="btn btn-sm" :href="getPostUrl(post)" target="_blank" rel="noopener"
+                           title="@SharedLocalizer["Open in new tab"]" aria-label="@SharedLocalizer["Open in new tab"]">
+                            <i class="bi-box-arrow-up-right"></i>
+                        </a>
+                        <button class="btn btn-sm" x-on:click="copyUrl(post)" title="@SharedLocalizer["Copy URL"]" aria-label="@SharedLocalizer["Copy URL"]">
+                            <i class="bi-copy"></i>
+                        </button>
+                        <div class="dropdown">
+                            <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]">
+                                <i class="bi-three-dots"></i>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end">
+                                <a class="dropdown-item" x-on:click="rememberPosition()" :href="'/admin/post/edit/' + post.id">
+                                    <i class="bi-pen me-2"></i>@SharedLocalizer["Edit"]
+                                </a>
+                                <button class="dropdown-item" x-on:click="preview(post)">
+                                    <i class="bi-layout-split me-2"></i>@SharedLocalizer["Preview"]
+                                </button>
+                                <hr class="dropdown-divider" />
+                                <button class="dropdown-item text-danger" x-on:click="deletePost(post)">
+                                    <i class="bi-trash me-2"></i>@SharedLocalizer["Move to Recycle Bin"]
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-sm post-toggle" x-show="post.contentAbstract && density !== 'comfortable'" x-on:click="expanded = !expanded"
+                            :aria-expanded="expanded" :aria-controls="'abstract-' + post.id" title="@SharedLocalizer["Abstract"]" aria-label="@SharedLocalizer["Abstract"]">
+                        <i :class="expanded ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+                    </button>
+                    <p class="post-abstract" x-show="expanded || (density === 'comfortable' && post.contentAbstract)" :id="'abstract-' + post.id" x-text="post.contentAbstract"></p>
+                </article>
+            </template>
+        </div>
     </div>
+
+    <div class="preview-resizer" x-cloak x-show="previewPost" role="separator" aria-orientation="vertical"
+         tabindex="0" :aria-valuenow="previewWidth" aria-valuemin="38" aria-valuemax="60" aria-label="@SharedLocalizer["Preview"]"
+         x-on:pointerdown="startResize($event)" x-on:keydown.left.prevent="previewWidth = Math.min(60, previewWidth + 2)"
+         x-on:keydown.right.prevent="previewWidth = Math.max(38, previewWidth - 2)"></div>
+    <aside class="post-preview border rounded bg-body" x-cloak x-show="previewPost" aria-label="@SharedLocalizer["Preview"]">
+        <div class="p-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(-1)" :disabled="previewPost?.id === posts[0]?.id" aria-label="@SharedLocalizer["Previous post"]"><i class="bi-chevron-up"></i></button>
+                <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(1)" :disabled="previewPost?.id === posts.at(-1)?.id" aria-label="@SharedLocalizer["Next post"]"><i class="bi-chevron-down"></i></button>
+                <a class="btn btn-sm btn-accent" :href="'/admin/post/edit/' + previewPost?.id" x-on:click="rememberPosition()">@SharedLocalizer["Edit"]</a>
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="openQuickEdit(previewPost)">@SharedLocalizer["Quick edit"]</button>
+                <a class="btn btn-sm" :href="previewPost ? getPostUrl(previewPost) : '#'" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
+                <button class="btn btn-sm" x-on:click="copyUrl(previewPost)" aria-label="@SharedLocalizer["Copy URL"]"><i class="bi-copy"></i></button>
+                <button class="btn-close ms-auto" x-on:click="closePreview()" aria-label="@SharedLocalizer["Close"]"></button>
+            </div>
+            <h5 class="text-break" x-text="previewPost?.title"></h5>
+            <div class="small text-muted text-break">
+                @SharedLocalizer["Published"] <span x-text="previewPost?.date"></span>
+                <span x-show="previewPost?.updated"> · @SharedLocalizer["Last Updated"] <span x-text="previewPost?.updated"></span></span>
+                <div x-text="[previewPost?.categoriesLabel, previewPost?.tagsLabel].filter(Boolean).join(' · ')"></div>
+            </div>
+            <details class="small mt-2" x-show="previewPost?.contentAbstract">
+                <summary>@SharedLocalizer["Abstract"]</summary>
+                <p class="text-break mb-0" x-text="previewPost?.contentAbstract"></p>
+            </details>
+        </div>
+        <span class="p-3 text-muted" x-show="!previewHtml && !previewError">@SharedLocalizer["Updating preview..."]</span>
+        <button class="btn btn-link" x-show="previewError" x-on:click="preview(previewPost)">@SharedLocalizer["Refresh preview"]</button>
+        <template x-if="previewHtml">
+            <iframe sandbox="" class="flex-grow-1 w-100 border-0" title="@SharedLocalizer["Preview"]" :srcdoc="previewHtml"></iframe>
+        </template>
+    </aside>
 </div>
 
 <!-- Filter Offcanvas -->
@@ -310,3 +393,6 @@
         </div>
     </div>
 </div>
+
+<partial name="_PostQuickOpen" />
+<partial name="_PostQuickEdit" />

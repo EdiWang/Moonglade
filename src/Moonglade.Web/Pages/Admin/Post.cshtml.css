@@ -30,7 +30,7 @@
 
 .post-row {
     display: grid;
-    grid-template-columns: 1rem 2rem minmax(0, 1fr) 10rem 7.5rem;
+    grid-template-columns: 1rem 2rem minmax(0, 1fr) 9rem 9.5rem;
     align-items: center;
     column-gap: .75rem;
     padding: .75rem 1rem;
@@ -114,4 +114,53 @@ article.post-row:focus-within {
     max-height: 16rem;
     overflow: auto;
     overflow-wrap: anywhere;
+}
+
+.post-views {
+    width: 20rem;
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.with-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem var(--preview-width);
+    align-items: start;
+}
+
+.with-preview .post-row {
+    grid-template-columns: 1rem 1.75rem minmax(0, 1fr) 2rem;
+    gap: .375rem;
+    padding-inline: .75rem;
+}
+
+.with-preview .post-row time,
+.with-preview .post-heading span:nth-child(3),
+.with-preview .post-heading span:last-child,
+.with-preview .post-row .d-flex > .btn {
+    display: none;
+}
+
+.with-preview .post-row.is-previewed {
+    box-shadow: inset 3px 0 var(--accent-color1);
+    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+}
+
+.preview-resizer {
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.preview-resizer:hover {
+    background: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+}
+
+.post-preview {
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - 160px);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
 }

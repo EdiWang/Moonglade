@@ -1,0 +1,25 @@
+@model Moonglade.Data.Entities.PostEntity
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="@Model.ContentLanguageCode">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@Model.Title</title>
+    <link href="~/lib/twitter-bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/css/post.css" rel="stylesheet" />
+    <style>
+        body { overflow-wrap: anywhere; font-size: .95rem; }
+        img, video { max-width: 100%; height: auto; }
+        pre, table { display: block; overflow: auto; }
+    </style>
+</head>
+<body class="px-3">
+    <article class="post-content" inert>
+        <partial name="/Pages/_PostContentRender.cshtml" model="(Model.PostContent, Model.ContentType)" />
+    </article>
+</body>
+</html>

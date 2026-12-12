@@ -2867,4 +2867,14 @@
   <data name="Select all posts on this page" xml:space="preserve"><value>Alle Beiträge dieser Seite auswählen</value></data>
   <data name="Posts changed: {0}" xml:space="preserve"><value>Geänderte Beiträge: {0}</value></data>
   <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>Ein ausgewählter Beitrag, eine Kategorie oder ein Tag ist nicht mehr verfügbar. Bitte neu laden und erneut versuchen.</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>Schnell öffnen</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>Schnellbearbeitung</value></data>
+  <data name="Saved views" xml:space="preserve"><value>Gespeicherte Ansichten</value></data>
+  <data name="View name" xml:space="preserve"><value>Name der Ansicht</value></data>
+  <data name="Save view" xml:space="preserve"><value>Ansicht speichern</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>Gespeicherte Ansicht löschen?</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>Gespeicherte Ansichten sind nicht verfügbar.</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>Titel und Slugs durchsuchen</value></data>
+  <data name="Previous post" xml:space="preserve"><value>Vorheriger Beitrag</value></data>
+  <data name="Next post" xml:space="preserve"><value>Nächster Beitrag</value></data>
 </root>

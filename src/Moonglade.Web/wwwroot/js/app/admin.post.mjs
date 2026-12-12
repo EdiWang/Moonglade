@@ -5,6 +5,7 @@ import { success, error } from './toastService.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
+import { createPostTools } from './admin.post.tools.mjs';
 
 const sizeKey = 'admin.posts.pageSize';
 const densityKey = 'admin.posts.density';
@@ -21,6 +22,7 @@ const sizes = [10, 20, 50, 100];
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 Alpine.data('postManager', () => withPagination(20, {
+    ...createPostTools(),
     posts: [],
     totalPages: 0,
     isLoading: true,
@@ -45,6 +47,7 @@ Alpine.data('postManager', () => withPagination(20, {
     requestId: 0,
 
     init() {
+        this.initTools();
         const density = localStorage.getItem(densityKey);
         if (densities.includes(density)) this.density = density;
         this.loadOptions('category', 'categories');
@@ -53,11 +56,7 @@ Alpine.data('postManager', () => withPagination(20, {
             const savedSize = Number(localStorage.getItem(sizeKey));
             this.pageSize = sizes.includes(savedSize) ? savedSize : 20;
             const params = this.initPageFromUrl();
-            this.searchText = this.titleFilter = params.get('title') || '';
-            for (const key of Object.keys(emptyFilters)) {
-                this.filters[key] = params.get(key) || '';
-            }
-            this.sortDescending = params.get('sortDescending') === 'false' ? 'false' : 'true';
+            this.readFilters(params);
             this.loadData(history.state?.scrollTop ?? 0);
         };
         window.addEventListener('popstate', this.popStateHandler);
@@ -65,10 +64,19 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     destroy() {
+        this.destroyTools();
         window.removeEventListener('popstate', this.popStateHandler);
         clearTimeout(this.searchTimer);
         this.filterCanvas?.dispose();
         this.bulkDialog?.dispose();
+    },
+
+    readFilters(params) {
+        this.searchText = this.titleFilter = params.get('title') || '';
+        for (const key of Object.keys(emptyFilters)) {
+            this.filters[key] = params.get(key) || '';
+        }
+        this.sortDescending = params.get('sortDescending') === 'false' ? 'false' : 'true';
     },
 
     buildQuery(forApi = false) {
@@ -88,6 +96,8 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     async loadData(scrollTop = 0) {
+        const previewId = this.previewPost?.id;
+        this.closePreview();
         this.selected = [];
         const id = ++this.requestId;
         this.isLoading = true;
@@ -110,10 +120,14 @@ Alpine.data('postManager', () => withPagination(20, {
                     ...post,
                     categoriesLabel: post.categories.join(' · '),
                     tagsLabel: post.tags.join(' · '),
+                    updated: parseUtcDate(post.lastModifiedUtc)?.toLocaleDateString(),
                     date: date ? dateFormat.format(date) : '',
                     timestamp: date?.toLocaleString() ?? ''
                 };
             });
+            if (previewId && this.posts.length) {
+                this.preview(this.posts.find(p => p.id === previewId) ?? this.posts[0]);
+            }
         } catch (err) {
             if (id !== this.requestId) return;
             this.posts = [];
@@ -133,6 +147,12 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     focusSearch(event) {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey &&
+            !document.querySelector('.modal.show, .offcanvas.show')) {
+            event.preventDefault();
+            this.openFinder();
+            return;
+        }
         if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey ||
             event.target.closest('input, textarea, select, [contenteditable]') ||
             document.querySelector('.modal.show, .offcanvas.show')) return;

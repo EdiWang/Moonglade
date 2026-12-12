@@ -1,0 +1,39 @@
+<div class="offcanvas offcanvas-end" x-ref="quickEditor" tabindex="-1" aria-labelledby="quickEditTitle" data-bs-backdrop="static">
+    <div class="offcanvas-header">
+        <h5 id="quickEditTitle">@SharedLocalizer["Quick edit"]</h5>
+        <button class="btn-close" data-bs-dismiss="offcanvas" :disabled="saving" aria-label="@SharedLocalizer["Close"]"></button>
+    </div>
+    <div class="offcanvas-body">
+        <h6 class="mb-4 text-break" x-text="editPost?.title"></h6>
+        <span x-show="editLoading">@SharedLocalizer["Loading post data..."]</span>
+        <div x-show="editDraft">
+            <template x-if="editDraft">
+                <fieldset class="mb-3" :disabled="saving">
+                    <legend class="fs-6">@SharedLocalizer["Categories"]</legend>
+                    <div class="overflow-auto mb-4" style="max-height: 32vh">
+                        <template x-for="item in editCategories" :key="item.id">
+                            <label class="d-flex gap-2 py-1">
+                                <input class="form-check-input" type="checkbox" :value="item.id" x-model="editDraft.categoryIds" />
+                                <span x-text="item.displayName"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <label class="form-check form-switch">
+                        <input type="checkbox" role="switch" class="form-check-input" x-model="editDraft.featured" />
+                        @SharedLocalizer["Featured"]
+                    </label>
+                    <label class="form-check form-switch">
+                        <input type="checkbox" role="switch" class="form-check-input" x-model="editDraft.outdated" />
+                        @SharedLocalizer["Outdated"]
+                    </label>
+                </fieldset>
+            </template>
+            <label class="form-label" for="quickTags">@SharedLocalizer["Tags"]</label>
+            <input type="text" id="quickTags" x-ref="quickTags" placeholder="@SharedLocalizer["Tags"]" />
+        </div>
+    </div>
+    <div class="p-3 border-top d-flex gap-2">
+        <button class="btn btn-accent" :disabled="saving || !editDraft" x-on:click="saveQuickEdit()">@SharedLocalizer["Save"]</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="offcanvas" :disabled="saving">@SharedLocalizer["Cancel"]</button>
+    </div>
+</div>

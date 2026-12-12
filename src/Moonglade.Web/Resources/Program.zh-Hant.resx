@@ -2867,4 +2867,14 @@
   <data name="Select all posts on this page" xml:space="preserve"><value>全選本頁文章</value></data>
   <data name="Posts changed: {0}" xml:space="preserve"><value>已變更 {0} 篇文章</value></data>
   <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>所選文章、分類或標籤已無法使用，請重新整理後再試。</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>快速開啟</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>快速編輯</value></data>
+  <data name="Saved views" xml:space="preserve"><value>已儲存的檢視</value></data>
+  <data name="View name" xml:space="preserve"><value>檢視名稱</value></data>
+  <data name="Save view" xml:space="preserve"><value>儲存檢視</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>刪除已儲存的檢視？</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>無法存取已儲存的檢視。</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>搜尋標題或文章短名</value></data>
+  <data name="Previous post" xml:space="preserve"><value>上一篇文章</value></data>
+  <data name="Next post" xml:space="preserve"><value>下一篇文章</value></data>
 </root>

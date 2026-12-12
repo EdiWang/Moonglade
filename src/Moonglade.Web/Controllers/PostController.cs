@@ -1,5 +1,7 @@
 ﻿using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Moonglade.ActivityLog;
@@ -36,6 +38,43 @@ public class PostController(
             new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
 
         return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows, PostQueryExtensions.MaxPageIndex));
+    }
+
+    [HttpGet("quick-open")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct) =>
+        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search), ct));
+
+    [HttpPost("{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Preview([NotEmpty] Guid id, CancellationToken ct)
+    {
+        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
+        if (post is not { IsDeleted: false, PostStatus: PostStatus.Published }) return NotFound();
+
+        return new ViewResult
+        {
+            ViewName = "/Pages/Shared/_PostPreviewDocument.cshtml",
+            ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), ModelState) { Model = post },
+            ContentType = "text/html; charset=utf-8"
+        };
+    }
+
+    [HttpPatch("{id:guid}/metadata")]
+    [PostWriteConflict]
+    public async Task<IActionResult> QuickEdit([NotEmpty] Guid id, [FromBody] QuickPostChanges changes, CancellationToken ct)
+    {
+        var result = await CommandMediator.SendAsync(new QuickEditPostCommand(id, changes), ct);
+        if (result == QuickEditStatus.InvalidTags)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Please provide a valid tag name."]);
+        if (result == QuickEditStatus.Unavailable)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
+        if (result == QuickEditStatus.Updated)
+            await LogActivityAsync(ActivityEvents.PostUpdated, $"Post #{id}",
+                ActivityLogDetails.Create(("PostId", id)), targetId: id.ToString());
+
+        return NoContent();
     }
 
     [HttpPost("bulk")]

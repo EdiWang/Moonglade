@@ -2867,4 +2867,14 @@
   <data name="Select all posts on this page" xml:space="preserve"><value>このページのすべての投稿を選択</value></data>
   <data name="Posts changed: {0}" xml:space="preserve"><value>変更した投稿数：{0}</value></data>
   <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>選択した投稿、カテゴリーまたはタグは利用できません。更新してから再度お試しください。</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>クイックオープン</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>クイック編集</value></data>
+  <data name="Saved views" xml:space="preserve"><value>保存したビュー</value></data>
+  <data name="View name" xml:space="preserve"><value>ビュー名</value></data>
+  <data name="Save view" xml:space="preserve"><value>ビューを保存</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>保存したビューを削除しますか？</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>保存したビューを利用できません。</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>タイトルとスラッグを検索</value></data>
+  <data name="Previous post" xml:space="preserve"><value>前の投稿</value></data>
+  <data name="Next post" xml:space="preserve"><value>次の投稿</value></data>
 </root>

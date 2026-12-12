@@ -1,0 +1,32 @@
+<div class="modal fade" x-ref="finder" tabindex="-1" aria-labelledby="finderTitle">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="finderTitle">@SharedLocalizer["Quick Open"]</h5>
+                <button class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <input type="search" class="form-control" x-ref="findInput" x-model="quickSearch" maxlength="128"
+                       placeholder="@SharedLocalizer["Search titles and slugs"]" aria-label="@SharedLocalizer["Search titles and slugs"]"
+                       role="combobox" aria-expanded="true" aria-controls="postMatches" :aria-activedescendant="matches.length ? 'match-' + searchIndex : null"
+                       x-on:input="findPosts()" x-on:keydown.down.prevent="moveMatch(1)" x-on:keydown.up.prevent="moveMatch(-1)"
+                       x-on:keydown.enter="chooseMatch($event)" />
+                <div x-show="finding" class="p-3 text-muted">@SharedLocalizer["Loading posts..."]</div>
+                <div x-show="!finding && !matches.length" class="p-3 text-muted">@SharedLocalizer["No Posts"]</div>
+                <div class="list-group list-group-flush mt-2 overflow-auto" style="max-height: 50vh" x-ref="results" id="postMatches" role="listbox">
+                    <template x-for="(match, index) in matches" :key="match.id">
+                        <a class="list-group-item list-group-item-action rounded" role="option" :aria-selected="index === searchIndex"
+                           :id="'match-' + index" :class="{ active: index === searchIndex }" :href="'/admin/post/edit/' + match.id"
+                           x-on:click="rememberPosition()" tabindex="-1">
+                            <div class="fw-semibold" x-text="match.title"></div>
+                            <small x-text="match.label + ' · ' + match.date"></small>
+                        </a>
+                    </template>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-start small text-muted">
+                <kbd>↑ ↓</kbd> <kbd>Enter</kbd> @SharedLocalizer["Edit"] <kbd>Ctrl+Enter</kbd> @SharedLocalizer["Preview"] <kbd>Esc</kbd> @SharedLocalizer["Close"]
+            </div>
+        </div>
+    </div>
+</div>

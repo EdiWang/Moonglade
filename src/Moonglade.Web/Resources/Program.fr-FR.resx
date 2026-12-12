@@ -2916,4 +2916,14 @@
   <data name="Select all posts on this page" xml:space="preserve"><value>Sélectionner tous les articles de cette page</value></data>
   <data name="Posts changed: {0}" xml:space="preserve"><value>Articles modifiés : {0}</value></data>
   <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>Un article, une catégorie ou un tag sélectionné est indisponible. Actualisez la page et réessayez.</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>Ouverture rapide</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>Modification rapide</value></data>
+  <data name="Saved views" xml:space="preserve"><value>Vues enregistrées</value></data>
+  <data name="View name" xml:space="preserve"><value>Nom de la vue</value></data>
+  <data name="Save view" xml:space="preserve"><value>Enregistrer la vue</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>Supprimer la vue enregistrée ?</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>Les vues enregistrées sont indisponibles.</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>Rechercher dans les titres et les slugs</value></data>
+  <data name="Previous post" xml:space="preserve"><value>Article précédent</value></data>
+  <data name="Next post" xml:space="preserve"><value>Article suivant</value></data>
 </root>

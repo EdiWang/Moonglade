@@ -31,6 +31,74 @@ namespace Moonglade.Web.Tests.Controllers;
 public class PostControllerTests
 {
     [Fact]
+    public async Task PostTools_SearchAcrossStatusesAndEditOnlyPublishedMetadata()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var now = DateTime.UtcNow;
+        PostEntity Create(PostStatus status, string slug) => new()
+        {
+            Id = Guid.NewGuid(), Title = "Cloud", Slug = slug, PostStatus = status, CreateTimeUtc = now,
+            PubDateUtc = status == PostStatus.Published ? now : null, RouteLink = $"2026/1/1/{slug}",
+            ContentType = "markdown", PostContent = "**Original**"
+        };
+        var post = Create(PostStatus.Published, "storage");
+        var draft = Create(PostStatus.Draft, "draft-storage");
+        var deleted = Create(PostStatus.Published, "removed-storage");
+        deleted.IsDeleted = true;
+        db.Post.AddRange(post, draft, deleted, Create(PostStatus.Scheduled, "future-storage"), Create(PostStatus.Published, "other"));
+        db.Category.Add(new CategoryEntity { Id = 100, Slug = "cloud", DisplayName = "Cloud" });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "collaborator");
+        using var token = await client.GetAsync("/test/antiforgery", ct);
+        client.DefaultRequestHeaders.Add("Cookie", token.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
+
+        var matches = await client.GetFromJsonAsync<QuickOpenPost[]>("/api/post/quick-open?search=cloud%20STORAGE", ct);
+        Assert.Equal([PostStatus.Draft, PostStatus.Scheduled, PostStatus.Published], matches!.Select(m => m.Status).Order());
+        using var preview = await client.PostAsync($"/api/post/{post.Id}/preview", null, ct);
+        preview.EnsureSuccessStatusCode();
+        Assert.Equal("text/html", preview.Content.Headers.ContentType?.MediaType);
+        Assert.True(preview.Headers.CacheControl?.NoStore);
+        Assert.Contains("Original", await preview.Content.ReadAsStringAsync(ct));
+        using var excluded = await client.PostAsync($"/api/post/{deleted.Id}/preview", null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, excluded.StatusCode);
+
+        async Task Patch(Guid id, QuickPostChanges changes, HttpStatusCode expected)
+        {
+            using var response = await client.PatchAsJsonAsync($"/api/post/{id}/metadata", changes, ct);
+            Assert.Equal(expected, response.StatusCode);
+        }
+
+        await Patch(draft.Id, new(Featured: true), HttpStatusCode.Conflict);
+        await Patch(post.Id, new([999], ["New"]), HttpStatusCode.Conflict);
+        await Patch(post.Id, new(Tags: ["invalid!"]), HttpStatusCode.BadRequest);
+        Assert.Empty(await db.Tag.ToListAsync(ct));
+        await Patch(post.Id, new([100], ["Azure", "azure"], true, true), HttpStatusCode.NoContent);
+        await Patch(post.Id, new([100], ["Azure"], true, true), HttpStatusCode.NoContent);
+        await Patch(post.Id, new(Featured: false), HttpStatusCode.NoContent);
+        var saved = await db.Post.AsNoTracking().Include(p => p.Tags).Include(p => p.PostCategory).SingleAsync(p => p.Id == post.Id, ct);
+        Assert.Equal("azure", Assert.Single(saved.Tags).NormalizedName);
+        Assert.Equal(100, Assert.Single(saved.PostCategory).CategoryId);
+        Assert.True(saved.IsOutdated);
+        Assert.False(saved.IsFeatured);
+        Assert.Equal(post.PostContent, saved.PostContent);
+        Assert.Equal(post.RouteLink, saved.RouteLink);
+        Assert.Equal(post.PubDateUtc, saved.PubDateUtc);
+        Assert.Equal(2, await db.ActivityLog.CountAsync(ct));
+        await Patch(post.Id, new([], []), HttpStatusCode.NoContent);
+        Assert.Empty(await db.PostCategory.ToListAsync(ct));
+        Assert.Empty(await db.PostTag.ToListAsync(ct));
+        Assert.Single(await db.Tag.ToListAsync(ct));
+    }
+
+    [Fact]
     public async Task BulkPost_ValidatesTargetsAndLogsOnlyChangedPublishedPosts()
     {
         var ct = TestContext.Current.CancellationToken;
