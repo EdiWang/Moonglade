@@ -2794,4 +2794,64 @@
   <data name="No matching posts with recorded views in this period." xml:space="preserve">
     <value>Keine passenden Beiträge mit Aufrufen in diesem Zeitraum.</value>
   </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>Alle Erwähnungen</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>Nach Website</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>Nach Beitrag</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>Verlinkter Beitrag</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>Quellwebsite</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>Empfangen</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>Zuletzt empfangen</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>Erwähnungen suchen</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>Keine passenden Erwähnungen</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>Websites</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>Diese Seite auswählen</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>Auswahl aufheben</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>Weitere Aktionen</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>Details zur Erwähnung</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>Neueste zuerst</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>Meiste Erwähnungen</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>IP der Anfrage</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>Quell-URL</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>URL konnte nicht kopiert werden</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>Alle {0} Erwähnungen löschen, auch die außerhalb dieser Ansicht?</value>
+  </data>
 </root>

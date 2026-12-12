@@ -1,5 +1,4 @@
 ﻿@page "/admin/mention"
-@using Moonglade.Webmention
 @{
     ViewBag.Title = "Mentions";
     ViewBag.XData = "mentionManager";
@@ -8,111 +7,183 @@
 @Html.AntiForgeryToken()
 
 @section scripts{
-    <script type="module" src="~/js/app/admin.mention.mjs"></script>
+    <script type="module" src="~/js/app/admin.mention.mjs" asp-append-version="true"></script>
 }
 
-<div id="localizedStrings" style="display:none"
+<div id="localizedStrings" hidden
+     data-root="@Url.Content("~/")"
      data-mention-deleted="@SharedLocalizer["Mention deleted"]"
      data-mentions-deleted="@SharedLocalizer["{0} mentions deleted"]"
      data-mentions-cleared="@SharedLocalizer["Mention logs are cleared"]"
      data-confirm-delete-mention="@SharedLocalizer["Delete this mention?"]"
      data-confirm-delete-mentions="@SharedLocalizer["Delete {0} mentions?"]"
-     data-confirm-clear-all="@SharedLocalizer["Are you sure you want to clear all mentions?"]">
-</div>
+     data-confirm-clear-all="@SharedLocalizer["Delete all {0} mentions, including those outside this view?"]"
+     data-details="@SharedLocalizer["Mention details"]"
+     data-copied="@SharedLocalizer["URL copied"]"
+     data-copy-error="@SharedLocalizer["Could not copy URL"]"
+     data-domain="@SharedLocalizer["Domain"]"
+     data-source-title="@SharedLocalizer["Source Title"]"
+     data-target-post-title="@SharedLocalizer["Target Post Title"]"
+     data-start-date="@SharedLocalizer["Start Date"]"
+     data-end-date="@SharedLocalizer["End Date"]"></div>
 
-@section admintoolbar{
-    <div class="admin-toolbar admin-toolbar-row">
-        <div class="admin-toolbar-group">
-            <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="clearAllMentions()">
-                <i class="bi-trash" aria-hidden="true"></i>
-                @SharedLocalizer["Clear all"]
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-accent"
-                    :class="{ 'active': isMultiSelectEnabled }"
-                    :aria-pressed="isMultiSelectEnabled"
-                    x-on:click="toggleMultiSelect()">
-                <i class="bi-list-check" aria-hidden="true"></i>
-                @SharedLocalizer["Multi-select"]
-            </button>
-            <button type="button" class="btn btn-sm" disabled
-                    :class="selectedIds.length > 0 ? 'btn-danger' : 'btn-outline-danger'"
-                    x-on:click="deleteSelectedMentions()"
-                    :disabled="isLoading || selectedIds.length === 0">
-                <i class="bi-trash" aria-hidden="true"></i>
-                @SharedLocalizer["Delete selected"]
-                <span x-text="selectedIds.length > 0 ? `(${selectedIds.length})` : ''"></span>
-            </button>
-        </div>
-        <div class="admin-toolbar-group ms-auto">
-            <div class="text-muted admin-toolbar-text">
-                <span x-text="mentionCount"></span> @SharedLocalizer["item(s)"]
+@section admintoolbar {
+    <div class="admin-toolbar" x-cloak>
+        <div class="admin-toolbar-row justify-content-between">
+            <div class="mention-views" role="group" aria-label="@SharedLocalizer["Mentions"]">
+                <button type="button" :aria-pressed="view === 'all'" x-on:click="switchView('all')">
+                    <i class="bi-list-ul"></i> @SharedLocalizer["All mentions"]
+                </button>
+                <button type="button" :aria-pressed="view === 'post'" x-on:click="switchView('post')">
+                    <i class="bi-file-earmark-text"></i> @SharedLocalizer["By post"]
+                </button>
+                <button type="button" :aria-pressed="view === 'website'" x-on:click="switchView('website')">
+                    <i class="bi-globe2"></i> @SharedLocalizer["By website"]
+                </button>
             </div>
-            <button type="button" x-on:click="openFilter()" class="btn btn-sm btn-outline-accent">
-                <i class="bi-funnel" aria-hidden="true"></i>
-                @SharedLocalizer["Filter"]
-                <span x-show="activeFilterCount > 0" class="badge bg-danger ms-1" x-text="activeFilterCount"></span>
-            </button>
-        </div>
-    </div>
-}
-
-<div x-show="isLoading"
-     class="text-muted mb-3"
-     :class="{ 'd-flex align-items-center': isLoading }">
-    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-    <span>@SharedLocalizer["Loading mentions..."]</span>
-</div>
-
-<div x-show="!isLoading && !hasMentions" class="alert alert-info mb-0">
-    @SharedLocalizer["No mentions yet."]
-</div>
-
-<div x-show="!isLoading && hasMentions" class="mentions-container row row-cols-1 admin-card-grid" style="--bs-gutter-y: 5px;">
-    <template x-for="item in mentions" :key="item.id">
-        <div class="col">
-            <div class="mention-item-entry card admin-card"
-                 :class="{ 'is-selected': selectedIds.includes(item.id) }"
-                 x-on:click="toggleMentionSelection(item.id)">
-                <div class="card-body">
-                    <div :id="`mention-box-${item.id}`" class="mention-item row">
-                        <div class="col-auto d-flex align-items-center" x-show.important="isMultiSelectEnabled">
-                            <input type="checkbox"
-                                   class="form-check-input"
-                                   :aria-label="item.sourceTitle || item.sourceUrl"
-                                   :checked="selectedIds.includes(item.id)"
-                                   x-on:click.stop="toggleMentionSelection(item.id)">
-                        </div>
-                        <div class="col admin-list-content">
-                            <div>
-                                <button type="button" class="border-0 bg-transparent p-0 text-start text-body fw-bold"
-                                        :aria-pressed="selectedIds.includes(item.id)"
-                                        x-text="item.sourceTitle || item.sourceUrl"></button>
-                                <a class="ms-1" :href="item.sourceUrl" target="_blank" rel="noopener"
-                                   :aria-label="item.sourceTitle || item.sourceUrl" :title="item.sourceUrl" x-on:click.stop>
-                                    <i class="bi-box-arrow-up-right" aria-hidden="true"></i>
-                                </a>
-                            </div>
-
-                            <div>
-                                <i class="bi-link"></i>
-                                <span x-text="item.targetPostTitle"></span>
-                            </div>
-
-                            <div class="text-muted">
-                                <span x-text="item.domain"></span>,
-                                <span x-text="item.sourceIp"></span>,
-                                <time :data-utc-label="item.pingTimeUtc" x-text="formatTime(item.pingTimeUtc)"></time>
-                            </div>
-                        </div>
+            <div class="admin-toolbar-group">
+                <span class="text-muted me-2" aria-live="polite" x-show="!isLoading && !failed">
+                    <span x-text="totalRows"></span> @SharedLocalizer["item(s)"]
+                </span>
+                <form class="position-relative" x-on:submit.prevent="searchNow()">
+                    <i class="bi-search position-absolute start-0 top-50 translate-middle-y ms-3 text-muted"></i>
+                    <input type="search" class="mention-search form-control form-control-sm ps-5" maxlength="256"
+                           placeholder="@SharedLocalizer["Search mentions"]" aria-label="@SharedLocalizer["Search mentions"]"
+                           x-model="term" x-on:input.debounce.350ms="searchNow()" />
+                </form>
+                <select class="form-select form-select-sm w-auto" x-show="grouped" x-model="groupSort"
+                        aria-label="@SharedLocalizer["Sort By"]" x-on:change="refresh()">
+                    <option value="latest">@SharedLocalizer["Most recent"]</option>
+                    <option value="count">@SharedLocalizer["Most mentions"]</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="openFilter()">
+                    <i class="bi-funnel"></i> @SharedLocalizer["Filter"]
+                </button>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"
+                            aria-expanded="false" aria-label="@SharedLocalizer["More actions"]"><i class="bi-three-dots"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end">
+                        <button class="dropdown-item text-danger" type="button" x-on:click="clearAll()" :disabled="busy">
+                            <i class="bi-trash"></i> @SharedLocalizer["Clear all"]
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
-    </template>
+        <div class="admin-toolbar-group mt-2" x-show="group || chips.length || selected.length">
+            <button type="button" x-show="group" class="btn btn-sm btn-outline-accent mention-chip text-truncate" x-on:click="back()">
+                <i class="bi-arrow-left"></i> @SharedLocalizer["Back"] · <span x-text="group?.name"></span>
+            </button>
+            <template x-for="chip in chips" :key="chip.key">
+                <button type="button" class="btn btn-sm btn-light mention-chip text-truncate" x-on:click="removeFilter(chip.key)">
+                    <span x-text="chip.label"></span> <i class="bi-x-lg"></i>
+                </button>
+            </template>
+            <button type="button" class="btn btn-sm btn-link" x-show="chips.length" x-on:click="resetFilters()">@SharedLocalizer["Clear"]</button>
+            <div class="admin-toolbar-group ms-auto" x-show="selected.length">
+                <button type="button" class="btn btn-sm btn-outline-danger" :disabled="busy" x-on:click="remove(selected)">
+                    <i class="bi-trash"></i> @SharedLocalizer["Delete selected"] (<span x-text="selected.length"></span>)
+                </button>
+                <button type="button" class="btn btn-sm btn-light" x-on:click="clearSelection()">@SharedLocalizer["Deselect all"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div x-cloak class="mention-panel" :aria-busy="isLoading">
+    <div class="p-4 text-center text-muted" role="status" x-show="isLoading">
+        <span class="spinner-border spinner-border-sm"></span> @SharedLocalizer["Loading mentions..."]
+    </div>
+    <div class="p-4 text-center" x-show="failed">
+        <button type="button" class="btn btn-outline-accent" x-on:click="loadData()">@SharedLocalizer["Retry"]</button>
+    </div>
+    <div class="p-5 text-center text-muted" x-show="!failed && !isLoading && !totalRows">
+        <i class="bi-inbox fs-2 d-block mb-2"></i>
+        <span x-show="!filtered">@SharedLocalizer["No mentions yet."]</span>
+        <span x-show="filtered">@SharedLocalizer["No matching mentions"]</span>
+    </div>
+    <table class="table table-hover align-middle mb-0" x-show="!grouped && rows.length">
+        <thead>
+            <tr>
+                <th class="check-col"><input type="checkbox" class="form-check-input" aria-label="@SharedLocalizer["Select this page"]"
+                    :checked="rows.length > 0 && selected.length === rows.length" x-effect="$el.indeterminate = selected.length > 0 && selected.length < rows.length"
+                    x-on:change="selectPage($event.target.checked)" /></th>
+                <th>@SharedLocalizer["Source website"]</th>
+                <th class="arrow-col"></th>
+                <th>@SharedLocalizer["Referenced post"]</th>
+                <th class="time-col" :aria-sort="timeSort">
+                    <button type="button" class="btn btn-sm p-0 fw-semibold" x-on:click="sortTime()">
+                        @SharedLocalizer["Received"] <i :class="timeIcon"></i>
+                    </button>
+                </th>
+                <th class="action-col"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <template x-for="(item, index) in rows" :key="item.id">
+                <tr :class="{ 'table-active': selected.includes(item.id) }" x-on:click="showDetails(item, $el)">
+                    <td class="check-col" x-on:click.stop>
+                        <input class="form-check-input" type="checkbox" :aria-label="item.title"
+                               :checked="selected.includes(item.id)" x-on:click="select(index, $event)" />
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="mention-avatar" :class="item.color" aria-hidden="true" x-text="item.initial"></span>
+                            <div class="overflow-hidden">
+                                <button type="button" class="mention-domain text-truncate" x-on:click.stop="filterSite(item.domain)"
+                                        :title="item.domain" x-text="item.domain"></button>
+                                <a class="d-flex align-items-center gap-1" :href="item.link" :title="item.title" target="_blank"
+                                   rel="noopener noreferrer" x-on:click.stop>
+                                    <span class="text-truncate" x-text="item.title"></span><i class="bi-box-arrow-up-right small"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-muted"><i class="bi-arrow-right"></i></td>
+                    <td>
+                        <a class="mention-post" :class="{ 'text-muted': !item.post }" :href="item.post" :title="item.targetPostTitle" x-on:click="item.post && $event.stopPropagation()"
+                           target="_blank" rel="noopener" x-text="item.targetPostTitle"></a>
+                    </td>
+                    <td :title="formatTime(item.pingTimeUtc)">
+                        <time :datetime="item.pingTimeUtc" x-text="item.date"></time>
+                        <small class="d-block text-muted" x-text="item.time"></small>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-light" type="button" :aria-label="item.domain + ' · ' + detailsLabel"
+                                title="@SharedLocalizer["Mention details"]" x-on:click.stop="showDetails(item, $el)">
+                            <i class="bi-layout-sidebar-reverse"></i>
+                        </button>
+                    </td>
+                </tr>
+            </template>
+        </tbody>
+    </table>
+    <table class="table table-hover align-middle mb-0" x-show="grouped && groups.length">
+        <thead>
+            <tr>
+                <th><span x-show="view === 'post'">@SharedLocalizer["Referenced post"]</span><span x-show="view === 'website'">@SharedLocalizer["Source website"]</span></th>
+                <th class="count-col">@SharedLocalizer["Mentions"]</th>
+                <th class="count-col"><span x-show="view === 'post'">@SharedLocalizer["Websites"]</span><span x-show="view === 'website'">@SharedLocalizer["Posts"]</span></th>
+                <th class="latest-col">@SharedLocalizer["Last received"]</th>
+                <th class="action-col"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <template x-for="item in groups" :key="item.postId || item.name">
+                <tr x-on:click="drill(item)">
+                    <td><button type="button" class="mention-domain text-truncate" x-text="item.name" :title="item.name"></button></td>
+                    <td><strong x-text="item.count"></strong></td>
+                    <td x-text="item.relatedCount"></td>
+                    <td x-text="formatTime(item.latestUtc)"></td>
+                    <td><i class="bi-chevron-right"></i></td>
+                </tr>
+            </template>
+        </tbody>
+    </table>
 </div>
 
-<div x-show.important="hasMentions" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-    <nav x-show="totalPages > 1" aria-label="Page navigation">
+<div x-show.important="totalRows > 0" class="admin-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+    <nav x-show="totalPages > 1" aria-label="@SharedLocalizer["Page navigation"]">
         <ul class="pagination pagination-sm mb-0">
             <li class="page-item" :class="{ 'disabled': currentPage === 1 }">
                 <a class="page-link" href="#" x-on:click.prevent="goToPage(1)">
@@ -157,51 +228,87 @@
     </div>
 </div>
 
+<div class="offcanvas offcanvas-end mention-details" tabindex="-1" x-ref="details" aria-labelledby="detailsTitle">
+    <div class="offcanvas-header border-bottom">
+        <h5 id="detailsTitle">@SharedLocalizer["Mention details"]</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
+    </div>
+    <template x-if="detail">
+        <div class="offcanvas-body text-break">
+            <div class="text-muted mb-2" x-text="detail.domain"></div>
+            <h5 x-text="detail.title"></h5>
+            <a :href="detail.link" target="_blank" rel="noopener noreferrer" x-text="detail.sourceUrl"></a>
+            <div class="mt-3">
+                <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="copyUrl()">
+                    <i class="bi-copy"></i> @SharedLocalizer["Copy URL"]
+                </button>
+            </div>
+            <hr class="my-4" />
+            <dl>
+                <dt>@SharedLocalizer["Referenced post"]</dt>
+                <dd><a :href="detail.post" target="_blank" rel="noopener" x-text="detail.targetPostTitle"></a>
+                    <small class="text-muted" x-show="!detail.post"> · @SharedLocalizer["Article unavailable"]</small>
+                </dd>
+                <dt>@SharedLocalizer["Received"]</dt>
+                <dd x-text="formatTime(detail.pingTimeUtc)"></dd>
+                <dt>@SharedLocalizer["Request IP"]</dt>
+                <dd x-text="detail.sourceIp"></dd>
+            </dl>
+            <button type="button" class="btn btn-sm btn-outline-danger" :disabled="busy" x-on:click="deleteDetail()">
+                <i class="bi-trash"></i> @SharedLocalizer["Delete"]
+            </button>
+        </div>
+    </template>
+</div>
+
 <!-- Filter Offcanvas -->
 <div class="offcanvas offcanvas-end" tabindex="-1" x-ref="filterCanvas" aria-labelledby="filterCanvasLabel">
     <div class="offcanvas-header">
         <h5 class="offcanvas-title" id="filterCanvasLabel">@SharedLocalizer["Filter"]</h5>
-        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column p-0">
-        <form x-on:submit.prevent="handleFilter()" class="d-flex flex-column h-100">
+        <form x-on:submit.prevent="applyFilters()" class="d-flex flex-column h-100">
             <div class="flex-grow-1 p-3 pb-0" style="min-height: 0; overflow-y: auto;">
                 <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Domain"]</label>
-                    <input type="text" class="form-control" x-model="domainFilter" maxlength="128" placeholder="e.g. example.com" />
+                    <label class="form-label" for="mention-domain">@SharedLocalizer["Domain"]</label>
+                    <input id="mention-domain" type="text" class="form-control" x-model="draft.domain" maxlength="128" placeholder="e.g. example.com" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Source Title"]</label>
-                    <input type="text" class="form-control" x-model="sourceTitleFilter" maxlength="128" />
+                    <label class="form-label" for="mention-sourceTitle">@SharedLocalizer["Source Title"]</label>
+                    <input id="mention-sourceTitle" type="text" class="form-control" x-model="draft.sourceTitle" maxlength="128" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Target Post Title"]</label>
-                    <input type="text" class="form-control" x-model="targetPostTitleFilter" maxlength="128" />
+                    <label class="form-label" for="mention-targetPostTitle">@SharedLocalizer["Target Post Title"]</label>
+                    <input id="mention-targetPostTitle" type="text" class="form-control" x-model="draft.targetPostTitle" maxlength="128" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Start Date"]</label>
-                    <input type="date" class="form-control" x-model="startDate" />
+                    <label class="form-label" for="mention-startDate">@SharedLocalizer["Start Date"]</label>
+                    <input id="mention-startDate" type="date" class="form-control" x-model="draft.startDate" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["End Date"]</label>
-                    <input type="date" class="form-control" x-model="endDate" />
+                    <label class="form-label" for="mention-endDate">@SharedLocalizer["End Date"]</label>
+                    <input id="mention-endDate" type="date" class="form-control" :min="draft.startDate" x-model="draft.endDate" />
                 </div>
-                <hr />
-                <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Sort By"]</label>
-                    <select class="form-select" x-model="sortBy">
-                        <template x-for="opt in sortByOptions" :key="opt.value">
-                            <option :value="opt.value" x-text="opt.label" :selected="opt.value === sortBy"></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">@SharedLocalizer["Sort Order"]</label>
-                    <select class="form-select" x-model="sortDescending">
-                        <option value="true">@SharedLocalizer["Descending"]</option>
-                        <option value="false">@SharedLocalizer["Ascending"]</option>
-                    </select>
-                </div>
+                <hr x-show="!grouped" />
+                <fieldset x-show="!grouped">
+                    <div class="mb-3">
+                        <label class="form-label" for="mention-sortBy">@SharedLocalizer["Sort By"]</label>
+                        <select id="mention-sortBy" class="form-select" x-model="draft.sortBy">
+                            <option value="pingTimeUtc">@SharedLocalizer["Received"]</option>
+                            <option value="sourceUrl">@SharedLocalizer["Source URL"]</option>
+                            <option value="sourceTitle">@SharedLocalizer["Source Title"]</option>
+                            <option value="targetPostTitle">@SharedLocalizer["Target Post Title"]</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="mention-sortDescending">@SharedLocalizer["Sort Order"]</label>
+                        <select id="mention-sortDescending" class="form-select" x-model="draft.sortDescending">
+                            <option value="true">@SharedLocalizer["Descending"]</option>
+                            <option value="false">@SharedLocalizer["Ascending"]</option>
+                        </select>
+                    </div>
+                </fieldset>
             </div>
 
             <!-- Fixed Bottom Buttons -->
@@ -210,7 +317,7 @@
                     <button type="submit" class="btn btn-sm btn-accent">
                         <i class="bi-funnel"></i> @SharedLocalizer["Apply Filter"]
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="clearFilter()">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="resetFilters()">
                         <i class="bi-x-circle"></i> @SharedLocalizer["Clear"]
                     </button>
                 </div>

@@ -1,192 +1,289 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
-import { formatUtcTime, getLocalizedString, formatDateString, localDateBoundaryToUtcIso } from './utils.module.mjs';
+import { parseUtcDate, getLocalizedString, formatDateString, localDateBoundaryToUtcIso } from './utils.module.mjs';
 import { showDeleteConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
 
-Alpine.data('mentionManager', () => withPagination(10, {
-mentions: [],
-isLoading: true,
-isMultiSelectEnabled: false,
-selectedIds: [],
-domainFilter: '',
-sourceTitleFilter: '',
-targetPostTitleFilter: '',
-startDate: '',
-endDate: '',
-sortBy: 'pingTimeUtc',
-sortDescending: 'true',
-filterCanvas: null,
-sortByOptions: [
-    { value: 'sourceUrl', label: 'Source URL' },
-    { value: 'sourceTitle', label: 'Source Title' },
-    { value: 'targetPostTitle', label: 'Target Post Title' },
-    { value: 'pingTimeUtc', label: 'Ping Time' }
-],
+const root = getLocalizedString('root');
+const endpoint = root + 'api/mention';
 
-async init() {
-    this.initPageFromUrl();
-    this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
-    await this.loadData();
-},
+const defaults = {
+    domain: '', sourceTitle: '', targetPostTitle: '', startDate: '', endDate: '',
+    sortBy: 'pingTimeUtc', sortDescending: 'true'
+};
+
+const relative = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' });
+
+function calendarDay(date) {
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+}
+
+function present(item) {
+    const domain = (item.domain || '').replace(/^www\./i, '');
+    const date = parseUtcDate(item.pingTimeUtc);
+    const age = date && calendarDay(new Date()) - calendarDay(date);
+    return {
+        ...item,
+        title: item.displayTitle || item.sourceUrl,
+        link: /^https?:\/\//i.test(item.sourceUrl) ? item.sourceUrl : null,
+        post: item.publicRoute ? root + 'post/' + item.publicRoute : null,
+        initial: domain.charAt(0).toUpperCase(),
+        color: 'tone-' + Array.from(domain).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) % 5, 0),
+        date: date && age >= 0 && age < 7 ? relative.format(-age, 'day') : date?.toLocaleDateString() ?? item.pingTimeUtc,
+        time: date?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+}
+
+Alpine.data('mentionManager', () => withPagination(20, {
+    rows: [],
+    groups: [],
+    view: 'all',
+    group: null,
+    groupPage: 1,
+    groupSort: 'latest',
+    isLoading: true,
+    failed: false,
+    busy: false,
+    requestId: 0,
+    selected: [],
+    anchor: null,
+    term: '',
+    search: '',
+    filters: { ...defaults },
+    draft: { ...defaults },
+    detail: null,
+    detailsLabel: getLocalizedString('details'),
+    filterCanvas: null,
+    detailCanvas: null,
+    formatTime: formatDateString,
+
+    init() {
+        const params = this.initPageFromUrl();
+        if (['post', 'website'].includes(params.get('view'))) this.view = params.get('view');
+        this.filterCanvas = createOffcanvas(this.$refs.filterCanvas);
+        this.detailCanvas = createOffcanvas(this.$refs.details);
+        this.loadData();
+    },
+
+    get grouped() {
+        return this.view !== 'all' && !this.group;
+    },
+
+    get chips() {
+        return ['domain', 'sourceTitle', 'targetPostTitle', 'startDate', 'endDate']
+            .filter(key => this.filters[key])
+            .map(key => ({ key, label: getLocalizedString(key) + ': ' + this.filters[key] }));
+    },
+
+    get filtered() {
+        return this.group || this.search || this.chips.length;
+    },
+
+    get timeSort() {
+        if (this.filters.sortBy !== 'pingTimeUtc') return 'none';
+        return this.filters.sortDescending === 'true' ? 'descending' : 'ascending';
+    },
+
+    get timeIcon() {
+        return { none: 'bi-arrow-down-up', ascending: 'bi-arrow-up', descending: 'bi-arrow-down' }[this.timeSort];
+    },
+
+    sortTime() {
+        this.filters.sortDescending = String(this.timeSort !== 'descending');
+        this.filters.sortBy = 'pingTimeUtc';
+        this.refresh();
+    },
+
+    switchView(view) {
+        this.group = null;
+        this.view = view;
+        this.refresh();
+    },
+
+    drill(item) {
+        this.groupPage = this.currentPage;
+        this.group = item;
+        this.refresh();
+    },
+
+    back() {
+        this.group = null;
+        this.currentPage = this.groupPage;
+        this.loadData();
+    },
+
+    updateUrl() {
+        const params = new URLSearchParams({ pageIndex: this.group ? this.groupPage : this.currentPage, pageSize: this.pageSize });
+        if (this.view !== 'all') params.set('view', this.view);
+        history.replaceState(null, '', '?' + params);
+    },
+
+    refresh() {
+        this.currentPage = 1;
+        this.loadData();
+        document.querySelector('.admin-main-body').scrollTop = 0;
+    },
 
     async loadData() {
+        const id = ++this.requestId;
         this.isLoading = true;
-        if (!this.isMultiSelectEnabled) this.selectedIds = [];
+        this.failed = false;
+        this.clearSelection();
+        this.rows = [];
+        this.groups = [];
+        const params = new URLSearchParams({ pageIndex: this.currentPage, pageSize: this.pageSize });
+        const { domain, sourceTitle, targetPostTitle, startDate, endDate, sortBy, sortDescending } = this.filters;
+        if (domain) params.set('domain', domain);
+        if (sourceTitle) params.set('sourceTitle', sourceTitle);
+        if (targetPostTitle) params.set('targetPostTitle', targetPostTitle);
+        if (startDate) params.set('startTimeUtc', localDateBoundaryToUtcIso(startDate));
+        if (endDate) params.set('endTimeUtc', localDateBoundaryToUtcIso(endDate, true));
+        if (this.search) params.set('search', this.search);
+        if (this.grouped) {
+            params.set('groupBy', this.view);
+            params.set('sortBy', this.groupSort);
+        } else {
+            params.set('sortBy', sortBy);
+            params.set('sortDescending', sortDescending);
+            if (this.group?.postId) params.set('postId', this.group.postId);
+            else if (this.group) params.set('website', this.group.name);
+        }
 
         try {
-            const params = new URLSearchParams({
-                pageIndex: this.currentPage,
-                pageSize: this.pageSize
-            });
-
-            if (this.domainFilter) {
-                params.append('domain', this.domainFilter);
+            const data = await fetch2(endpoint + '/list?' + params, 'GET');
+            if (id !== this.requestId) return;
+            this.totalRows = data.totalItemCount;
+            if (this.currentPage > Math.max(1, this.totalPages)) {
+                this.currentPage = Math.max(1, this.totalPages);
+                return this.loadData();
             }
-
-            if (this.sourceTitleFilter) {
-                params.append('sourceTitle', this.sourceTitleFilter);
-            }
-
-            if (this.targetPostTitleFilter) {
-                params.append('targetPostTitle', this.targetPostTitleFilter);
-            }
-
-            if (this.startDate) {
-                const startUtc = localDateBoundaryToUtcIso(this.startDate);
-                if (startUtc) params.append('startTimeUtc', startUtc);
-            }
-
-            if (this.endDate) {
-                const endUtc = localDateBoundaryToUtcIso(this.endDate, true);
-                if (endUtc) params.append('endTimeUtc', endUtc);
-            }
-
-            if (this.sortBy) {
-                params.append('sortBy', this.sortBy);
-            }
-            params.append('sortDescending', this.sortDescending === 'true');
-
-            const data = await fetch2(`/api/mention/list?${params.toString()}`, 'GET');
-            this.mentions = data.items ?? [];
-            this.totalRows = data.totalItemCount ?? 0;
-
-            this.$nextTick(() => {
-                formatUtcTime();
-            });
+            if (this.grouped) this.groups = data.items;
+            else this.rows = data.items.map(present);
+            this.updateUrl();
         } catch (err) {
+            if (id !== this.requestId) return;
+            this.failed = true;
+            this.totalRows = 0;
             error(err);
         } finally {
-            this.isLoading = false;
+            if (id === this.requestId) this.isLoading = false;
         }
     },
 
-    get hasMentions() {
-        return this.mentions.length > 0;
-    },
-
-    get mentionCount() {
-        return this.totalRows;
-    },
-
-    toggleMultiSelect() {
-        this.isMultiSelectEnabled = !this.isMultiSelectEnabled;
-        if (!this.isMultiSelectEnabled) this.selectedIds = [];
-    },
-
-    toggleMentionSelection(mentionId) {
-        if (this.selectedIds.includes(mentionId)) {
-            this.selectedIds = this.selectedIds.filter(id => id !== mentionId);
-        } else if (this.isMultiSelectEnabled) {
-            this.selectedIds = [...this.selectedIds, mentionId];
-        } else {
-            this.selectedIds = [mentionId];
-        }
-    },
-
-    deleteSelectedMentions() {
-        if (this.selectedIds.length === 0) return;
-
-        const idsToDelete = [...this.selectedIds];
-        const count = idsToDelete.length;
-        const body = count === 1
-            ? getLocalizedString('confirmDeleteMention')
-            : getLocalizedString('confirmDeleteMentions').replace('{0}', count);
-
-        showDeleteConfirmModal(body, async () => {
-            try {
-                await fetch2('/api/mention', 'DELETE', idsToDelete);
-                this.selectedIds = [];
-                await this.loadData();
-                const message = count === 1
-                    ? getLocalizedString('mentionDeleted')
-                    : getLocalizedString('mentionsDeleted').replace('{0}', count);
-                success(message);
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
-    },
-
-    clearAllMentions() {
-        showDeleteConfirmModal(getLocalizedString('confirmClearAll'), async () => {
-            try {
-                await fetch2('/api/mention/clear', 'DELETE');
-                this.mentions = [];
-                this.totalRows = 0;
-                this.selectedIds = [];
-                success(getLocalizedString('mentionsCleared'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
-    },
-
-    formatTime(utcTime) {
-        return formatDateString(utcTime);
+    searchNow() {
+        if (this.term.trim() === this.search) return;
+        this.search = this.term.trim();
+        this.refresh();
     },
 
     openFilter() {
+        this.draft = { ...this.filters };
         this.filterCanvas.show();
     },
 
-    async handleFilter() {
-        this.currentPage = 1;
-        this.selectedIds = [];
-        await this.loadData();
-        this.updateUrl();
+    applyFilters() {
+        this.filters = { ...this.draft };
         this.filterCanvas.hide();
+        this.refresh();
     },
 
-    async clearFilter() {
-        this.domainFilter = '';
-        this.sourceTitleFilter = '';
-        this.targetPostTitleFilter = '';
-        this.startDate = '';
-        this.endDate = '';
-        this.sortBy = 'pingTimeUtc';
-        this.sortDescending = 'true';
-        this.currentPage = 1;
-        this.selectedIds = [];
-        await this.loadData();
-        this.updateUrl();
-        this.filterCanvas.hide();
+    filterSite(domain) {
+        this.view = 'website';
+        this.groupPage = 1;
+        this.group = { name: domain };
+        this.refresh();
     },
 
-    get activeFilterCount() {
-        let count = 0;
-        if (this.domainFilter) count++;
-        if (this.sourceTitleFilter) count++;
-        if (this.targetPostTitleFilter) count++;
-        if (this.startDate) count++;
-        if (this.endDate) count++;
-        if (this.sortBy !== 'pingTimeUtc' || this.sortDescending !== 'true') count++;
-        return count;
+    removeFilter(key) {
+        this.filters[key] = '';
+        this.refresh();
+    },
+
+    resetFilters() {
+        this.term = this.search = '';
+        this.draft = { ...defaults };
+        this.applyFilters();
+    },
+
+    clearSelection() {
+        this.selected = [];
+        this.anchor = null;
+    },
+
+    selectPage(checked) {
+        this.selected = checked ? this.rows.map(row => row.id) : [];
+        this.anchor = null;
+    },
+
+    select(index, event) {
+        const start = event.shiftKey && this.anchor !== null ? this.anchor : index;
+        const ids = new Set(this.selected);
+        for (let i = Math.min(start, index); i <= Math.max(start, index); i++) {
+            if (event.target.checked) ids.add(this.rows[i].id);
+            else ids.delete(this.rows[i].id);
+        }
+        this.selected = [...ids];
+        this.anchor = index;
+    },
+
+    showDetails(item, element) {
+        this.detail = item;
+        this.detailCanvas.show(element.querySelector('button.btn') || element);
+    },
+
+    async copyUrl() {
+        try {
+            await navigator.clipboard.writeText(this.detail.sourceUrl);
+            success(getLocalizedString('copied'));
+        } catch {
+            error(getLocalizedString('copyError'));
+        }
+    },
+
+    deleteDetail() {
+        const id = this.detail.id;
+        this.$refs.details.addEventListener('hidden.bs.offcanvas', () => this.remove([id]), { once: true });
+        this.detailCanvas.hide();
+    },
+
+    remove(selection) {
+        const ids = [...selection];
+        const body = ids.length === 1 ? getLocalizedString('confirmDeleteMention')
+            : getLocalizedString('confirmDeleteMentions').replace('{0}', ids.length);
+        this.confirmRemoval(body, ids);
+    },
+
+    async clearAll() {
+        this.busy = true;
+        try {
+            const data = await fetch2(endpoint + '/list?pageSize=1', 'GET');
+            if (!data.totalItemCount) return;
+            this.confirmRemoval(getLocalizedString('confirmClearAll').replace('{0}', data.totalItemCount));
+        } catch (err) {
+            error(err);
+        } finally {
+            this.busy = false;
+        }
+    },
+
+    confirmRemoval(body, ids) {
+        showDeleteConfirmModal(body, async () => {
+            if (this.busy) return;
+            this.busy = true;
+            try {
+                await fetch2(ids ? endpoint : endpoint + '/clear', 'DELETE', ids);
+                if (!ids) this.group = null;
+                await this.loadData();
+                success(!ids ? getLocalizedString('mentionsCleared') : ids.length === 1
+                    ? getLocalizedString('mentionDeleted') : getLocalizedString('mentionsDeleted').replace('{0}', ids.length));
+            } catch (err) {
+                error(err);
+            } finally {
+                this.busy = false;
+                hideConfirmModal();
+            }
+        });
     }
 }, [10, 20, 30, 40, 50]));

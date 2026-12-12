@@ -13,12 +13,59 @@ public record ListMentionsQuery(
     DateTime? StartTimeUtc = null,
     DateTime? EndTimeUtc = null,
     string? SortBy = null,
-    bool SortDescending = true) : IQuery<(List<MentionEntity> Mentions, int TotalCount)>;
+    bool SortDescending = true,
+    string? Search = null,
+    Guid? PostId = null,
+    string? Website = null) : IQuery<(List<MentionRow> Mentions, int TotalCount)>;
+
+public record MentionRow(Guid Id, string Domain, string SourceUrl, string SourceTitle, string SourceIp,
+    Guid TargetPostId, string TargetPostTitle, DateTime PingTimeUtc, string? PublicRoute)
+{
+    public string DisplayTitle => System.Net.WebUtility.HtmlDecode(SourceTitle);
+}
 
 public class ListMentionsQueryHandler(BlogDbContext db) :
-    IQueryHandler<ListMentionsQuery, (List<MentionEntity> Mentions, int TotalCount)>
+    IQueryHandler<ListMentionsQuery, (List<MentionRow> Mentions, int TotalCount)>
 {
-    public async Task<(List<MentionEntity> Mentions, int TotalCount)> HandleAsync(ListMentionsQuery request, CancellationToken ct)
+    public async Task<(List<MentionRow> Mentions, int TotalCount)> HandleAsync(ListMentionsQuery request, CancellationToken ct)
+    {
+        var query = request.Filter(db);
+        var totalCount = await query.CountAsync(ct);
+
+        var skip = (request.PageIndex - 1) * request.PageSize;
+
+        IOrderedQueryable<MentionEntity> orderedQuery = request.SortBy?.ToLowerInvariant() switch
+        {
+            "sourceurl" => request.SortDescending
+                ? query.OrderByDescending(e => e.SourceUrl)
+                : query.OrderBy(e => e.SourceUrl),
+            "sourcetitle" => request.SortDescending
+                ? query.OrderByDescending(e => e.SourceTitle)
+                : query.OrderBy(e => e.SourceTitle),
+            "targetposttitle" => request.SortDescending
+                ? query.OrderByDescending(e => e.TargetPostTitle)
+                : query.OrderBy(e => e.TargetPostTitle),
+            _ => request.SortDescending
+                ? query.OrderByDescending(e => e.PingTimeUtc)
+                : query.OrderBy(e => e.PingTimeUtc)
+        };
+
+        var entities = await orderedQuery
+            .ThenBy(e => e.Id)
+            .Skip(skip)
+            .Take(request.PageSize)
+            .Select(e => new MentionRow(e.Id, e.Domain, e.SourceUrl, e.SourceTitle, e.SourceIp,
+                e.TargetPostId, e.TargetPostTitle, e.PingTimeUtc,
+                db.Post.Where(p => p.Id == e.TargetPostId && !p.IsDeleted && p.PostStatus == PostStatus.Published)
+                    .Select(p => p.RouteLink).FirstOrDefault()))
+            .ToListAsync(ct);
+
+        return (entities, totalCount);
+    }
+}
+internal static class MentionFilters
+{
+    internal static IQueryable<MentionEntity> Filter(this ListMentionsQuery request, BlogDbContext db)
     {
         if (request.PageSize < 1)
         {
@@ -49,31 +96,19 @@ public class ListMentionsQueryHandler(BlogDbContext db) :
         if (request.EndTimeUtc.HasValue)
             query = query.Where(e => e.PingTimeUtc <= request.EndTimeUtc.Value);
 
-        var totalCount = await query.CountAsync(ct);
+        if (request.PostId.HasValue)
+            query = query.Where(e => e.TargetPostId == request.PostId.Value);
 
-        var skip = (request.PageIndex - 1) * request.PageSize;
+        if (!string.IsNullOrEmpty(request.Website))
+            query = query.Where(e => e.Domain == request.Website);
 
-        IOrderedQueryable<MentionEntity> orderedQuery = request.SortBy?.ToLowerInvariant() switch
+        if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            "sourceurl" => request.SortDescending
-                ? query.OrderByDescending(e => e.SourceUrl)
-                : query.OrderBy(e => e.SourceUrl),
-            "sourcetitle" => request.SortDescending
-                ? query.OrderByDescending(e => e.SourceTitle)
-                : query.OrderBy(e => e.SourceTitle),
-            "targetposttitle" => request.SortDescending
-                ? query.OrderByDescending(e => e.TargetPostTitle)
-                : query.OrderBy(e => e.TargetPostTitle),
-            _ => request.SortDescending
-                ? query.OrderByDescending(e => e.PingTimeUtc)
-                : query.OrderBy(e => e.PingTimeUtc)
-        };
+            var term = request.Search.Trim().ToLowerInvariant();
+            query = query.Where(e => e.Domain.ToLower().Contains(term) ||
+                e.SourceTitle.ToLower().Contains(term) || e.TargetPostTitle.ToLower().Contains(term));
+        }
 
-        var entities = await orderedQuery
-            .Skip(skip)
-            .Take(request.PageSize)
-            .ToListAsync(ct);
-
-        return (entities, totalCount);
+        return query;
     }
 }

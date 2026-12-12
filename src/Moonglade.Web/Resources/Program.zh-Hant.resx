@@ -2794,4 +2794,64 @@
   <data name="No matching posts with recorded views in this period." xml:space="preserve">
     <value>此期間沒有符合條件且有閱讀記錄的文章。</value>
   </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>所有提及</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>按網站</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>按文章</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>文章標題</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>來源網站</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>接收時間</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>最近接收時間</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>搜尋提及</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>沒有符合條件的提及</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>網站</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>選取本頁所有記錄</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>取消全選</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>更多操作</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>提及詳情</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>最近接收</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>提及最多</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>請求 IP 位址</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>來源網址</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>無法複製網址</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>確定刪除全部 {0} 條提及，包括目前檢視範圍以外的記錄嗎？</value>
+  </data>
 </root>

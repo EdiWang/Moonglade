@@ -2794,4 +2794,64 @@
   <data name="No matching posts with recorded views in this period." xml:space="preserve">
     <value>この期間に閲覧数が記録された該当記事はありません。</value>
   </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>すべてのメンション</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>サイト別</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>記事別</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>参照先の記事</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>参照元サイト</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>受信日時</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>最終受信日時</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>メンションを検索</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>一致するメンションはありません</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>サイト</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>このページをすべて選択</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>選択をすべて解除</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>その他の操作</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>メンションの詳細</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>新着順</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>メンション数順</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>リクエスト元 IP</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>参照元 URL</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>URL をコピーできませんでした</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>この表示に含まれないものも含め、全 {0} 件のメンションを削除しますか？</value>
+  </data>
 </root>

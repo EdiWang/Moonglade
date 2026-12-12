@@ -2843,4 +2843,64 @@
   <data name="No matching posts with recorded views in this period." xml:space="preserve">
     <value>Aucune lecture enregistrée pour les articles correspondants sur cette période.</value>
   </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>Toutes les mentions</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>Par site</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>Par article</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>Article cité</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>Site source</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>Réception</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>Dernière réception</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>Rechercher des mentions</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>Aucune mention correspondante</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>Sites</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>Sélectionner toute la page</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>Tout désélectionner</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>Autres actions</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>Détails de la mention</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>Les plus récentes</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>Les plus cités</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>Adresse IP de la requête</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>URL source</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>Impossible de copier l’URL</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>Supprimer les {0} mentions, y compris celles qui ne figurent pas dans cette vue ?</value>
+  </data>
 </root>

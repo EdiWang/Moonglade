@@ -82,16 +82,27 @@ public class MentionController(
         [FromQuery] DateTime? startTimeUtc = null,
         [FromQuery] DateTime? endTimeUtc = null,
         [FromQuery] string sortBy = null,
-        [FromQuery] bool sortDescending = true)
+        [FromQuery] bool sortDescending = true,
+        [FromQuery, MaxLength(256)] string search = null,
+        [FromQuery] Guid? postId = null,
+        [FromQuery, MaxLength(256)] string website = null,
+        [FromQuery, RegularExpression("^(post|website)$")] string groupBy = null)
     {
         if (pageIndex < 1) pageIndex = 1;
         if (pageSize < 1) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
 
-        var (mentions, totalCount) = await queryMediator.QueryAsync(
-            new ListMentionsQuery(pageSize, pageIndex, domain, sourceTitle, targetPostTitle, startTimeUtc, endTimeUtc, sortBy, sortDescending));
+        var criteria = new ListMentionsQuery(pageSize, pageIndex, domain, sourceTitle, targetPostTitle,
+            startTimeUtc, endTimeUtc, sortBy, sortDescending, search, postId, website);
+        if (groupBy is not null)
+        {
+            var (groups, count) = await queryMediator.QueryAsync(
+                new ListMentionGroupsQuery(criteria, groupBy == "post", sortBy == "count"), HttpContext.RequestAborted);
+            return Ok(new PagedResult<MentionGroup>(groups, pageIndex, pageSize, count));
+        }
 
-        return Ok(new PagedResult<MentionEntity>(mentions, pageIndex, pageSize, totalCount));
+        var (mentions, totalCount) = await queryMediator.QueryAsync(criteria, HttpContext.RequestAborted);
+        return Ok(new PagedResult<MentionRow>(mentions, pageIndex, pageSize, totalCount));
     }
 
     [HttpDelete]
