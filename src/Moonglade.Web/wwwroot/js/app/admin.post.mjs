@@ -1,6 +1,6 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { parseUtcDate, getLocalizedString, toUtcDatePath } from './utils.module.mjs';
+import { parseUtcDate, getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
@@ -140,25 +140,6 @@ Alpine.data('postManager', () => withPagination(20, {
                 this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = scrollTop);
             }
         }
-    },
-
-    rememberPosition() {
-        history.replaceState({ ...history.state, scrollTop: document.querySelector('.admin-main-body').scrollTop }, '');
-    },
-
-    focusSearch(event) {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey &&
-            !document.querySelector('.modal.show, .offcanvas.show')) {
-            event.preventDefault();
-            this.openFinder();
-            return;
-        }
-        if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey ||
-            event.target.closest('input, textarea, select, [contenteditable]') ||
-            document.querySelector('.modal.show, .offcanvas.show')) return;
-        event.preventDefault();
-        this.$refs.search.focus();
-        this.$refs.search.select();
     },
 
     queueSearch(event) {
@@ -326,10 +307,5 @@ Alpine.data('postManager', () => withPagination(20, {
 
     get activeFilterCount() {
         return Object.values(this.filters).filter(Boolean).length;
-    },
-
-    getPostUrl(post) {
-        const utcDatePath = toUtcDatePath(post.pubDateUtc);
-        return utcDatePath ? `/Post/${utcDatePath}/${post.slug}` : '#';
     }
 }, sizes));

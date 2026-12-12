@@ -1,25 +1,23 @@
 import { fetch2 } from './httpService.mjs?v=1500';
-import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
+import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { createQuickOpen } from './admin.post.quick-open.mjs';
 
 const scroller = () => document.querySelector('.admin-main-body');
 const sameSet = (a, b) => a.length === b.length && a.every(item => b.includes(item));
 
 export function createPostTools() {
-    let finder, editor, tagInput, searchTimer, viewsKey;
-    let previewVersion = 0, searchVersion = 0, editVersion = 0;
+    let editor, tagInput, viewsKey;
+    let previewVersion = 0, editVersion = 0;
 
     return {
         previewPost: null,
         previewHtml: '',
         previewError: false,
         previewWidth: 48,
-        matches: [],
-        finding: false,
-        searchIndex: 0,
-        quickSearch: '',
+        ...createQuickOpen(),
         editPost: null,
         editDraft: null,
         editCategories: [],
@@ -40,12 +38,7 @@ export function createPostTools() {
                     error(getLocalizedString('viewsError'));
                 }
             }
-            this.$refs.finder.addEventListener('shown.bs.modal', () => this.$refs.findInput.focus());
-            this.$refs.finder.addEventListener('hidden.bs.modal', () => {
-                clearTimeout(searchTimer);
-                searchVersion++;
-                this.$refs.findButton.focus();
-            });
+            this.initFinder();
             this.$refs.quickEditor.addEventListener('hidden.bs.offcanvas', () => {
                 editVersion++;
                 tagInput?.destroy();
@@ -55,12 +48,10 @@ export function createPostTools() {
         },
 
         destroyTools() {
-            clearTimeout(searchTimer);
+            this.destroyFinder();
             previewVersion++;
-            searchVersion++;
             editVersion++;
             tagInput?.destroy();
-            finder?.dispose();
             editor?.dispose();
         },
 
@@ -106,56 +97,6 @@ export function createPostTools() {
                     hideConfirmModal();
                 }
             });
-        },
-
-        openFinder() {
-            this.quickSearch = '';
-            finder ??= new bootstrap.Modal(this.$refs.finder);
-            finder.show();
-            this.findPosts(0);
-        },
-
-        findPosts(delay = 180) {
-            const version = ++searchVersion;
-            clearTimeout(searchTimer);
-            this.matches = [];
-            this.finding = true;
-            this.searchIndex = 0;
-            searchTimer = setTimeout(async () => {
-                try {
-                    const results = await fetch2('/api/post/quick-open?search=' + encodeURIComponent(this.quickSearch.trim()), 'GET');
-                    if (version !== searchVersion) return;
-                    this.matches = results.map(item => ({
-                        ...item,
-                        label: getLocalizedString(item.status.toLowerCase()),
-                        date: parseUtcDate(item.updatedUtc)?.toLocaleDateString(),
-                        url: item.status === 'Published' ? this.getPostUrl(item) : '/admin/post/preview/' + item.id
-                    }));
-                    this.$refs.results.scrollTop = 0;
-                } catch (err) {
-                    if (version === searchVersion) error(err);
-                } finally {
-                    if (version === searchVersion) this.finding = false;
-                }
-            }, delay);
-        },
-
-        moveMatch(offset) {
-            const length = this.matches.length;
-            if (!length) return;
-            this.searchIndex = (this.searchIndex + offset + length) % length;
-            document.getElementById('match-' + this.searchIndex)?.scrollIntoView({ block: 'nearest' });
-        },
-
-        chooseMatch(event) {
-            const post = this.matches[this.searchIndex];
-            if (!post || event.isComposing) return;
-            if (event.ctrlKey || event.metaKey) {
-                window.open(post.url, '_blank', 'noopener');
-            } else {
-                this.rememberPosition();
-                location.assign('/admin/post/edit/' + post.id);
-            }
         },
 
         closePreview() {

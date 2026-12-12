@@ -1,0 +1,13 @@
+<div class="dropdown">
+    <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]" title="@SharedLocalizer["Actions"]">
+        <i class="bi-three-dots"></i>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end">
+        <a class="dropdown-item" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()">
+            <i class="bi-pencil me-2"></i>@SharedLocalizer["Edit"]
+        </a>
+        <button class="dropdown-item text-danger" x-on:click="recycle(post)">
+            <i class="bi-trash me-2"></i>@SharedLocalizer["Move to Recycle Bin"]
+        </button>
+    </div>
+</div>

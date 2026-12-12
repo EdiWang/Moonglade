@@ -2877,4 +2877,15 @@
   <data name="Search titles and slugs" xml:space="preserve"><value>タイトルとスラッグを検索</value></data>
   <data name="Previous post" xml:space="preserve"><value>前の投稿</value></data>
   <data name="Next post" xml:space="preserve"><value>次の投稿</value></data>
+  <data name="Today" xml:space="preserve"><value>今日</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>過去7日間</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>過去30日間</value></data>
+  <data name="Earlier" xml:space="preserve"><value>それ以前</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>更新が新しい順</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>更新が古い順</value></data>
+  <data name="Last edited" xml:space="preserve"><value>最終編集</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>下書きを検索</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>下書きはまだありません</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>該当する下書きはありません</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>下書きを読み込めませんでした。</value></data>
 </root>

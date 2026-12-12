@@ -2877,4 +2877,15 @@
   <data name="Search titles and slugs" xml:space="preserve"><value>搜索标题或文章短名</value></data>
   <data name="Previous post" xml:space="preserve"><value>上一篇文章</value></data>
   <data name="Next post" xml:space="preserve"><value>下一篇文章</value></data>
+  <data name="Today" xml:space="preserve"><value>今天</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>过去 7 天</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>过去 30 天</value></data>
+  <data name="Earlier" xml:space="preserve"><value>更早</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>最近编辑优先</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>最早编辑优先</value></data>
+  <data name="Last edited" xml:space="preserve"><value>最后编辑于</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>搜索草稿</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>暂无草稿</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>没有匹配的草稿</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>无法加载草稿。</value></data>
 </root>

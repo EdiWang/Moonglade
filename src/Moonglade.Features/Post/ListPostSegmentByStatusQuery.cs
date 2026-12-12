@@ -9,10 +9,15 @@ public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandl
 {
     public async Task<List<PostSegment>> HandleAsync(ListPostSegmentByStatusQuery request, CancellationToken ct)
     {
-        return await db.Post
+        var query = db.Post
             .AsNoTracking()
-            .FilterByStatus(request.Status)
-            .SelectToSegment()
-            .ToListAsync(ct);
+            .FilterByStatus(request.Status);
+
+        if (request.Status == PostStatus.Draft)
+        {
+            return await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
+        }
+
+        return await query.SelectToSegment().ToListAsync(ct);
     }
 }

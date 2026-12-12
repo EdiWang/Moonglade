@@ -2877,4 +2877,15 @@
   <data name="Search titles and slugs" xml:space="preserve"><value>Titel und Slugs durchsuchen</value></data>
   <data name="Previous post" xml:space="preserve"><value>Vorheriger Beitrag</value></data>
   <data name="Next post" xml:space="preserve"><value>Nächster Beitrag</value></data>
+  <data name="Today" xml:space="preserve"><value>Heute</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>Letzte 7 Tage</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>Letzte 30 Tage</value></data>
+  <data name="Earlier" xml:space="preserve"><value>Früher</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>Zuletzt bearbeitet</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>Älteste Bearbeitung zuerst</value></data>
+  <data name="Last edited" xml:space="preserve"><value>Zuletzt bearbeitet</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>Entwürfe durchsuchen</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>Noch keine Entwürfe</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>Keine passenden Entwürfe</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>Entwürfe konnten nicht geladen werden.</value></data>
 </root>
