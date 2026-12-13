@@ -12,8 +12,10 @@ public sealed class PostWriteConflictAttribute : ExceptionFilterAttribute
     public override void OnException(ExceptionContext context)
     {
         var binChanged = context.Exception is RecycleBinChangedException;
-        if (!binChanged && (context.Exception is not DbUpdateConcurrencyException { Entries.Count: > 0 } exception ||
-            exception.Entries.Any(entry => entry.Entity is not PostEntity))) return;
+        var postChanged = context.Exception is PostChangedException ||
+            context.Exception is DbUpdateConcurrencyException { Entries.Count: > 0 } exception &&
+            exception.Entries.All(entry => entry.Entity is PostEntity or PostCategoryEntity or PostTagEntity);
+        if (!binChanged && !postChanged) return;
 
         var services = context.HttpContext.RequestServices;
         var localizer = services.GetRequiredService<IStringLocalizer<Program>>();

@@ -95,6 +95,7 @@ public class PostControllerTests
 
         await Patch(draft.Id, new(Featured: true), HttpStatusCode.Conflict);
         await Patch(post.Id, new([999], ["New"]), HttpStatusCode.Conflict);
+        await Patch(post.Id, new(Tags: Enumerable.Repeat("Azure", 11).ToArray()), HttpStatusCode.BadRequest);
         await Patch(post.Id, new(Tags: ["invalid!"]), HttpStatusCode.BadRequest);
         Assert.Empty(await db.Tag.ToListAsync(ct));
         await Patch(post.Id, new([100], ["Azure", "azure"], true, true), HttpStatusCode.NoContent);
@@ -145,6 +146,11 @@ public class PostControllerTests
             Assert.Equal(expected, response.StatusCode);
         }
 
+        await Send(new([], BulkPostAction.Recycle), HttpStatusCode.BadRequest);
+        await Send(new(Enumerable.Repeat(id, 101).ToArray(), BulkPostAction.Recycle), HttpStatusCode.BadRequest);
+        await Send(new([id], BulkPostAction.AddCategories, Enumerable.Repeat(100, 101).ToArray()), HttpStatusCode.BadRequest);
+        await Send(new([id], null, [100]), HttpStatusCode.BadRequest);
+        await Send(new([id], BulkPostAction.Recycle, [100]), HttpStatusCode.BadRequest);
         await Send(new([id], BulkPostAction.AddTags, []), HttpStatusCode.BadRequest);
         await Send(new([id, draft], BulkPostAction.Recycle), HttpStatusCode.Conflict);
         await Send(new([id], BulkPostAction.AddCategories, [100, 999]), HttpStatusCode.Conflict);
@@ -477,6 +483,40 @@ public class PostControllerTests
     }
 
     [Fact]
+    public async Task CreateOrEdit_MissingPostReturnsConflict_UnexpectedWriteFailureReturnsServerError()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, useExceptionHandler: true,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(PostController)]);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "collaborator");
+        using var token = await client.GetAsync("/test/antiforgery", ct);
+        client.DefaultRequestHeaders.Add("Cookie", token.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
+
+        const string route = "/api/post/createoredit";
+        var model = new PostEditRequest
+        {
+            PostId = Guid.NewGuid(), Title = "Example", Slug = "example", Abstract = "Summary",
+            EditorContent = "Body", PostStatus = PostStatus.Draft, ContentType = "markdown", LanguageCode = "en-US"
+        };
+        using var missing = await client.PostAsJsonAsync(route, model, ct);
+        Assert.Equal(HttpStatusCode.Conflict, missing.StatusCode);
+
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER reject_post BEFORE INSERT ON Post BEGIN SELECT RAISE(ABORT, 'synthetic insert failure'); END;", ct);
+        model.PostId = Guid.Empty;
+        using var failed = await client.PostAsJsonAsync(route, model, ct);
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Equal("application/problem+json", failed.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain("synthetic insert failure", await failed.Content.ReadAsStringAsync(ct));
+        Assert.False(await db.Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+    }
+
+    [Fact]
     public async Task CreateOrEdit_ValidLocalSchedule_DispatchesUtcFeatureValue()
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -487,9 +527,9 @@ public class PostControllerTests
                 It.IsAny<SavePostCommand>(),
                 It.IsAny<CommandMediationSettings>(),
                 request.Token))
-            .Callback<ICommand<PostOperationResult>, CommandMediationSettings, CancellationToken>((command, _, _) =>
+            .Callback<ICommand<SavePostResponse>, CommandMediationSettings, CancellationToken>((command, _, _) =>
                 dispatchedCommand = Assert.IsType<SavePostCommand>(command))
-            .ReturnsAsync(PostOperationResult.Success(Guid.NewGuid(), null));
+            .ReturnsAsync(new SavePostResponse(Guid.NewGuid(), null));
         var controller = new PostController(
             commandMediator.Object,
             Mock.Of<IQueryMediator>(),

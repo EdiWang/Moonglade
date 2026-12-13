@@ -32,16 +32,25 @@ public class BulkPostCommandHandler(BlogDbContext db, IEventMediator events)
     public async Task<BulkPostResult> HandleAsync(BulkPostCommand request, CancellationToken ct)
     {
         var targets = request.TargetIds?.Distinct().ToArray() ?? [];
-        if (request.PostIds is not { Length: > 0 and <= 100 } || request.PostIds.Contains(Guid.Empty) ||
-            request.Action is not { } action || !Enum.IsDefined(action) ||
-            request.TargetIds is { Length: > 100 } || targets.Any(id => id <= 0) ||
-            (action == BulkPostAction.Recycle) != (targets.Length == 0))
+        var action = request.Action;
+        var categories = action is BulkPostAction.AddCategories or BulkPostAction.RemoveCategories;
+        var tags = action is BulkPostAction.AddTags or BulkPostAction.RemoveTags;
+        var validTargets = action == BulkPostAction.Recycle
+            ? targets.Length == 0
+            : (categories || tags) && targets.Length > 0 && targets.All(id => id > 0);
+        if (!validTargets || request.PostIds.Contains(Guid.Empty))
             return new(BulkPostStatus.Invalid, []);
 
         var ids = request.PostIds.Distinct().ToArray();
-        var categories = action is BulkPostAction.AddCategories or BulkPostAction.RemoveCategories;
-        var tags = action is BulkPostAction.AddTags or BulkPostAction.RemoveTags;
         var add = action is BulkPostAction.AddCategories or BulkPostAction.AddTags;
+
+        bool InBatch(object entity) => entity switch
+        {
+            PostEntity post => ids.Contains(post.Id),
+            PostCategoryEntity link => categories && ids.Contains(link.PostId),
+            PostTagEntity link => tags && ids.Contains(link.PostId),
+            _ => false
+        };
 
         // Re-read the current associations after a competing write. Never replay editor content.
         for (var attempt = 0; ; attempt++)
@@ -101,9 +110,11 @@ public class BulkPostCommandHandler(BlogDbContext db, IEventMediator events)
             {
                 await db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException) when (attempt < 2)
+            catch (DbUpdateConcurrencyException ex) when (attempt < 2 && ex.Entries.Count > 0 &&
+                ex.Entries.All(entry => InBatch(entry.Entity)))
             {
-                db.ChangeTracker.Clear();
+                foreach (var entry in db.ChangeTracker.Entries().Where(entry => InBatch(entry.Entity)).ToArray())
+                    entry.State = EntityState.Detached;
                 continue;
             }
 

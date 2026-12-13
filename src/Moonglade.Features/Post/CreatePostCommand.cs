@@ -53,10 +53,7 @@ public class CreatePostCommandHandler(
         await PostEntityHelper.ResolveAndAssignTagsAsync(post, request.Payload.Tags, db, logger, ct);
 
         db.Post.Add(post);
-        if (await db.SaveChangesAsync(ct) > 0)
-        {
-            await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-        }
+        await PostEntityHelper.SavePostAsync(db, post, eventMediator, logger, ct);
 
         logger.LogInformation("Created post Id: {PostId}, Title: '{PostTitle}'", post.Id, post.Title);
         return new PostCommandResult

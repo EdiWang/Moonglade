@@ -7,6 +7,7 @@ using Moonglade.Data.DTO;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moonglade.IndexNow.Client;
+using Moonglade.Web.Models;
 using Moonglade.Web.Services;
 using Moonglade.Webmention;
 using System.Text.Json.Serialization;
@@ -27,23 +28,10 @@ public record PostOperationContext(
     public string? TraceIdentifier { get; init; }
 }
 
-public record PostOperationResult(
-    bool Succeeded,
-    Guid PostId,
-    DateTime? LastModifiedUtc,
-    string ErrorMessage)
-{
-    public static PostOperationResult Success(Guid postId, DateTime? lastModifiedUtc) =>
-        new(true, postId, lastModifiedUtc, string.Empty);
-
-    public static PostOperationResult Conflict(string errorMessage) =>
-        new(false, Guid.Empty, null, errorMessage);
-}
-
 public record SavePostCommand(
     PostEditModel Payload,
     DateTimeOffset? PreviousLastModifiedUtc,
-    PostOperationContext Context) : ICommand<PostOperationResult>;
+    PostOperationContext Context) : ICommand<SavePostResponse>;
 
 public class SavePostCommandHandler(
     IConfiguration configuration,
@@ -52,69 +40,70 @@ public class SavePostCommandHandler(
     ScheduledPublishWakeUp wakeUp,
     ILogger<SavePostCommandHandler> logger,
     CannonService cannonService,
-    TimeProvider timeProvider) : ICommandHandler<SavePostCommand, PostOperationResult>
+    TimeProvider timeProvider) : ICommandHandler<SavePostCommand, SavePostResponse>
 {
-    public async Task<PostOperationResult> HandleAsync(SavePostCommand request, CancellationToken ct)
+    public async Task<SavePostResponse> HandleAsync(SavePostCommand request, CancellationToken ct)
     {
         var settings = blogConfig.Capture();
+        var model = request.Payload;
+        var isNewPost = model.PostId == Guid.Empty;
+        var postTitle = model.Title;
+
+        var wakeScheduledPublisher = PrepareScheduledPost(model);
+
+        var postEntity = isNewPost ?
+            await commandMediator.SendAsync(new CreatePostCommand(model), ct) :
+            await commandMediator.SendAsync(new UpdatePostCommand(model.PostId, model)
+            {
+                ExpectedModifiedUtc = request.PreviousLastModifiedUtc?.UtcDateTime
+            }, ct);
+
+        if (wakeScheduledPublisher)
+        {
+            AfterSave(postEntity.Id, "scheduled publisher wake-up", wakeUp.WakeUp);
+        }
+
+        var activityEventKey = isNewPost ? ActivityEvents.PostCreated : ActivityEvents.PostUpdated;
+        var activityDetails = ActivityLogDetails.Create(
+            ("PostId", postEntity.Id),
+            ("Slug", postEntity.RouteLink),
+            ("PostStatus", model.PostStatus));
+        await ActivityLogDispatcher.SendAsync(
+            commandMediator,
+            logger,
+            activityEventKey,
+            () => new CreateActivityLogCommand(
+                activityEventKey,
+                request.Context.ActorKind,
+                request.Context.ActorDisplayName,
+                TargetId: postEntity.Id.ToString(),
+                TargetDisplayName: postTitle,
+                Details: activityDetails,
+                IpAddress: request.Context.IpAddress,
+                UserAgent: request.Context.UserAgent) { ActorAccountId = request.Context.ActorAccountId },
+            ActivityLogDispatchSource.PostSave,
+            traceIdentifier: request.Context.TraceIdentifier,
+            ct: CancellationToken.None);
+
+        if (model.PostStatus == PostStatus.Published)
+        {
+            AfterSave(postEntity.Id, "publication notification handoff", () =>
+                ProcessPublishedPost(request.PreviousLastModifiedUtc, postEntity, request.Context, settings.AdvancedSettings));
+        }
+
+        return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc);
+    }
+
+    private void AfterSave(Guid postId, string operation, Action action)
+    {
         try
         {
-            var model = request.Payload;
-            var isNewPost = model.PostId == Guid.Empty;
-            var postTitle = model.Title;
-
-            var wakeScheduledPublisher = PrepareScheduledPost(model);
-
-            var postEntity = isNewPost ?
-                await commandMediator.SendAsync(new CreatePostCommand(model), ct) :
-                await commandMediator.SendAsync(new UpdatePostCommand(model.PostId, model)
-                {
-                    ExpectedModifiedUtc = request.PreviousLastModifiedUtc?.UtcDateTime
-                }, ct);
-
-            if (wakeScheduledPublisher)
-            {
-                wakeUp.WakeUp();
-                logger.LogInformation("Scheduled publish wake-up triggered for post: {PostId}", postEntity.Id);
-            }
-
-            var activityEventKey = isNewPost ? ActivityEvents.PostCreated : ActivityEvents.PostUpdated;
-            var activityDetails = ActivityLogDetails.Create(
-                ("PostId", postEntity.Id),
-                ("Slug", postEntity.RouteLink),
-                ("PostStatus", model.PostStatus));
-            await ActivityLogDispatcher.SendAsync(
-                commandMediator,
-                logger,
-                activityEventKey,
-                () => new CreateActivityLogCommand(
-                    activityEventKey,
-                    request.Context.ActorKind,
-                    request.Context.ActorDisplayName,
-                    TargetId: postEntity.Id.ToString(),
-                    TargetDisplayName: postTitle,
-                    Details: activityDetails,
-                    IpAddress: request.Context.IpAddress,
-                    UserAgent: request.Context.UserAgent) { ActorAccountId = request.Context.ActorAccountId },
-                ActivityLogDispatchSource.PostSave,
-                traceIdentifier: request.Context.TraceIdentifier,
-                ct: CancellationToken.None);
-
-            if (model.PostStatus == PostStatus.Published)
-            {
-                ProcessPublishedPost(request.PreviousLastModifiedUtc, postEntity, request.Context, settings.AdvancedSettings);
-            }
-
-            return PostOperationResult.Success(postEntity.Id, postEntity.LastModifiedUtc);
+            action();
         }
-        catch (ScheduleChangedException)
+        catch (Exception ex)
         {
-            throw;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            logger.LogError(ex, "Error updating post.");
-            return PostOperationResult.Conflict("Error updating post.");
+            logger.LogError("Post {PostId} was saved, but {Operation} failed. Failure type: {FailureType}",
+                postId, operation, ex.GetType().Name);
         }
     }
 

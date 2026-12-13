@@ -19,6 +19,22 @@ public class CreatePostCommandTests
     }
 
     [Fact]
+    public async Task HandleAsync_CacheNotificationFails_ReturnsCommittedPost()
+    {
+        using var db = CreateDbContext();
+        var events = new Mock<IEventMediator>();
+        events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None))
+            .ThrowsAsync(new InvalidOperationException("Cache unavailable"));
+        var handler = new CreatePostCommandHandler(db, Mock.Of<ILogger<CreatePostCommandHandler>>(), events.Object);
+        var ct = TestContext.Current.CancellationToken;
+
+        var saved = await handler.HandleAsync(new CreatePostCommand(CreatePostEditModel(PostStatus.Draft)), ct);
+
+        Assert.Equal(saved.Id, (await db.Post.AsNoTracking().SingleAsync(ct)).Id);
+        events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
     public async Task HandleAsync_DraftPost_DoesNotSetPublishDateOrRouteLink()
     {
         using var db = CreateDbContext();

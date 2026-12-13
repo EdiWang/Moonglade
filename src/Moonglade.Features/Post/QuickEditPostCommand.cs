@@ -33,7 +33,7 @@ public class QuickEditPostCommandHandler(BlogDbContext db, IEventMediator events
         if (changes.Tags != null)
         {
             var names = changes.Tags.Select(name => name?.Trim()).ToArray();
-            if (names.Length > 10 || string.Join(",", names).Length > 128 ||
+            if (string.Join(",", names).Length > 128 ||
                 names.Any(n => !BlogTagHelper.IsValidTagName(n) || n.Length > 32))
                 return QuickEditStatus.InvalidTags;
 

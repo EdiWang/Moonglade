@@ -1,3 +1,4 @@
+using LiteBus.Events.Abstractions;
 using Microsoft.Extensions.Logging;
 using Moonglade.Utils;
 
@@ -5,6 +6,21 @@ namespace Moonglade.Features.Post;
 
 internal static class PostEntityHelper
 {
+    public static async Task SavePostAsync(BlogDbContext db, PostEntity post, IEventMediator events, ILogger logger, CancellationToken ct)
+    {
+        if (await db.SaveChangesAsync(ct) == 0) return;
+
+        try
+        {
+            await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("Post {PostId} was saved, but cache invalidation failed. Failure type: {FailureType}",
+                post.Id, ex.GetType().Name);
+        }
+    }
+
     public static void Recycle(PostEntity post, Guid? accountId, DateTime now)
     {
         if (post.IsDeleted) return;

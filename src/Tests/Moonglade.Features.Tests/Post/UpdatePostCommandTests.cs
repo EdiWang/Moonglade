@@ -149,7 +149,7 @@ public class UpdatePostCommandTests
         {
             ExpectedModifiedUtc = post.LastModifiedUtc?.AddMinutes(-1)
         };
-        await Assert.ThrowsAsync<ScheduleChangedException>(() => CreateHandler(db).HandleAsync(command, ct));
+        await Assert.ThrowsAsync<PostChangedException>(() => CreateHandler(db).HandleAsync(command, ct));
 
         await db.Entry(post).ReloadAsync(ct);
         Assert.Equal(current, post.PostStatus);
@@ -237,13 +237,13 @@ public class UpdatePostCommandTests
     }
 
     [Fact]
-    public async Task HandleAsync_PostDoesNotExist_ThrowsInvalidOperationException()
+    public async Task HandleAsync_PostDoesNotExist_ReportsConflict()
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
         var postId = Guid.NewGuid();
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var exception = await Assert.ThrowsAsync<PostChangedException>(() =>
             handler.HandleAsync(new UpdatePostCommand(postId, CreatePostEditModel(PostStatus.Draft)), TestContext.Current.CancellationToken));
 
         Assert.Contains(postId.ToString(), exception.Message);

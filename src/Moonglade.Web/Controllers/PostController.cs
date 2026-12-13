@@ -116,6 +116,7 @@ public class PostController(
     }
 
     [HttpPost("createoredit")]
+    [PostWriteConflict]
     public async Task<IActionResult> CreateOrEdit(PostEditRequest model)
     {
         if (model.PostStatus == PostStatus.Scheduled)
@@ -141,25 +142,11 @@ public class PostController(
             model.ScheduledPublishTimeUtc = null;
         }
 
-        PostOperationResult result;
-        try
-        {
-            result = await CommandMediator.SendAsync(new SavePostCommand(
-                model,
-                model.LastModifiedUtc?.ToUniversalTime(),
-                CreatePostOperationContext()), HttpContext.RequestAborted);
-        }
-        catch (ScheduleChangedException)
-        {
-            return Problem(statusCode: StatusCodes.Status409Conflict,
-                detail: localizer["The post changed. Reload the page to see its current state."]);
-        }
-        if (!result.Succeeded)
-        {
-            return Conflict(result.ErrorMessage);
-        }
-
-        return Ok(new SavePostResponse(result.PostId, result.LastModifiedUtc));
+        var result = await CommandMediator.SendAsync(new SavePostCommand(
+            model,
+            model.LastModifiedUtc?.ToUniversalTime(),
+            CreatePostOperationContext()), HttpContext.RequestAborted);
+        return Ok(result);
     }
 
     [HttpDelete("{postId:guid}/recycle")]

@@ -181,8 +181,7 @@ Alpine.data('postEditor', () => ({
         };
     },
 
-    createPostSnapshot() {
-        const { lastModifiedUtc, ...snapshot } = this.createPostRequestData();
+    createPostSnapshot({ postId, lastModifiedUtc, ...snapshot } = this.createPostRequestData()) {
         return JSON.stringify(snapshot);
     },
 
@@ -210,16 +209,25 @@ Alpine.data('postEditor', () => ({
         return true;
     },
 
-    async handleSubmit() {
-        this.syncEditorContent();
+    handleSubmit() {
+        const action = this.submitAction;
+        this.submitAction = 'save';
+        return this.savePost(action);
+    },
 
-        if (!this.validatePostForm(true)) {
+    async savePost(action) {
+        if (this.isLoading || this.isSaving) return;
+        const automatic = action === 'autoSave';
+        if (automatic && !this.isDraftPost()) return;
+
+        this.syncEditorContent();
+        this.syncTags();
+        if (!this.validatePostForm(!automatic)) {
+            if (automatic) this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
             return;
         }
 
-        this.syncTags();
-
-        if (this.submitAction === 'publish') {
+        if (action === 'publish') {
             if (this.enableSchedule && this.formData.scheduledPublishLocalTime) {
                 this.formData.postStatus = 'Scheduled';
             } else {
@@ -228,24 +236,24 @@ Alpine.data('postEditor', () => ({
             }
         }
 
-        const action = this.submitAction;
-        this.submitAction = 'save';
-        await this.savePost(action);
-    },
+        const payload = this.createPostRequestData();
+        const snapshot = this.createPostSnapshot(payload);
+        if (automatic && snapshot === this.lastSavedSnapshot) return;
 
-    async savePost(action) {
         this.isSaving = true;
         try {
-            const resp = await fetch2('/api/post/createoredit', 'POST', this.createPostRequestData());
-            if (!resp?.postId) return;
+            const resp = await fetch2('/api/post/createoredit', 'POST', payload);
+            if (!resp?.postId) return error(this.getString('saveUnconfirmed'));
 
             this.postId = resp.postId;
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
-            this.isFormDirty = false;
-            this.lastSavedSnapshot = this.createPostSnapshot();
+            this.lastSavedSnapshot = snapshot;
+            this.syncEditorContent();
+            this.syncTags();
+            this.isFormDirty = this.createPostSnapshot() !== snapshot;
 
-            if (action === 'autoSave') {
+            if (automatic) {
                 const savedAt = new Date().toLocaleTimeString();
                 this.updateAutoSaveStatus(this.getString('autoSavedAt').replace('{0}', savedAt));
                 return;
@@ -330,26 +338,7 @@ Alpine.data('postEditor', () => ({
 
         if (!enabled) return;
 
-        this.autoSaveTimerId = window.setInterval(() => {
-            this.autoSave();
-        }, AUTO_SAVE_INTERVAL_MS);
-    },
-
-    async autoSave() {
-        if (!this.isDraftPost() || this.isLoading || this.isSaving) return;
-
-        this.syncEditorContent();
-        this.syncTags();
-
-        if (!this.validatePostForm(false)) {
-            this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
-            return;
-        }
-
-        const currentSnapshot = this.createPostSnapshot();
-        if (currentSnapshot === this.lastSavedSnapshot) return;
-
-        await this.savePost('autoSave');
+        this.autoSaveTimerId = window.setInterval(() => this.savePost('autoSave'), AUTO_SAVE_INTERVAL_MS);
     },
 
     updateAutoSaveStatus(message) {

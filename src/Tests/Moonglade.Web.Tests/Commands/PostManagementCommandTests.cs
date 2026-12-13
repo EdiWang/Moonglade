@@ -37,7 +37,6 @@ public class PostManagementCommandTests
 
         var result = await handler.HandleAsync(new SavePostCommand(model, null, CreateContext()), TestContext.Current.CancellationToken);
 
-        Assert.True(result.Succeeded);
         Assert.Equal(postId, result.PostId);
         var createCommand = _commandMediator.Single<CreatePostCommand>();
         Assert.Same(model, createCommand.Payload);
@@ -75,7 +74,6 @@ public class PostManagementCommandTests
 
         var result = await handler.HandleAsync(new SavePostCommand(model, null, CreateContext()), TestContext.Current.CancellationToken);
 
-        Assert.True(result.Succeeded);
         Assert.True(wakeToken.IsCancellationRequested);
         var updateCommand = _commandMediator.Single<UpdatePostCommand>();
         Assert.Equal(postId, updateCommand.Id);
@@ -125,7 +123,6 @@ public class PostManagementCommandTests
         }
 
         var result = await save;
-        Assert.True(result.Succeeded);
         Assert.Equal(postId, result.PostId);
         Assert.True(wakeToken.IsCancellationRequested);
         Assert.Equal(ActivityEvents.PostCreated, _commandMediator.Single<CreateActivityLogCommand>().EventKey);
@@ -166,10 +163,8 @@ public class PostManagementCommandTests
         const string trace = "b2-post-save-trace";
         var context = CreateContext() with { TraceIdentifier = includeTrace ? trace : null };
         var result = await handler.HandleAsync(new SavePostCommand(model, null, context), TestContext.Current.CancellationToken);
-        Assert.True(result.Succeeded);
         Assert.Equal(postId, result.PostId);
         Assert.Equal(savedAt, result.LastModifiedUtc);
-        Assert.Equal(string.Empty, result.ErrorMessage);
         Assert.Same(model, _commandMediator.Single<CreatePostCommand>().Payload);
         Assert.NotNull(attempted);
         Assert.Equal("post.created", attempted.EventKey);
@@ -199,13 +194,37 @@ public class PostManagementCommandTests
         Assert.DoesNotContain("https://example.com", error.Arguments[2]!.ToString());
     }
 
+    [Fact]
+    public async Task SavePostCommand_InvalidIndexInterval_PreservesCommittedResult()
+    {
+        var logger = new Mock<ILogger<SavePostCommandHandler>>();
+        var handler = CreateSavePostHandler(logger: logger.Object, indexInterval: "invalid");
+        var postId = Guid.NewGuid();
+        var savedAt = DateTime.UtcNow;
+        _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(new PostCommandResult
+        {
+            Id = postId,
+            RouteLink = "2026/5/21/post",
+            LastModifiedUtc = savedAt
+        });
+
+        var result = await handler.HandleAsync(new SavePostCommand(CreatePostEditModel(PostStatus.Published), null,
+            CreateContext()), TestContext.Current.CancellationToken);
+
+        Assert.Equal(postId, result.PostId);
+        Assert.Equal(savedAt, result.LastModifiedUtc);
+        Assert.Equal(ActivityEvents.PostCreated, _commandMediator.Single<CreateActivityLogCommand>().EventKey);
+        var error = Assert.Single(logger.Invocations, call => Equals(call.Arguments[0], LogLevel.Error));
+        Assert.Contains(nameof(FormatException), error.Arguments[2]!.ToString());
+    }
+
     private SavePostCommandHandler CreateSavePostHandler(ScheduledPublishWakeUp? wakeUp = null,
-        ILogger<SavePostCommandHandler>? logger = null)
+        ILogger<SavePostCommandHandler>? logger = null, string indexInterval = "10")
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["IndexNow:MinimalIntervalMinutes"] = "10"
+                ["IndexNow:MinimalIntervalMinutes"] = indexInterval
             })
             .Build();
 

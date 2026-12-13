@@ -30,13 +30,14 @@ public class BulkPostCommandTests
         await using var db = new BlogDbContext(options);
         await db.Database.EnsureCreatedAsync(ct);
         var post = Published("original");
-        db.Post.Add(post);
+        var unrelated = Published("unrelated");
+        db.Post.AddRange(post, unrelated);
         db.Tag.Add(new TagEntity { Id = 11, DisplayName = "New", NormalizedName = "new" });
         await db.SaveChangesAsync(ct);
 
         await using (var editor = new BlogDbContext(options))
         {
-            var current = await editor.Post.SingleAsync(ct);
+            var current = await editor.Post.SingleAsync(p => p.Id == post.Id, ct);
             current.PostContent = "Newer content";
             current.LastModifiedUtc = DateTime.UtcNow;
             current.Tags.Add(new TagEntity { DisplayName = "Other", NormalizedName = "other" });
@@ -47,11 +48,36 @@ public class BulkPostCommandTests
         var result = await new BulkPostCommandHandler(db, events.Object)
             .HandleAsync(new BulkPostCommand([post.Id], BulkPostAction.AddTags, [11]), ct);
 
+        Assert.Equal(EntityState.Unchanged, db.Entry(unrelated).State);
         Assert.Equal(post.Id, Assert.Single(result.ChangedIds));
-        var saved = await db.Post.AsNoTracking().Include(p => p.Tags).SingleAsync(ct);
+        var saved = await db.Post.AsNoTracking().Include(p => p.Tags).SingleAsync(p => p.Id == post.Id, ct);
         Assert.Equal("Newer content", saved.PostContent);
         Assert.Equal(["New", "Other"], saved.Tags.Select(t => t.DisplayName).Order());
         events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task BulkLinks_DatabaseFailure_IsNotRetried()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var post = Published("original");
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var attempts = 0;
+        db.SavingChanges += (_, _) =>
+        {
+            attempts++;
+            throw new DbUpdateException("Write failed");
+        };
+        var events = new Mock<IEventMediator>();
+        var handler = new BulkPostCommandHandler(db, events.Object);
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            handler.HandleAsync(new BulkPostCommand([post.Id], BulkPostAction.Recycle), ct));
+        Assert.Equal(1, attempts);
+        events.VerifyNoOtherCalls();
     }
 
     [Fact]
