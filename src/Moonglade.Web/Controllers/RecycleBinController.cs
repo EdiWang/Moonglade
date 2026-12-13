@@ -1,16 +1,30 @@
-﻿using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Localization;
 using Moonglade.ActivityLog;
+using Moonglade.BackgroundServices;
+using Moonglade.Data;
 using Moonglade.Features.Page;
 using Moonglade.Features.Post;
+using Moonglade.Web.Commands;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+﻿using LiteBus.Commands.Abstractions;
 
 namespace Moonglade.Web.Controllers;
+
+public record RestorePostRequest(
+    [Required, EnumDataType(typeof(RestoreMode))] RestoreMode? Mode,
+    [property: JsonRequired] DateTimeOffset? ExpectedDeletedAtUtc,
+    DateTime? ScheduledPublishLocalTime = null,
+    [MaxLength(128)] string ClientTimeZoneId = null);
 
 [Route("api/post")]
 public class RecycleBinController(
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
+    IStringLocalizer<Program> localizer,
+    ScheduledPublishWakeUp scheduler,
     ILogger<RecycleBinController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpGet("list/recyclebin")]
@@ -20,15 +34,32 @@ public class RecycleBinController(
         var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Deleted), HttpContext.RequestAborted);
         var pages = await queryMediator.QueryAsync(new ListPageSegmentsQuery(DeletedOnly: true), HttpContext.RequestAborted);
 
-        Response.Headers["X-Recycle-Bin-Version"] = EmptyRecycleBinCommand.Version(posts.Select(p => p.Id));
+        Response.Headers["X-Recycle-Bin-Version"] = EmptyRecycleBinCommand.Version(
+            posts.Select(p => new DeletedPostVersion(p.Id, p.DeletedAtUtc)));
         return Ok(new RecycleBinListResponse(posts, pages));
     }
 
     [HttpPost("{postId:guid}/restore")]
     [PostWriteConflict]
-    public async Task<IActionResult> Restore([NotEmpty] Guid postId)
+    public async Task<IActionResult> Restore([NotEmpty] Guid postId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RestorePostRequest request = null)
     {
-        await CommandMediator.SendAsync(new RestorePostCommand(postId), HttpContext.RequestAborted);
+        var mode = request?.Mode ?? RestoreMode.Automatic;
+        DateTime? time = null;
+        if (mode == RestoreMode.Reschedule)
+        {
+            var resolution = ScheduledPublishTimeResolver.Resolve(request.ScheduledPublishLocalTime, request.ClientTimeZoneId);
+            if (!resolution.Succeeded)
+                return Problem(statusCode: StatusCodes.Status400BadRequest,
+                    detail: localizer[ScheduledPublishValidationMessages.GetMessage(resolution.Status)]);
+            time = resolution.UtcTime;
+        }
+
+        var status = await CommandMediator.SendAsync(new RestorePostCommand(postId, mode, time,
+            request?.ExpectedDeletedAtUtc?.UtcDateTime, request != null), HttpContext.RequestAborted);
+        if (status == null)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Choose a future publish time."]);
+        if (status == PostStatus.Scheduled) scheduler.WakeUp();
 
         await LogActivityAsync(
             ActivityEvents.PostRestored,
@@ -42,9 +73,10 @@ public class RecycleBinController(
     [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
     [HttpDelete("{postId:guid}/destroy")]
     [PostWriteConflict]
-    public async Task<IActionResult> Delete([NotEmpty] Guid postId)
+    public async Task<IActionResult> Delete([NotEmpty] Guid postId, [FromQuery] DateTimeOffset? deletedAt = null)
     {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId), HttpContext.RequestAborted);
+        await CommandMediator.SendAsync(new DeletePostCommand(postId, ExpectedDeletion: deletedAt?.UtcDateTime,
+            CheckDeletion: Request.Query.ContainsKey("deletedAt")), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostPermanentlyDeleted,

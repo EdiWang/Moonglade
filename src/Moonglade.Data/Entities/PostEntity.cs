@@ -22,6 +22,8 @@ public class PostEntity
     public DateTime? PubDateUtc { get; set; }
     public DateTime? LastModifiedUtc { get; set; }
     public DateTime? ScheduledPublishTimeUtc { get; set; }
+    public DateTime? DeletedAtUtc { get; set; }
+    public Guid? DeletedByAccountId { get; set; }
     public bool IsDeleted { get; set; }
     public bool IsOutdated { get; set; }
     public bool IsFeatured { get; set; }

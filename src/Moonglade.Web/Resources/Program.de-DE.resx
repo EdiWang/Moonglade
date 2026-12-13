@@ -2946,4 +2946,15 @@
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Alle Beiträge im Papierkorb werden endgültig gelöscht, auch die durch Filter ausgeblendeten Beiträge.</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>Zur Bestätigung DELETE eingeben</value></data>
   <data name="View published posts" xml:space="preserve"><value>Veröffentlichte Beiträge anzeigen</value></data>
+  <data name="All users" xml:space="preserve"><value>Alle Benutzer</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>Gelöscht von</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>Gelöscht am</value></data>
+  <data name="Just now" xml:space="preserve"><value>Gerade eben</value></data>
+  <data name="Older" xml:space="preserve"><value>Älter</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>Zuerst gelöscht</value></data>
+  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>Beim erneuten Veröffentlichen wird die URL mit dem neuen Veröffentlichungsdatum erstellt.</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>Zuletzt gelöscht</value></data>
+  <data name="Restore as draft" xml:space="preserve"><value>Als Entwurf wiederherstellen</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Unbekannt</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>Löschdatum unbekannt</value></data>
 </root>

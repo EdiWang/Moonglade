@@ -20,6 +20,15 @@ public record PostSegment
     public DateTime? ScheduledPublishTimeUtc { get; init; }
     public PostStatus PostStatus { get; init; }
     public bool IsFeatured { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? DeletedAtUtc { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DeletedByAccountId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string DeletedByName { get; init; }
+
     public bool IsDeleted { get; init; }
     public bool IsOutdated { get; init; }
 }

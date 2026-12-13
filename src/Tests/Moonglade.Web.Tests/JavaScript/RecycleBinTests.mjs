@@ -35,3 +35,19 @@ test('restore warnings distinguish private drafts, public posts and the exact sc
     assert.equal(restoreEffect(items[2], new Date(now - 1)), 'scheduled');
     assert.equal(restoreEffect({ status: 'Scheduled', scheduled: null }, now), 'missing');
 });
+
+test('deletion groups and ranges follow local calendar boundaries, preserving unknown legacy records', () => {
+    const now = new Date(2027, 0, 2, 0, 1);
+    const posts = prepareDeletedPosts([null, 30, 29, 7, 6, 2, 1, 0].map(age => ({
+        id: String(age), title: 'Sample', postStatus: 'Draft', deletedByAccountId: age === 1 ? 'other' : null,
+        deletedAtUtc: age === null ? null : new Date(2027, 0, 2 - age, 0).toISOString()
+    })), 'en-US');
+    const filters = { status: 'All', sort: 'deleted', search: '' };
+    const result = deletedPostView(posts, filters, now);
+    assert.deepEqual(result.groups.map(group => group.key), ['today', 'yesterday', 'week', 'month', 'older', 'unknownDate']);
+    assert.deepEqual(result.groups.map(group => group.posts.length), [1, 1, 2, 2, 1, 1]);
+    assert.equal(deletedPostView(posts, { ...filters, sort: 'earliest' }, now).rows.at(-1).id, 'null');
+    const dates = { ...filters, from: '2026-12-31', to: '2027-01-01' };
+    assert.deepEqual(deletedPostView(posts, dates, now).rows.map(p => p.id), ['1', '2']);
+    assert.equal(deletedPostView(posts, { ...dates, actor: 'other' }, now).rows.length, 1);
+});

@@ -16,7 +16,11 @@ public enum BulkPostAction
 public record BulkPostCommand(
     [Required, MinLength(1), MaxLength(100)] Guid[] PostIds,
     [Required, EnumDataType(typeof(BulkPostAction))] BulkPostAction? Action,
-    [MaxLength(100)] int[] TargetIds = null) : ICommand<BulkPostResult>;
+    [MaxLength(100)] int[] TargetIds = null) : ICommand<BulkPostResult>
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? ActorId { get; init; }
+}
 
 public enum BulkPostStatus { Success, Invalid, Unavailable }
 
@@ -61,7 +65,7 @@ public class BulkPostCommandHandler(BlogDbContext db, IEventMediator events)
             {
                 if (action == BulkPostAction.Recycle)
                 {
-                    post.IsDeleted = true;
+                    PostEntityHelper.Recycle(post, request.ActorId, now);
                 }
                 else
                 {

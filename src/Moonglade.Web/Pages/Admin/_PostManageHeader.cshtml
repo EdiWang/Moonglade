@@ -11,7 +11,7 @@
             <i class="bi-command"></i> @SharedLocalizer["Quick Open"] <small class="ms-1">Ctrl+K</small>
         </button>
         <button class="btn btn-sm btn-outline-secondary" x-show="posts.length" x-cloak
-                :class="{ active: filterOpen || filters.category || filters.tag }" :aria-expanded="filterOpen"
+                :class="{ active: filterOpen || filters.category || filters.tag || filters.actor || filters.from || filters.to }" :aria-expanded="filterOpen"
                 aria-controls="deletedFilters" x-on:click="filterOpen = !filterOpen">
             <i class="bi-funnel"></i> @SharedLocalizer["Filter"]
         </button>
@@ -20,6 +20,8 @@
                 @SharedLocalizer["Posts"] <span x-text="view.rows.length === posts.length ? posts.length : view.rows.length + ' / ' + posts.length"></span>
             </span>
             <select x-cloak x-show="posts.length" class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["Sort Order"]" x-model="filters.sort">
+                <option value="deleted">@SharedLocalizer["Recently deleted"]</option>
+                <option value="earliest">@SharedLocalizer["Oldest deleted first"]</option>
                 <option value="recent">@SharedLocalizer["Recently edited"]</option>
                 <option value="newest">@SharedLocalizer["Newest created first"]</option>
                 <option value="oldest">@SharedLocalizer["Oldest created first"]</option>
@@ -32,6 +34,9 @@
                 <option value="standard">@SharedLocalizer["Standard"]</option>
                 <option value="compact">@SharedLocalizer["Compact"]</option>
             </select>
+            <button class="btn btn-sm btn-outline-secondary" x-show="posts.length" x-cloak :aria-pressed="!!previewPost" :class="{ active: previewPost }"
+                    :disabled="!previewItems.length" x-on:click="previewPost ? closePreview() : preview(previewItems[0])"
+                    aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
             <button class="btn btn-sm btn-outline-secondary" :disabled="isLoading || saving" x-on:click="load()"
                     title="@SharedLocalizer["Refresh"]" aria-label="@SharedLocalizer["Refresh"]"><i class="bi-arrow-clockwise"></i></button>
             @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))

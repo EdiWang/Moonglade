@@ -60,10 +60,15 @@ public class PostController(
     public Task<IActionResult> ScheduledPreview([NotEmpty] Guid id, CancellationToken ct) =>
         RenderPreview(id, PostStatus.Scheduled, ct);
 
+    [HttpPost("recyclebin/{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> RecycleBinPreview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostStatus.Deleted, ct);
+
     private async Task<IActionResult> RenderPreview(Guid id, PostStatus status, CancellationToken ct)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
-        if (post is not { IsDeleted: false } || post.PostStatus != status) return NotFound();
+        if (post == null || (status == PostStatus.Deleted ? !post.IsDeleted : post.IsDeleted || post.PostStatus != status)) return NotFound();
 
         return new ViewResult
         {
@@ -94,7 +99,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Bulk([FromBody] BulkPostCommand command, CancellationToken ct)
     {
-        var result = await CommandMediator.SendAsync(command, ct);
+        var result = await CommandMediator.SendAsync(command with { ActorId = ActivityActor.FromPrincipal(User).AccountId }, ct);
         if (result.Status == BulkPostStatus.Invalid)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid bulk post operation.");
         if (result.Status == BulkPostStatus.Unavailable)
@@ -163,7 +168,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Delete([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true), HttpContext.RequestAborted);
+        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PostDeleted,

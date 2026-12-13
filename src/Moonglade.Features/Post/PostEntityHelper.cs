@@ -5,6 +5,14 @@ namespace Moonglade.Features.Post;
 
 internal static class PostEntityHelper
 {
+    public static void Recycle(PostEntity post, Guid? accountId, DateTime now)
+    {
+        if (post.IsDeleted) return;
+        post.IsDeleted = true;
+        post.DeletedAtUtc = now;
+        post.DeletedByAccountId = accountId;
+    }
+
     public static void SetStatus(
         PostEntity post,
         PostStatus status,

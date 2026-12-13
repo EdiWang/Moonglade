@@ -2995,4 +2995,15 @@
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Tous les articles de la corbeille seront définitivement supprimés, y compris ceux masqués par les filtres.</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>Saisissez DELETE pour confirmer</value></data>
   <data name="View published posts" xml:space="preserve"><value>Voir les articles publiés</value></data>
+  <data name="All users" xml:space="preserve"><value>Tous les utilisateurs</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>Supprimé par</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>Supprimé le</value></data>
+  <data name="Just now" xml:space="preserve"><value>À l’instant</value></data>
+  <data name="Older" xml:space="preserve"><value>Plus anciens</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>Suppressions les plus anciennes</value></data>
+  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>La publication de ce brouillon générera une URL avec la nouvelle date de publication.</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>Suppressions récentes</value></data>
+  <data name="Restore as draft" xml:space="preserve"><value>Restaurer en brouillon</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>Date de suppression inconnue</value></data>
 </root>

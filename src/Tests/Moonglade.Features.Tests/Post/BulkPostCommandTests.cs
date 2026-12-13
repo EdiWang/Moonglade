@@ -88,5 +88,13 @@ public class BulkPostCommandTests
         Assert.Equal(post.PubDateUtc, saved.PubDateUtc);
         Assert.Equal(post.RouteLink, saved.RouteLink);
         events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), default, CancellationToken.None), Times.Exactly(4));
+
+        var actor = Guid.NewGuid();
+        var recycle = new BulkPostCommand(ids, BulkPostAction.Recycle) { ActorId = actor };
+        Assert.Equal(2, (await handler.HandleAsync(recycle, ct)).ChangedIds.Length);
+        var deleted = await db.Post.AsNoTracking().Where(p => p.IsDeleted).ToListAsync(ct);
+        Assert.Equal(2, deleted.Count);
+        Assert.All(deleted, p => Assert.Equal(actor, p.DeletedByAccountId));
+        Assert.NotNull(Assert.Single(deleted.Select(p => p.DeletedAtUtc).Distinct()));
     }
 }

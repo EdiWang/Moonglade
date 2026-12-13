@@ -8,7 +8,7 @@ public enum ScheduleAction { Reschedule, Publish, Cancel, Recycle }
 public enum ScheduleResult { Changed, Unchanged, Conflict, InvalidTime }
 
 public record ChangeScheduleCommand(Guid Id, ScheduleAction Action, DateTime? ExpectedScheduleUtc,
-    DateTime? ExpectedModifiedUtc, DateTime? NewTimeUtc) : ICommand<ScheduleResult>;
+    DateTime? ExpectedModifiedUtc, DateTime? NewTimeUtc, Guid? ActorId = null) : ICommand<ScheduleResult>;
 
 public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator events, TimeProvider clock)
     : ICommandHandler<ChangeScheduleCommand, ScheduleResult>
@@ -39,7 +39,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 post.LastModifiedUtc = now;
                 break;
             case ScheduleAction.Recycle:
-                post.IsDeleted = true;
+                PostEntityHelper.Recycle(post, request.ActorId, now);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(request));

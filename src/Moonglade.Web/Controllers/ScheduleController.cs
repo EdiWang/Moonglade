@@ -5,6 +5,7 @@ using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
 using Moonglade.Features.Post;
 using Moonglade.Web.Commands;
+using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
@@ -50,7 +51,7 @@ public class ScheduleController(
         }
 
         var result = await CommandMediator.SendAsync(new ChangeScheduleCommand(postId, operation,
-            request.ExpectedScheduleUtc?.UtcDateTime, request.ExpectedModifiedUtc?.UtcDateTime, newTime), ct);
+            request.ExpectedScheduleUtc?.UtcDateTime, request.ExpectedModifiedUtc?.UtcDateTime, newTime, ActivityActor.FromPrincipal(User).AccountId), ct);
         if (result == ScheduleResult.Conflict)
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["The post changed. Reload the page to see its current state."]);

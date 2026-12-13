@@ -63,3 +63,9 @@ Run [PostgreSQL script 13](PostgreSql/13.unified-accounts.sql) or [SQL Server sc
 4. Apply the scripts to the stopped deployment, then start the matching upgraded application. Verify owner sign-in or pending setup, the public profile and an existing OIDC binding where configured. In Account Settings, check the two available collaborator slots. [Account release checklist](../src/Tests/README.md#owner-account-release-acceptance)
 
 If rollback is needed, stop all upgraded hosts before restoring the pre-upgrade database backup and its matching application version. The old application expects the old owner table. Restoring the backup also reverts database changes made after that backup, including any new collaborator accounts and subsequent content changes.
+
+## Post Deletion Tracking (14)
+
+After script 13, stop all hosts and back up the database. Run [PostgreSQL script 14](PostgreSql/14.post-deletion-tracking.sql) or [SQL Server script 14](SqlServer/14.post-deletion-tracking.sql) before starting the release with post deletion tracking. Fresh installations create both columns directly. Rehearse on a restored copy and rerun to verify that deletion timestamps and account IDs remain intact.
+
+Both fields are nullable. Earlier deletions remain unknown. The account ID has no foreign key so removing a collaborator does not affect recycled posts. If recovery is necessary, stop hosts and restore the backup and matching application.

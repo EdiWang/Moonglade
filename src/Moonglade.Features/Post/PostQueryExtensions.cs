@@ -27,6 +27,8 @@ public static class PostQueryExtensions
             PostStatus = p.PostStatus,
             IsFeatured = p.IsFeatured,
             IsDeleted = p.IsDeleted,
+            DeletedAtUtc = p.DeletedAtUtc,
+            DeletedByAccountId = p.DeletedByAccountId,
             IsOutdated = p.IsOutdated,
             CreateTimeUtc = p.CreateTimeUtc,
             LastModifiedUtc = p.LastModifiedUtc,

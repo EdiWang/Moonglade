@@ -88,6 +88,46 @@ public partial class ActivityLogHttpTests
     }
 
     [Fact]
+    public async Task RecycleBin_TracksActorGuardsPreviewAndChecksVersionBeforeRestoring()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(PostController), typeof(RecycleBinController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Recycled", "recycled", DateTime.UtcNow.AddDays(-1));
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        var url = $"/api/post/{post.Id}";
+        var preview = $"/api/post/recyclebin/{post.Id}/preview";
+        using var hidden = await client.PostAsync(preview, null, ct);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        using var recycle = await client.DeleteAsync(url + "/recycle", ct);
+        recycle.EnsureSuccessStatusCode();
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(ActivityLogHttpFixture.OwnerId, saved.DeletedByAccountId);
+        Assert.NotNull(saved.DeletedAtUtc);
+        using var visible = await client.PostAsync(preview, null, ct);
+        visible.EnsureSuccessStatusCode();
+        Assert.True(visible.Headers.CacheControl?.NoStore);
+        using var stale = await client.PostAsJsonAsync(url + "/restore", new RestorePostRequest(RestoreMode.Draft, null), ct);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var invalid = await client.PostAsJsonAsync(url + "/restore",
+            new RestorePostRequest(RestoreMode.Reschedule, saved.DeletedAtUtc, DateTime.UtcNow.AddHours(-1), "UTC"), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var valid = await client.PostAsJsonAsync(url + "/restore",
+            new RestorePostRequest(RestoreMode.Reschedule, saved.DeletedAtUtc, DateTime.UtcNow.AddDays(1), "UTC"), ct);
+        Assert.Equal(HttpStatusCode.NoContent, valid.StatusCode);
+        saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Null(saved.DeletedAtUtc);
+        Assert.Null(saved.DeletedByAccountId);
+        Assert.True(saved.ScheduledPublishTimeUtc > DateTime.UtcNow);
+    }
+
+    [Fact]
     public async Task RecycleBin_RejectsStaleClearAndProtectsRestoredPosts()
     {
         var ct = TestContext.Current.CancellationToken;

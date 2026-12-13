@@ -2946,4 +2946,15 @@
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>将永久删除回收站内的全部文章，包括被筛选条件隐藏的文章。</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>输入 DELETE 确认</value></data>
   <data name="View published posts" xml:space="preserve"><value>查看已发布的文章</value></data>
+  <data name="All users" xml:space="preserve"><value>所有用户</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>删除人</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>删除时间</value></data>
+  <data name="Just now" xml:space="preserve"><value>刚刚</value></data>
+  <data name="Older" xml:space="preserve"><value>更早</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>最早删除优先</value></data>
+  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>此草稿再次发布时，将按新的发布日期生成网址。</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>最近删除优先</value></data>
+  <data name="Restore as draft" xml:space="preserve"><value>恢复为草稿</value></data>
+  <data name="Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>删除时间未知</value></data>
 </root>

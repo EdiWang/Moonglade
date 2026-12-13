@@ -3,17 +3,26 @@ import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
-import { prepareDeletedPosts, deletedPostView, restoreEffect } from './admin.recyclebin.list.mjs';
+import { createPostPreview } from './admin.post.preview.mjs';
+import { adjustSchedule } from './admin.scheduled.list.mjs';
+import { prepareDeletedPosts, deletedPostView, restoreEffect, previousDays } from './admin.recyclebin.list.mjs';
 
 const densityKey = 'admin.recyclebin.density';
 
 Alpine.data('deletedPosts', () => ({
     ...createQuickOpen(),
+    ...createPostPreview('/api/post/recyclebin/'),
+    previewItems: [],
+    actors: [],
+    mode: 'Original',
+    proposed: '',
+    validation: '',
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     posts: [],
     categories: [],
     tags: [],
-    filters: { search: '', status: 'All', category: '', tag: '', sort: 'recent' },
-    view: { rows: [], counts: {} },
+    filters: { search: '', status: 'All', category: '', tag: '', sort: 'deleted', actor: '', from: '', to: '' },
+    view: { rows: [], groups: [], counts: {} },
     density: 'standard',
     expanded: null,
     filterOpen: false,
@@ -29,6 +38,8 @@ Alpine.data('deletedPosts', () => ({
 
     init() {
         this.initFinder();
+        this.labels = document.getElementById('localizedStrings').dataset;
+        this.relative = new Intl.RelativeTimeFormat(this.labels.locale, { style: 'short' });
         this.modal = new bootstrap.Modal(this.$refs.confirm);
         this.$refs.confirm.addEventListener('shown.bs.modal', () => this.$refs.cancel.focus());
         this.$refs.confirm.addEventListener('hide.bs.modal', event => {
@@ -49,13 +60,17 @@ Alpine.data('deletedPosts', () => ({
             this.refresh();
             document.querySelector('.admin-main-body').scrollTop = 0;
         });
-        this.timer = setInterval(() => this.now = new Date(), 30000);
+        this.timer = setInterval(() => {
+            this.now = new Date();
+            this.refresh();
+        }, 30000);
         this.load();
     },
 
     destroy() {
         clearInterval(this.timer);
         this.destroyFinder();
+        this.closePreview();
         this.modal.dispose();
     },
 
@@ -69,11 +84,36 @@ Alpine.data('deletedPosts', () => ({
     },
 
     refresh() {
-        this.view = deletedPostView(this.posts, this.filters);
+        const index = this.previewItems.findIndex(p => p.id === this.previewPost?.id);
+        this.view = deletedPostView(this.posts, this.filters, this.now);
+        this.previewItems = this.view.rows;
+        if (!this.previewPost) return;
+        const current = this.previewItems.find(p => p.id === this.previewPost.id);
+        if (current && current.deletedAtUtc === this.previewPost.deletedAtUtc) this.previewPost = current;
+        else if (this.previewItems.length) this.preview(current ?? this.previewItems[Math.max(0, Math.min(index, this.previewItems.length - 1))]);
+        else this.closePreview();
+    },
+
+    deletionTime(post) {
+        if (!post.deleted) return this.labels.unknownDate;
+        const minutes = Math.floor((this.now - post.deleted) / 60000);
+        if (minutes < 1) return this.labels.justNow;
+        if (minutes < 60) return this.relative.format(-minutes, 'minute');
+        if (minutes < 1440) return this.relative.format(-Math.floor(minutes / 60), 'hour');
+        return post.deletedLabel;
+    },
+
+    setRange(days) {
+        Object.assign(this.filters, previousDays(new Date(), days));
+    },
+
+    changeDate(input, field) {
+        if (input.reportValidity()) this.filters[field] = input.value;
+        else input.value = this.filters[field];
     },
 
     clearFilters() {
-        Object.assign(this.filters, { search: '', status: 'All', category: '', tag: '' });
+        Object.assign(this.filters, { search: '', status: 'All', category: '', tag: '', actor: '', from: '', to: '' });
     },
 
     async load() {
@@ -83,6 +123,14 @@ Alpine.data('deletedPosts', () => ({
             const response = await fetch2('/api/post/list/recyclebin', 'GET', null, { rawResponse: true });
             const data = await response.json();
             this.posts = prepareDeletedPosts(data.posts, getLocalizedString('locale'));
+            const actors = new Map();
+            for (const post of this.posts) {
+                post.actorName ||= post.actor === 'unknown' ? this.labels.unknown : this.labels.unknown + ' · ' + post.actor.slice(0, 8);
+                post.statusLabel = getLocalizedString(post.status.toLowerCase());
+                actors.set(post.actor, post.actorName);
+            }
+            this.actors = [...actors].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+            if (!actors.has(this.filters.actor)) this.filters.actor = '';
             this.version = response.headers.get('X-Recycle-Bin-Version');
             const options = key => [...new Set(this.posts.flatMap(p => p[key]))].sort((a, b) => a.localeCompare(b));
             this.categories = options('categories');
@@ -107,8 +155,16 @@ Alpine.data('deletedPosts', () => ({
         this.target = post;
         this.confirmation = '';
         this.effect = post ? restoreEffect(post, new Date()) : '';
+        this.mode = ['overdue', 'missing'].includes(this.effect) ? 'Draft' : 'Original';
+        this.validation = '';
+        this.proposed = '';
         if (action === 'restore' && this.effect === 'draft') this.commit();
         else this.modal.show();
+    },
+
+    adjust(hours) {
+        this.proposed = adjustSchedule(new Date(), hours, new Date());
+        this.validation = '';
     },
 
     async commit() {
@@ -117,27 +173,38 @@ Alpine.data('deletedPosts', () => ({
         if (action === 'empty' && (this.confirmation !== 'DELETE' || !version)) return;
         if (action === 'restore' && this.effect !== restoreEffect(target, new Date())) {
             this.effect = restoreEffect(target, new Date());
+            this.mode = 'Draft';
             this.$refs.cancel.focus();
             return;
         }
         const empty = action === 'empty';
         const restore = action === 'restore';
         const path = empty ? 'recyclebin?version=' + encodeURIComponent(version) :
-            target.id + (restore ? '/restore' : '/destroy');
+            target.id + (restore ? '/restore' : '/destroy?deletedAt=' + encodeURIComponent(target.deletedAtUtc ?? ''));
+        const payload = restore ? { mode: this.mode, expectedDeletedAtUtc: target.deletedAtUtc } : null;
+        if (restore && this.mode === 'Reschedule') {
+            if (!this.proposed) return;
+            payload.scheduledPublishLocalTime = this.proposed;
+            payload.clientTimeZoneId = this.zone;
+        }
         this.saving = true;
         try {
-            await fetch2('/api/post/' + path, restore ? 'POST' : 'DELETE', null, { includeStatus: true });
+            await fetch2('/api/post/' + path, restore ? 'POST' : 'DELETE', payload, { includeStatus: true });
             this.posts = this.posts.filter(p => !empty && p.id !== target.id);
             this.version = '';
             this.refresh();
             success(getLocalizedString(empty ? 'cleared' : restore ? 'postRestored' : 'postDeleted'));
         } catch (err) {
+            if (err.status === 400 && this.mode === 'Reschedule') {
+                this.validation = err.message;
+                return;
+            }
             error(err.message);
         } finally {
             this.saving = false;
-            this.modal.hide();
-            this.action = '';
-            await this.load();
         }
+        this.modal.hide();
+        this.action = '';
+        await this.load();
     }
 }));

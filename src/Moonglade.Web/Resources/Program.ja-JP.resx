@@ -2946,4 +2946,15 @@
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>フィルターで非表示の記事を含め、ごみ箱内のすべての記事を完全に削除します。</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>確認のため DELETE と入力してください</value></data>
   <data name="View published posts" xml:space="preserve"><value>公開済みの記事を表示</value></data>
+  <data name="All users" xml:space="preserve"><value>すべてのユーザー</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>削除者</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>削除日時</value></data>
+  <data name="Just now" xml:space="preserve"><value>たった今</value></data>
+  <data name="Older" xml:space="preserve"><value>それ以前</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>削除日時の古い順</value></data>
+  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>この下書きを再公開すると、新しい公開日に基づいて URL が生成されます。</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>削除日時の新しい順</value></data>
+  <data name="Restore as draft" xml:space="preserve"><value>下書きとして復元</value></data>
+  <data name="Unknown" xml:space="preserve"><value>不明</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>削除日時不明</value></data>
 </root>
