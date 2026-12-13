@@ -80,20 +80,24 @@ Alpine.data('postManager', () => withPagination(20, {
         this.sortDescending = params.get('sortDescending') === 'false' ? 'false' : 'true';
     },
 
-    buildQuery(forApi = false) {
-        const params = new URLSearchParams({
-            pageIndex: this.currentPage,
-            pageSize: this.pageSize,
-            sortDescending: this.sortDescending
-        });
-        if (this.titleFilter) params.set('title', this.titleFilter);
+    filterParams(title = this.titleFilter) {
+        const params = { sortDescending: this.sortDescending };
+        if (title) params.title = title;
         for (const [key, value] of Object.entries(this.filters)) {
-            if (!value) continue;
-            if (forApi && key === 'from') params.set('publishedFrom', localBoundary(value));
-            else if (forApi && key === 'to') params.set('publishedBefore', localBoundary(value, true));
-            else params.set(key, value);
+            if (value) params[key] = value;
         }
-        return params.toString();
+        return params;
+    },
+
+    buildQuery(filters = this.filterParams()) {
+        return new URLSearchParams({ pageIndex: this.currentPage, pageSize: this.pageSize, ...filters });
+    },
+
+    apiQuery() {
+        const { from, to, ...filters } = this.filterParams();
+        if (from) filters.publishedFrom = localBoundary(from);
+        if (to) filters.publishedBefore = localBoundary(to, true);
+        return this.buildQuery(filters);
     },
 
     async loadData(scrollTop = 0) {
@@ -103,7 +107,7 @@ Alpine.data('postManager', () => withPagination(20, {
         const id = ++this.requestId;
         this.isLoading = true;
         try {
-            const data = await fetch2(`/api/post/list?${this.buildQuery(true)}`, 'GET');
+            const data = await fetch2(`/api/post/list?${this.apiQuery()}`, 'GET');
             if (id !== this.requestId) return;
 
             this.totalRows = data.totalItemCount ?? 0;

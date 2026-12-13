@@ -17,7 +17,6 @@ Alpine.data('postEditor', () => ({
     postId: null,
     isLoading: true,
     isSaving: false,
-    isAutoSaving: false,
     submitAction: 'save',
     categories: [],
     languages: [],
@@ -229,39 +228,39 @@ Alpine.data('postEditor', () => ({
             }
         }
 
-        try {
-            const resp = await this.savePost();
-
-            if (resp && resp.postId) {
-                success(this.getString('postSaved'));
-                this.syncAutoSaveAvailability();
-
-                if (this.submitAction === 'preview') {
-                    window.open(`/admin/post/preview/${resp.postId}`);
-                }
-            }
-        } catch (err) {
-            error(err);
-        } finally {
-            this.isSaving = false;
-            this.submitAction = 'save';
-        }
+        const action = this.submitAction;
+        this.submitAction = 'save';
+        await this.savePost(action);
     },
 
-    async savePost() {
+    async savePost(action) {
         this.isSaving = true;
+        try {
+            const resp = await fetch2('/api/post/createoredit', 'POST', this.createPostRequestData());
+            if (!resp?.postId) return;
 
-        const resp = await fetch2('/api/post/createoredit', 'POST', this.createPostRequestData());
-
-        if (resp && resp.postId) {
             this.postId = resp.postId;
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
             this.isFormDirty = false;
             this.lastSavedSnapshot = this.createPostSnapshot();
-        }
 
-        return resp;
+            if (action === 'autoSave') {
+                const savedAt = new Date().toLocaleTimeString();
+                this.updateAutoSaveStatus(this.getString('autoSavedAt').replace('{0}', savedAt));
+                return;
+            }
+
+            success(this.getString('postSaved'));
+            this.syncAutoSaveAvailability();
+            if (action === 'preview') {
+                window.open(`/admin/post/preview/${resp.postId}`);
+            }
+        } catch (err) {
+            error(err);
+        } finally {
+            this.isSaving = false;
+        }
     },
 
     setupAutoSave() {
@@ -337,7 +336,7 @@ Alpine.data('postEditor', () => ({
     },
 
     async autoSave() {
-        if (!this.isDraftPost() || this.isLoading || this.isSaving || this.isAutoSaving) return;
+        if (!this.isDraftPost() || this.isLoading || this.isSaving) return;
 
         this.syncEditorContent();
         this.syncTags();
@@ -350,23 +349,7 @@ Alpine.data('postEditor', () => ({
         const currentSnapshot = this.createPostSnapshot();
         if (currentSnapshot === this.lastSavedSnapshot) return;
 
-        this.isAutoSaving = true;
-        const originalSubmitAction = this.submitAction;
-        this.submitAction = 'save';
-
-        try {
-            const resp = await this.savePost();
-            if (resp && resp.postId) {
-                const savedAt = new Date().toLocaleTimeString();
-                this.updateAutoSaveStatus(this.getString('autoSavedAt').replace('{0}', savedAt));
-            }
-        } catch (err) {
-            error(err);
-        } finally {
-            this.isAutoSaving = false;
-            this.isSaving = false;
-            this.submitAction = originalSubmitAction;
-        }
+        await this.savePost('autoSave');
     },
 
     updateAutoSaveStatus(message) {

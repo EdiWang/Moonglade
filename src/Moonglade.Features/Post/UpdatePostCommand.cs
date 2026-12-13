@@ -9,7 +9,6 @@ namespace Moonglade.Features.Post;
 public record UpdatePostCommand(Guid Id, PostEditModel Payload) : ICommand<PostCommandResult>
 {
     public DateTime? ExpectedModifiedUtc { get; init; }
-    public bool CheckSchedule { get; init; }
 }
 
 public sealed class ScheduleChangedException : Exception;
@@ -26,11 +25,10 @@ public class UpdatePostCommandHandler(
         var post = await db.Post
             .Include(p => p.Tags)
             .Include(p => p.PostCategory)
-                .ThenInclude(pc => pc.Category)
             .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new InvalidOperationException($"Post {postId} is not found.");
 
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
-        if (request.CheckSchedule && (post.PostStatus == PostStatus.Scheduled || postEditModel.PostStatus == PostStatus.Scheduled) &&
+        if ((post.PostStatus == PostStatus.Scheduled || postEditModel.PostStatus == PostStatus.Scheduled) &&
             (post.IsDeleted || post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10))
             throw new ScheduleChangedException();
 

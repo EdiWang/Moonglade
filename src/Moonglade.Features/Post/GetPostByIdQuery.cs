@@ -8,13 +8,11 @@ public class GetPostByIdQueryHandler(BlogDbContext db) : IQueryHandler<GetPostBy
 {
     public async Task<PostEntity> HandleAsync(GetPostByIdQuery request, CancellationToken ct)
     {
-        var post = await db.Post
+        return await db.Post
             .AsNoTracking()
             .Include(p => p.Tags)
             .Include(p => p.PostCategory)
                 .ThenInclude(pc => pc.Category)
             .FirstOrDefaultAsync(p => p.Id == request.Id, ct);
-
-        return post;
     }
 }

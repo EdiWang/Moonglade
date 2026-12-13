@@ -83,7 +83,7 @@ internal static class PostEntityHelper
 
         var tags = string.IsNullOrWhiteSpace(tagString)
             ? []
-            : tagString.Split(',').ToArray();
+            : tagString.Split(',');
 
         foreach (var item in tags)
         {

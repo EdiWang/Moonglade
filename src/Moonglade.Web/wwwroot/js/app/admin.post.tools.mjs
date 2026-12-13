@@ -68,10 +68,7 @@ export function createPostTools() {
         saveView() {
             const name = this.viewName.trim();
             if (!name || this.savedViews.some(v => v.name === name)) return;
-            this.search();
-            const query = new URLSearchParams(this.buildQuery());
-            query.delete('pageIndex');
-            query.delete('pageSize');
+            const query = new URLSearchParams(this.filterParams(this.searchText.trim()));
             if (this.saveViews([...this.savedViews, { name, query: query.toString() }])) {
                 this.viewName = '';
                 success(getLocalizedString('saved'));

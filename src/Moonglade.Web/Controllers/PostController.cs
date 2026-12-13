@@ -89,8 +89,7 @@ public class PostController(
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
         if (result == QuickEditStatus.Updated)
-            await LogActivityAsync(ActivityEvents.PostUpdated, $"Post #{id}",
-                ActivityLogDetails.Create(("PostId", id)), targetId: id.ToString());
+            await LogPostActivityAsync(ActivityEvents.PostUpdated, id);
 
         return NoContent();
     }
@@ -110,9 +109,7 @@ public class PostController(
         var eventKey = command.Action == BulkPostAction.Recycle ? ActivityEvents.PostDeleted : ActivityEvents.PostUpdated;
         foreach (var id in result.ChangedIds)
         {
-            await LogActivityAsync(eventKey, $"Post #{id}",
-                ActivityLogDetails.Create(("PostId", id)),
-                targetId: id.ToString());
+            await LogPostActivityAsync(eventKey, id);
         }
 
         return Ok(result.ChangedIds.Length);
@@ -173,11 +170,7 @@ public class PostController(
         await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
         if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
 
-        await LogActivityAsync(
-            ActivityEvents.PostDeleted,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+        await LogPostActivityAsync(ActivityEvents.PostDeleted, postId);
 
         return NoContent();
     }
@@ -188,11 +181,7 @@ public class PostController(
     {
         await CommandMediator.SendAsync(new PublishPostCommand(postId), HttpContext.RequestAborted);
 
-        await LogActivityAsync(
-            ActivityEvents.PostPublished,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+        await LogPostActivityAsync(ActivityEvents.PostPublished, postId);
 
         return NoContent();
     }
@@ -203,11 +192,7 @@ public class PostController(
     {
         await CommandMediator.SendAsync(new UnpublishPostCommand(postId), HttpContext.RequestAborted);
 
-        await LogActivityAsync(
-            ActivityEvents.PostUnpublished,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+        await LogPostActivityAsync(ActivityEvents.PostUnpublished, postId);
 
         return NoContent();
     }
@@ -256,11 +241,6 @@ public class PostController(
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), HttpContext.RequestAborted);
         if (post == null) return NotFound();
 
-        var tagStr = post.Tags
-            .Select(p => p.DisplayName)
-            .Aggregate(string.Empty, (current, item) => current + item + ",")
-            .TrimEnd(',');
-
         var response = new PostEditDetail
         {
             PostId = post.Id,
@@ -277,7 +257,7 @@ public class PostController(
             LanguageCode = post.ContentLanguageCode,
             ContentAbstract = post.ContentAbstract?.Replace("\u00A0\u2026", string.Empty),
             Keywords = post.Keywords,
-            Tags = tagStr,
+            Tags = string.Join(',', post.Tags.Select(t => t.DisplayName)),
             PublishDate = post.PubDateUtc,
             ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc,
@@ -304,6 +284,9 @@ public class PostController(
             Posts = posts
         });
     }
+
+    private Task LogPostActivityAsync(string eventKey, Guid postId) =>
+        LogActivityAsync(eventKey, $"Post #{postId}", ActivityLogDetails.Create(("PostId", postId)), targetId: postId.ToString());
 
     private PostOperationContext CreatePostOperationContext()
     {

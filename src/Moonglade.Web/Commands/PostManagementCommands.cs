@@ -69,7 +69,6 @@ public class SavePostCommandHandler(
                 await commandMediator.SendAsync(new CreatePostCommand(model), ct) :
                 await commandMediator.SendAsync(new UpdatePostCommand(model.PostId, model)
                 {
-                    CheckSchedule = true,
                     ExpectedModifiedUtc = request.PreviousLastModifiedUtc?.UtcDateTime
                 }, ct);
 
