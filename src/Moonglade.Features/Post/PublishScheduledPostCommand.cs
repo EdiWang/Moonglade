@@ -35,7 +35,7 @@ public class PublishScheduledPostCommandHandler(
 
             try
             {
-                rows = await db.SaveChangesAsync(ct);
+                rows = await PostEntityHelper.SaveWithRoutesAsync(db, scheduledPosts, ct);
                 break;
             }
             catch (DbUpdateConcurrencyException ex) when (ex.Entries.Count > 0 && ex.Entries.All(entry =>

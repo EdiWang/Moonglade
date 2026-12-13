@@ -23,7 +23,10 @@ export function createFormMixin() {
             });
 
             window.addEventListener('beforeunload', (event) => {
-                if (this.isFormDirty) {
+                this.syncEditorContent();
+                this.syncTags();
+                if (this.createPostSnapshot() !== this.lastSavedSnapshot) {
+                    event.preventDefault();
                     const message = getLocalizedString('unsavedChanges');
                     event.returnValue = message;
                     return message;

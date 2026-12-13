@@ -48,7 +48,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 throw new ArgumentOutOfRangeException(nameof(request));
         }
 
-        await db.SaveChangesAsync(ct);
+        await PostEntityHelper.SaveWithRoutesAsync(db, [post], ct);
         if (request.Action == ScheduleAction.Recycle) request.DeletedAtUtc = post.DeletedAtUtc;
         await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
         return ScheduleResult.Changed;

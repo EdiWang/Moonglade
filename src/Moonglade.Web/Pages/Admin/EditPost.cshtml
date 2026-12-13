@@ -250,41 +250,41 @@
 
             <div class="schedule-info d-inline-block text-muted ms-4" x-html="scheduleInfoHtml"></div>
         </div>
+    </form>
 
-        <!-- Publish Modal -->
-        <div class="modal fade" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="publishModalLabel">@SharedLocalizer["Publish"]</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+    <div class="modal fade" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="publishModalLabel">@SharedLocalizer["Publish"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-check form-switch mb-3">
+                        <input type="checkbox"
+                               x-model="publishFeedIncluded"
+                               class="form-check-input"
+                               id="publishFeedIncluded">
+                        <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
                     </div>
-                    <div class="modal-body">
-                        <div class="form-check form-switch mb-3">
-                            <input type="checkbox"
-                                   x-model="formData.feedIncluded"
-                                   class="form-check-input"
-                                   id="publishFeedIncluded">
-                            <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
-                        </div>
-                        <div class="form-check form-switch mb-3">
-                            <input type="checkbox"
-                                   x-model="enableSchedule"
-                                   class="form-check-input"
-                                   id="enableScheduleToggle">
-                            <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
-                        </div>
-                        <div x-show="enableSchedule" x-cloak class="mb-2">
-                            <label class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
-                            <input type="datetime-local" x-model="formData.scheduledPublishLocalTime" class="form-control" :min="minScheduleDate" />
-                        </div>
+                    <div class="form-check form-switch mb-3">
+                        <input type="checkbox"
+                               x-model="enableSchedule"
+                               class="form-check-input"
+                               id="enableScheduleToggle">
+                        <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                        <button type="button" class="btn btn-accent" x-on:click="submitPublish">@SharedLocalizer["Submit"]</button>
+                    <div x-show="enableSchedule" x-cloak class="mb-2">
+                        <label class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
+                        <input type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
+                               :disabled="!enableSchedule" required />
                     </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
+                    <button type="button" class="btn btn-accent" x-on:click="submitPublish">@SharedLocalizer["Submit"]</button>
                 </div>
             </div>
         </div>
-    </form>
+    </div>
 </div>

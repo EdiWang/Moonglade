@@ -91,7 +91,7 @@ public class SavePostCommandHandler(
                 ProcessPublishedPost(request.PreviousLastModifiedUtc, postEntity, request.Context, settings.AdvancedSettings));
         }
 
-        return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc);
+        return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc, postEntity.Slug);
     }
 
     private void AfterSave(Guid postId, string operation, Action action)
@@ -151,6 +151,8 @@ public class SavePostCommandHandler(
 
     private void ProcessIndexing(DateTimeOffset? lastModifiedUtc, bool isNewPublish, Uri link)
     {
+        if (string.IsNullOrWhiteSpace(configuration["IndexNow:ApiKey"])) return;
+
         bool indexCoolDown = true;
         var minimalIntervalMinutes = int.Parse(configuration["IndexNow:MinimalIntervalMinutes"]!);
         if (lastModifiedUtc.HasValue)

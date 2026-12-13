@@ -3,6 +3,8 @@ import { getLocalizedString, parseUtcDate, toLocalDateTimeInputValue } from './u
 export function createScheduleMixin() {
     return {
         enableSchedule: false,
+        publishTime: '',
+        publishFeedIncluded: true,
         scheduleInfoHtml: '',
         minScheduleDate: '',
 
@@ -20,17 +22,20 @@ export function createScheduleMixin() {
         },
 
         openPublishModal() {
+            this.enableSchedule = this.formData.postStatus === 'Scheduled';
+            this.publishTime = this.formData.scheduledPublishLocalTime || '';
+            this.publishFeedIncluded = this.formData.feedIncluded;
             this.updateMinScheduleDate();
-            const modal = new bootstrap.Modal(document.getElementById('publishModal'));
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('publishModal'));
             modal.show();
         },
 
         submitPublish() {
+            if (this.enableSchedule && !document.querySelector('#publishModal input[type=datetime-local]').reportValidity()) return;
             const modal = bootstrap.Modal.getInstance(document.getElementById('publishModal'));
             if (modal) modal.hide();
 
-            this.submitAction = 'publish';
-            this.handleSubmit();
+            this.savePost('publish');
         },
 
         updateMinScheduleDate() {

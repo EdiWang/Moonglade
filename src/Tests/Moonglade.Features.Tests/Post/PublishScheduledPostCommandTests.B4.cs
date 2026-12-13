@@ -7,11 +7,41 @@ using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moq;
+using System.Data.Common;
 
 namespace Moonglade.Features.Tests.Post;
 
 public partial class PublishScheduledPostCommandTests
 {
+    [Fact]
+    public async Task HandleAsync_BatchPublicRouteCollision_SuffixesOnePost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        db.Post.AddRange(
+            CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "shared", DueCutoffUtc.UtcDateTime.AddDays(-1)),
+            CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "shared", DueCutoffUtc.UtcDateTime));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var handler = new PublishScheduledPostCommandHandler(db,
+            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), Mock.Of<IEventMediator>(),
+            NullLogger<PublishScheduledPostCommandHandler>.Instance);
+
+        Assert.Equal(2, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+
+        var posts = await db.Post.AsNoTracking().ToListAsync(ct);
+        Assert.All(posts, post =>
+        {
+            Assert.False(post.IsDeleted);
+            Assert.Equal(PostStatus.Published, post.PostStatus);
+            Assert.Equal(SuccessfulPublishTimeUtc.UtcDateTime, post.PubDateUtc);
+            Assert.Equal($"2026/8/15/{post.Slug}", post.RouteLink);
+        });
+        Assert.Single(posts, post => post.Slug == "shared");
+        var duplicate = Assert.Single(posts, post => post.Slug != "shared");
+        Assert.Matches(@"^shared-[^/\s]+$", duplicate.Slug);
+    }
+
     [Fact]
     public async Task HandleAsync_OverlappingWorkers_PublishesAndNotifiesOnce()
     {
@@ -26,16 +56,15 @@ public partial class PublishScheduledPostCommandTests
         winnerDb.Post.Add(post);
         await winnerDb.SaveChangesAsync(ct);
 
-        var pause = new ScheduledSaveProbe();
-        await using var staleDb = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>(options)
-            .AddInterceptors(pause).Options);
         var staleSaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resumeStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        pause.BeforeSave = async token =>
+        var pause = new PublicationTransactionProbe(async token =>
         {
             staleSaving.SetResult();
             await resumeStale.Task.WaitAsync(token);
-        };
+        });
+        await using var staleDb = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>(options)
+            .AddInterceptors(pause).Options);
         var winnerEvents = new List<IEvent>();
         var staleEvents = new List<IEvent>();
         var winner = new PublishScheduledPostCommandHandler(winnerDb,
@@ -325,21 +354,31 @@ public partial class PublishScheduledPostCommandTests
         State(PostEntity post) => (post.Id, post.Title, post.PostStatus, post.IsDeleted, post.ScheduledPublishTimeUtc,
             post.PubDateUtc, post.RouteLink, post.LastModifiedUtc);
 
+    // The two contexts share a SQLite connection. Pause after selection, before the route transaction.
+    private sealed class PublicationTransactionProbe(Func<CancellationToken, Task> beforeTransaction) : DbTransactionInterceptor
+    {
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default)
+        {
+            await beforeTransaction(cancellationToken);
+            return result;
+        }
+    }
+
     private sealed class ScheduledSaveProbe : SaveChangesInterceptor
     {
         public int Saves { get; private set; }
         public Exception? Failure { get; set; }
         public bool SuppressSave { get; set; }
-        public Func<CancellationToken, Task>? BeforeSave { get; set; }
         public Action? AfterSave { get; set; }
 
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             Saves++;
             if (Failure is not null) throw Failure;
-            if (BeforeSave is not null) await BeforeSave(cancellationToken);
-            return SuppressSave ? InterceptionResult<int>.SuppressWithResult(0) : result;
+            return ValueTask.FromResult(SuppressSave ? InterceptionResult<int>.SuppressWithResult(0) : result);
         }
 
         public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,

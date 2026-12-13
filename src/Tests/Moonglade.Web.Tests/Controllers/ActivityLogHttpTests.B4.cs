@@ -15,6 +15,7 @@ using Moonglade.Web.Controllers;
 using Moonglade.Web.Models;
 using Moonglade.Web.Tests.TestSupport;
 using Moq;
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -277,12 +278,26 @@ public partial class ActivityLogHttpTests
         else Assert.Equal("post.automatically-published", Assert.Single(logs).EventKey);
     }
 
-    private sealed class BeforePostWrite : SaveChangesInterceptor
+    private sealed class BeforePostWrite : DbTransactionInterceptor, ISaveChangesInterceptor
     {
         public Func<CancellationToken, Task>? CommitCompetingWrite { get; set; }
 
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+            DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result,
+            CancellationToken cancellationToken = default)
+        {
+            await CompeteAsync(eventData, cancellationToken);
+            return result;
+        }
+
+        public async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await CompeteAsync(eventData, cancellationToken);
+            return result;
+        }
+
+        private async Task CompeteAsync(DbContextEventData eventData, CancellationToken cancellationToken)
         {
             if (CommitCompetingWrite is { } commit && eventData.Context!.ChangeTracker.Entries<PostEntity>()
                 .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
@@ -290,7 +305,6 @@ public partial class ActivityLogHttpTests
                 CommitCompetingWrite = null;
                 await commit(cancellationToken);
             }
-            return result;
         }
     }
 

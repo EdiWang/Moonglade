@@ -366,6 +366,39 @@ public class PostStatusCommandTests
         Assert.Equal(action == RecycleBinAction.Restore ? PostStatus.Published : PostStatus.Draft, published.PostStatus);
     }
 
+    [Fact]
+    public async Task RestorePostCommand_PublicRouteCollision_SuffixesRestoredPost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var published = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var deleted = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "shared", published);
+        deleted.IsDeleted = true;
+        deleted.DeletedAtUtc = published.AddMinutes(10);
+        var active = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "shared", published.AddHours(1));
+        db.Post.AddRange(deleted, active);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var handler = new RestorePostCommandHandler(db, Mock.Of<ILogger<RestorePostCommandHandler>>(),
+            Mock.Of<IEventMediator>(), TimeProvider.System);
+
+        var status = await handler.HandleAsync(new RestorePostCommand(deleted.Id, RestoreMode.Original), ct);
+
+        Assert.Equal(PostStatus.Published, status);
+        var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var owner = saved[active.Id];
+        Assert.False(owner.IsDeleted);
+        Assert.Equal(PostStatus.Published, owner.PostStatus);
+        Assert.Equal("shared", owner.Slug);
+        Assert.Equal("2024/1/2/shared", owner.RouteLink);
+        var restored = saved[deleted.Id];
+        Assert.False(restored.IsDeleted);
+        Assert.Equal(PostStatus.Published, restored.PostStatus);
+        Assert.Equal(published, restored.PubDateUtc);
+        Assert.Matches(@"^shared-[^/\s]+$", restored.Slug);
+        Assert.Equal($"2024/1/2/{restored.Slug}", restored.RouteLink);
+    }
+
     private static PostEntity CreatePostEntity(Guid id, PostStatus status, string slug, DateTime? pubDateUtc = null)
     {
         return new PostEntity

@@ -39,7 +39,7 @@ public class BulkRecycleBinCommandHandler(BlogDbContext db, IEventMediator event
 
             try
             {
-                await db.SaveChangesAsync(ct);
+                await PostEntityHelper.SaveWithRoutesAsync(db, posts, ct);
             }
             catch (DbUpdateConcurrencyException ex)
             {

@@ -22,7 +22,7 @@ public class PublishPostCommandHandler(
         PostEntityHelper.SetStatus(post, PostStatus.Published, utcNow);
         post.LastModifiedUtc = utcNow;
 
-        if (await db.SaveChangesAsync(ct) > 0)
+        if (await PostEntityHelper.SaveWithRoutesAsync(db, [post], ct) > 0)
         {
             await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
         }

@@ -21,7 +21,7 @@
                             <span>@SharedLocalizer["Drafts"] · <strong x-text="totals.Draft"></strong></span>
                             <span>@SharedLocalizer["Scheduled"] · <strong x-text="totals.Scheduled"></strong></span>
                         </div>
-                        <p x-show="totals.Published" class="text-warning-emphasis">@SharedLocalizer["Published posts will be public again at their original URLs."]</p>
+                        <p x-show="totals.Published" class="text-warning-emphasis">@SharedLocalizer["Published posts become public again. If a URL is taken, a suffix is added."]</p>
                         <p x-show="mode === 'Automatic' && batch.some(p => p.status === 'Scheduled')">@SharedLocalizer["Future schedules resume. Expired or missing schedules become drafts."]</p>
                         <p x-show="mode === 'Draft' && batch.some(p => p.status === 'Published')">@SharedLocalizer["Publishing this draft later will generate a URL using the new publication date."]</p>
                     </div>
@@ -33,7 +33,7 @@
                     <div class="alert alert-warning py-2" x-show="effect === 'missing'">@SharedLocalizer["Missing publish time"]</div>
                     <label class="form-check mb-2" x-show="effect === 'public' || effect === 'scheduled'">
                         <input type="radio" name="restoreMode" class="form-check-input" value="Original" x-model="mode" :disabled="saving" />
-                        <span x-show="effect === 'public'">@SharedLocalizer["This post will be public again at its original URL."]</span>
+                        <span x-show="effect === 'public'">@SharedLocalizer["Published posts become public again. If a URL is taken, a suffix is added."]</span>
                         <span x-show="effect === 'scheduled'">@SharedLocalizer["This post will resume its original schedule."] <time x-text="target?.scheduleLabel"></time></span>
                     </label>
                     <label class="form-check mb-2">

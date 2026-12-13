@@ -2941,7 +2941,7 @@
   <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>回收站内容已变更，请核对列表后重试。</value></data>
   <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>原定发布时间已过，恢复后文章可能立即公开。</value></data>
   <data name="This action cannot be undone." xml:space="preserve"><value>此操作无法撤销。</value></data>
-  <data name="This post will be public again at its original URL." xml:space="preserve"><value>恢复后，这篇文章将通过原网址重新公开。</value></data>
+  <data name="Published posts become public again. If a URL is taken, a suffix is added." xml:space="preserve"><value>已发布的文章将重新公开。若原网址已被占用，系统会自动添加后缀。</value></data>
   <data name="This post will resume its original schedule." xml:space="preserve"><value>恢复后，这篇文章将按原计划发布。</value></data>
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>将永久删除回收站内的全部文章，包括被筛选条件隐藏的文章。</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>输入 DELETE 确认</value></data>
@@ -2961,7 +2961,6 @@
   <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>已移入回收站 {0} 篇</value></data>
   <data name="Select all results" xml:space="preserve"><value>全选筛选结果</value></data>
   <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 点击可连续选择</value></data>
-  <data name="Published posts will be public again at their original URLs." xml:space="preserve"><value>已发布的文章将按原网址重新公开。</value></data>
   <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>未来的排期将继续生效，排期已过或缺少发布时间的文章将恢复为草稿。</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>已发生变化的文章将被跳过。</value></data>
 </root>

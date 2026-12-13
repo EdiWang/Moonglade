@@ -194,17 +194,20 @@ public class PostManagementCommandTests
         Assert.DoesNotContain("https://example.com", error.Arguments[2]!.ToString());
     }
 
-    [Fact]
-    public async Task SavePostCommand_InvalidIndexInterval_PreservesCommittedResult()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SavePostCommand_InvalidIndexInterval_OnlyReportsFailureWhenIndexingConfigured(bool configured)
     {
         var logger = new Mock<ILogger<SavePostCommandHandler>>();
-        var handler = CreateSavePostHandler(logger: logger.Object, indexInterval: "invalid");
+        var handler = CreateSavePostHandler(logger: logger.Object, indexInterval: "invalid", indexingConfigured: configured);
         var postId = Guid.NewGuid();
         var savedAt = DateTime.UtcNow;
         _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(new PostCommandResult
         {
             Id = postId,
             RouteLink = "2026/5/21/post",
+            Slug = "post",
             LastModifiedUtc = savedAt
         });
 
@@ -213,18 +216,25 @@ public class PostManagementCommandTests
 
         Assert.Equal(postId, result.PostId);
         Assert.Equal(savedAt, result.LastModifiedUtc);
+        Assert.Equal("post", result.Slug);
         Assert.Equal(ActivityEvents.PostCreated, _commandMediator.Single<CreateActivityLogCommand>().EventKey);
+        if (!configured)
+        {
+            Assert.DoesNotContain(logger.Invocations, call => Equals(call.Arguments[0], LogLevel.Error));
+            return;
+        }
         var error = Assert.Single(logger.Invocations, call => Equals(call.Arguments[0], LogLevel.Error));
         Assert.Contains(nameof(FormatException), error.Arguments[2]!.ToString());
     }
 
     private SavePostCommandHandler CreateSavePostHandler(ScheduledPublishWakeUp? wakeUp = null,
-        ILogger<SavePostCommandHandler>? logger = null, string indexInterval = "10")
+        ILogger<SavePostCommandHandler>? logger = null, string indexInterval = "10", bool indexingConfigured = false)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["IndexNow:MinimalIntervalMinutes"] = indexInterval
+                ["IndexNow:MinimalIntervalMinutes"] = indexInterval,
+                ["IndexNow:ApiKey"] = indexingConfigured ? Guid.NewGuid().ToString("N") : null
             })
             .Build();
 

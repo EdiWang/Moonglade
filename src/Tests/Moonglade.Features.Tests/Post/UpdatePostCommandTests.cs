@@ -292,6 +292,41 @@ public class UpdatePostCommandTests
         Assert.Equal("published-post", post.Slug);
     }
 
+    [Fact]
+    public async Task HandleAsync_DraftPublicRouteCollision_SuffixesPublishedDraft()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        // The handler reads UtcNow directly. Cover a midnight rollover during the save.
+        var today = DateTime.UtcNow.Date;
+        var original = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "test-post", today);
+        var tomorrow = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "test-post", today.AddDays(1));
+        var draft = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "draft");
+        db.Post.AddRange(original, tomorrow, draft);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var model = CreatePostEditModel(PostStatus.Published);
+        model.Slug = "test-post";
+        var result = await CreateHandler(db).HandleAsync(new UpdatePostCommand(draft.Id, model), ct);
+
+        var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var published = saved[draft.Id];
+        Assert.False(published.IsDeleted);
+        Assert.Equal(PostStatus.Published, published.PostStatus);
+        Assert.NotNull(published.PubDateUtc);
+        var day = published.PubDateUtc.Value.Date;
+        Assert.InRange(day, today, today.AddDays(1));
+        var owner = saved[day == today ? original.Id : tomorrow.Id];
+        Assert.False(owner.IsDeleted);
+        Assert.Equal(PostStatus.Published, owner.PostStatus);
+        Assert.Equal("test-post", owner.Slug);
+        Assert.Equal($"{day:yyyy/M/d}/test-post", owner.RouteLink);
+        Assert.Matches(@"^test-post-[^/\s]+$", published.Slug);
+        Assert.Equal($"{day:yyyy/M/d}/{published.Slug}", published.RouteLink);
+        Assert.Equal(published.RouteLink, result.RouteLink);
+    }
+
     private static UpdatePostCommandHandler CreateHandler(BlogDbContext db)
     {
         var logger = new Mock<ILogger<UpdatePostCommandHandler>>();

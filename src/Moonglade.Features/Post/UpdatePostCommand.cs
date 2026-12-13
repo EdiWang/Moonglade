@@ -43,6 +43,7 @@ public class UpdatePostCommandHandler(
         return new PostCommandResult
         {
             Id = post.Id,
+            Slug = post.Slug,
             RouteLink = post.RouteLink,
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,

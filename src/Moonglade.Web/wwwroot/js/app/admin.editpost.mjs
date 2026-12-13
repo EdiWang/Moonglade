@@ -7,8 +7,8 @@ import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs';
 import { createTagifyMixin } from './admin.editpost.tagify.mjs?v=1672';
-import { createScheduleMixin } from './admin.editpost.schedule.mjs';
-import { createFormMixin } from './admin.editpost.form.mjs';
+import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=2';
+import { createFormMixin } from './admin.editpost.form.mjs?v=2';
 
 const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
 const AUTO_SAVE_STORAGE_KEY = 'moonglade.postEditor.autoSaveEnabled';
@@ -172,7 +172,7 @@ Alpine.data('postEditor', () => ({
             abstract: this.formData.abstract,
             keywords: this.formData.keywords,
             tags: this.formData.tags,
-            selectedCatIds: this.formData.selectedCatIds,
+            selectedCatIds: [...this.formData.selectedCatIds],
             publishDate: this.formData.publishDate,
             scheduledPublishLocalTime: this.formData.scheduledPublishLocalTime || null,
             clientTimeZoneId: this.formData.clientTimeZoneId,
@@ -227,16 +227,12 @@ Alpine.data('postEditor', () => ({
             return;
         }
 
-        if (action === 'publish') {
-            if (this.enableSchedule && this.formData.scheduledPublishLocalTime) {
-                this.formData.postStatus = 'Scheduled';
-            } else {
-                this.formData.postStatus = 'Published';
-                this.formData.scheduledPublishLocalTime = null;
-            }
-        }
-
         const payload = this.createPostRequestData();
+        if (action === 'publish') {
+            payload.postStatus = this.enableSchedule ? 'Scheduled' : 'Published';
+            payload.scheduledPublishLocalTime = this.enableSchedule ? this.publishTime : null;
+            payload.feedIncluded = this.publishFeedIncluded;
+        }
         const snapshot = this.createPostSnapshot(payload);
         if (automatic && snapshot === this.lastSavedSnapshot) return;
 
@@ -245,13 +241,27 @@ Alpine.data('postEditor', () => ({
             const resp = await fetch2('/api/post/createoredit', 'POST', payload);
             if (!resp?.postId) return error(this.getString('saveUnconfirmed'));
 
+            if (!this.postId) {
+                const url = new URL(window.location.href);
+                url.pathname = `/admin/post/edit/${resp.postId}`;
+                window.history.replaceState(window.history.state, '', url);
+            }
             this.postId = resp.postId;
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
-            this.lastSavedSnapshot = snapshot;
+            if (action === 'publish') {
+                this.formData.postStatus = payload.postStatus;
+                this.formData.scheduledPublishLocalTime = payload.scheduledPublishLocalTime;
+                this.formData.feedIncluded = payload.feedIncluded;
+                this.updateScheduleInfo();
+            }
+            if (resp.slug && this.formData.slug === payload.slug) this.formData.slug = resp.slug;
+            this.lastSavedSnapshot = resp.slug
+                ? this.createPostSnapshot({ ...payload, slug: resp.slug })
+                : snapshot;
             this.syncEditorContent();
             this.syncTags();
-            this.isFormDirty = this.createPostSnapshot() !== snapshot;
+            this.isFormDirty = this.createPostSnapshot() !== this.lastSavedSnapshot;
 
             if (automatic) {
                 const savedAt = new Date().toLocaleTimeString();

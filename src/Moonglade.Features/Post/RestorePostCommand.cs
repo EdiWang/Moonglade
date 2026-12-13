@@ -23,7 +23,7 @@ public class RestorePostCommandHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         if (!PostEntityHelper.Restore(post, request.Mode, now, request.NewTimeUtc)) return null;
-        await db.SaveChangesAsync(ct);
+        await PostEntityHelper.SaveWithRoutesAsync(db, [post], ct);
         await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
         logger.LogInformation("Post [{PostId}] restored as {Status}", request.Id, post.PostStatus);
         return post.PostStatus;

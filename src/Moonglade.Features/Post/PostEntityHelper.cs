@@ -10,7 +10,7 @@ internal static class PostEntityHelper
 {
     public static async Task SavePostAsync(BlogDbContext db, PostEntity post, IEventMediator events, ILogger logger, CancellationToken ct)
     {
-        if (await db.SaveChangesAsync(ct) == 0) return;
+        if (await SaveWithRoutesAsync(db, [post], ct) == 0) return;
 
         try
         {
@@ -22,6 +22,58 @@ internal static class PostEntityHelper
                 post.Id, ex.GetType().Name);
         }
     }
+
+    public static async Task<int> SaveWithRoutesAsync(BlogDbContext db, IEnumerable<PostEntity> posts, CancellationToken ct)
+    {
+        var published = posts.Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Published && p.PubDateUtc.HasValue)
+            .OrderBy(p => p.Id).ToArray();
+        if (published.Length == 0) return await db.SaveChangesAsync(ct);
+
+        if (!db.Database.IsRelational() || db.Database.CurrentTransaction != null)
+        {
+            await ResolveRoutesAsync(db, published, ct);
+            return await db.SaveChangesAsync(ct);
+        }
+
+        // Keep the availability check and write together even across publishing workers.
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);
+            await ResolveRoutesAsync(db, published, token);
+            var rows = await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, token);
+            await transaction.CommitAsync(token);
+            db.ChangeTracker.AcceptAllChanges();
+            return rows;
+        }, ct);
+    }
+
+    private static async Task ResolveRoutesAsync(BlogDbContext db, PostEntity[] posts, CancellationToken ct)
+    {
+        var active = db.Post.Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Published && p.PubDateUtc.HasValue);
+        var slugs = posts.Select(p => p.Slug).Distinct().ToArray();
+        var existing = await active.Where(p => slugs.Contains(p.Slug))
+            .Select(p => new PublishedSlug(p.Id, p.PubDateUtc.Value, p.Slug)).ToListAsync(ct);
+        var ids = posts.Select(p => p.Id).ToHashSet();
+        var occupied = existing.Where(p => !ids.Contains(p.Id))
+            .Select(p => UrlHelper.GenerateRouteLink(p.Date, p.Slug)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var post in posts)
+        {
+            var date = post.PubDateUtc.Value;
+            if (occupied.Add(UrlHelper.GenerateRouteLink(date, post.Slug))) continue;
+
+            const int maxPrefixLength = 128 - 9;
+            var prefix = post.Slug[..Math.Min(post.Slug.Length, maxPrefixLength)];
+            do
+            {
+                post.Slug = $"{prefix}-{Guid.NewGuid().ToString("N")[..8]}";
+                post.RouteLink = UrlHelper.GenerateRouteLink(date, post.Slug);
+            } while (!occupied.Add(post.RouteLink) ||
+                     await active.AnyAsync(p => p.RouteLink == post.RouteLink && p.Id != post.Id, ct));
+        }
+    }
+
+    private sealed record PublishedSlug(Guid Id, DateTime Date, string Slug);
 
     public static void Recycle(PostEntity post, Guid? accountId, DateTime now)
     {

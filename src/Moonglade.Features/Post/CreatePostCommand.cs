@@ -41,11 +41,6 @@ public class CreatePostCommandHandler(
 
         post.Keywords = ContentProcessor.GetKeywords(request.Payload.Keywords);
 
-        if (request.Payload.PostStatus == PostStatus.Published)
-        {
-            await CheckSlugConflict(post, utcNow, ct);
-        }
-
         PostEntityHelper.SetStatus(post, request.Payload.PostStatus, utcNow, request.Payload.ScheduledPublishTimeUtc);
 
         PostEntityHelper.SetCategories(post, request.Payload.SelectedCatIds);
@@ -59,29 +54,11 @@ public class CreatePostCommandHandler(
         return new PostCommandResult
         {
             Id = post.Id,
+            Slug = post.Slug,
             RouteLink = post.RouteLink,
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
-    }
-
-    // check if exist same slug under the same day
-    private async Task CheckSlugConflict(PostEntity post, DateTime publishTimeUtc, CancellationToken ct)
-    {
-        var publishDateUtc = publishTimeUtc.Date;
-        var exists = await db.Post.AnyAsync(p =>
-            p.Slug == post.Slug &&
-            p.PostStatus == PostStatus.Published &&
-            p.PubDateUtc.HasValue &&
-            p.PubDateUtc.Value.Date == publishDateUtc &&
-            !p.IsDeleted, ct);
-
-        if (exists)
-        {
-            var uid = Guid.NewGuid();
-            post.Slug += $"-{uid.ToString().ToLower()[..8]}";
-            logger.LogInformation("Found conflict for post slug, generated new slug: {Slug}", post.Slug);
-        }
     }
 }
