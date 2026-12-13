@@ -1,3 +1,4 @@
+import { offerUndo } from './admin.recyclebin.batch.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString } from './utils.module.mjs';
@@ -176,11 +177,15 @@ Alpine.data('draftManager', () => ({
             confirmIcon: 'bi-trash',
             onConfirm: async () => {
                 try {
-                    await fetch2('/api/post/' + post.id + '/recycle', 'DELETE');
-                    if (this.pinned.includes(post.id)) this.savePins(this.pinned.filter(id => id !== post.id));
+                    const response = await fetch2('/api/post/' + post.id + '/recycle', 'DELETE', null, { rawResponse: true });
+                    const pinned = this.pinned.includes(post.id);
+                    if (pinned) this.savePins(this.pinned.filter(id => id !== post.id));
                     this.posts = this.posts.filter(item => item.id !== post.id);
                     this.refresh(false);
-                    success(getLocalizedString('postDeleted'));
+                    offerUndo(response, [post.id], changed => {
+                        if (changed && pinned && !this.pinned.includes(post.id)) this.savePins([...this.pinned, post.id]);
+                        return this.loadPosts();
+                    });
                 } catch (err) {
                     error(err);
                 } finally {

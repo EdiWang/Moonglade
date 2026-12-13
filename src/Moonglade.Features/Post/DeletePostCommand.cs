@@ -4,7 +4,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Post;
 
-public record DeletePostCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null, DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand;
+public record DeletePostCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null, DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand
+{
+    public DateTime? DeletedAtUtc { get; internal set; }
+}
 
 public class DeletePostCommandHandler(
     BlogDbContext db,
@@ -32,6 +35,7 @@ public class DeletePostCommandHandler(
 
         if (await db.SaveChangesAsync(ct) > 0)
         {
+            if (softDelete) request.DeletedAtUtc = post.DeletedAtUtc;
             await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
         }
 

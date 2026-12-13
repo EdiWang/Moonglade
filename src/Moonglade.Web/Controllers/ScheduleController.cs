@@ -50,8 +50,10 @@ public class ScheduleController(
             newTime = resolution.UtcTime;
         }
 
-        var result = await CommandMediator.SendAsync(new ChangeScheduleCommand(postId, operation,
-            request.ExpectedScheduleUtc?.UtcDateTime, request.ExpectedModifiedUtc?.UtcDateTime, newTime, ActivityActor.FromPrincipal(User).AccountId), ct);
+        var command = new ChangeScheduleCommand(postId, operation,
+            request.ExpectedScheduleUtc?.UtcDateTime, request.ExpectedModifiedUtc?.UtcDateTime, newTime, ActivityActor.FromPrincipal(User).AccountId);
+        var result = await CommandMediator.SendAsync(command, ct);
+        if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
         if (result == ScheduleResult.Conflict)
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["The post changed. Reload the page to see its current state."]);

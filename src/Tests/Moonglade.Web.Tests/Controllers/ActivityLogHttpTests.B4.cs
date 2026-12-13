@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
@@ -23,6 +24,48 @@ namespace Moonglade.Web.Tests.Controllers;
 
 public partial class ActivityLogHttpTests
 {
+    [Fact]
+    public async Task BulkRecycleBin_UndoUsesExactDeletionAndLogsOnlyChangedPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(PostController), typeof(RecycleBinController), typeof(ScheduleController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Scheduled", "scheduled", DateTime.UtcNow.AddDays(1));
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        using var recycle = await client.PutAsJsonAsync($"/api/schedule/{post.Id}/recycle",
+            new ScheduleChangeRequest(post.ScheduledPublishTimeUtc, post.LastModifiedUtc), ct);
+        recycle.EnsureSuccessStatusCode();
+        var stamp = DateTimeOffset.Parse(recycle.Headers.GetValues("X-Deleted-At-Utc").Single(), CultureInfo.InvariantCulture);
+        var item = new RecycledPostItem(post.Id, stamp);
+        const string restore = "/api/post/recyclebin/restore";
+        using var invalid = await client.PostAsJsonAsync(restore, new[] { item, item }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var wake = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>().GetWakeToken();
+        using var undo = await client.PostAsJsonAsync(restore, new[] { item, new RecycledPostItem(Guid.NewGuid(), null) }, ct);
+        undo.EnsureSuccessStatusCode();
+        var result = await undo.Content.ReadFromJsonAsync<BulkRecycleBinResult>(ct);
+        Assert.Equal(post.Id, Assert.Single(result!.ChangedIds));
+        Assert.Equal(1, result.Skipped);
+        Assert.True(wake.IsCancellationRequested);
+        using var again = await client.DeleteAsync($"/api/post/{post.Id}/recycle", ct);
+        again.EnsureSuccessStatusCode();
+        using var stale = await client.PostAsJsonAsync(restore, new[] { item }, ct);
+        Assert.Equal(1, (await stale.Content.ReadFromJsonAsync<BulkRecycleBinResult>(ct))!.Skipped);
+        var next = DateTimeOffset.Parse(again.Headers.GetValues("X-Deleted-At-Utc").Single(), CultureInfo.InvariantCulture);
+        using var destroy = await client.PostAsJsonAsync("/api/post/recyclebin/destroy",
+            new[] { item with { DeletedAtUtc = next } }, ct);
+        destroy.EnsureSuccessStatusCode();
+        Assert.False(await db.Post.AnyAsync(ct));
+        Assert.Equal(1, await db.ActivityLog.CountAsync(e => e.EventKey == ActivityEvents.PostRestored, ct));
+        Assert.Equal(1, await db.ActivityLog.CountAsync(e => e.EventKey == ActivityEvents.PostPermanentlyDeleted, ct));
+    }
+
     [Fact]
     public async Task Reschedule_ValidatesWallTimeUpdatesVersionAndProtectsAgainstStaleClients()
     {

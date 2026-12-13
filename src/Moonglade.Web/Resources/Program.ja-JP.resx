@@ -2957,4 +2957,11 @@
   <data name="Restore as draft" xml:space="preserve"><value>下書きとして復元</value></data>
   <data name="Unknown" xml:space="preserve"><value>不明</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>削除日時不明</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>完了 {0} · スキップ {1} · 未確認 {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>ごみ箱に移動しました（{0} 件）</value></data>
+  <data name="Select all results" xml:space="preserve"><value>検索結果をすべて選択</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>Shift キーを押しながらクリックして範囲選択</value></data>
+  <data name="Published posts will be public again at their original URLs." xml:space="preserve"><value>公開済みの記事は元の URL で再公開されます。</value></data>
+  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>今後の予約は再開され、日時が過去または未設定の記事は下書きに戻ります。</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>変更された記事はスキップされます。</value></data>
 </root>

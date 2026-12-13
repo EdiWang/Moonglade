@@ -325,6 +325,47 @@ public class PostStatusCommandTests
         }
     }
 
+    [Theory]
+    [InlineData(RecycleBinAction.Restore)]
+    [InlineData(RecycleBinAction.RestoreDraft)]
+    [InlineData(RecycleBinAction.Destroy)]
+    public async Task RecycleBinSelection_SkipsChangedAndActivePosts(RecycleBinAction action)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var now = DateTime.UtcNow;
+        var published = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "original", now.AddDays(-2));
+        var expired = CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "expired");
+        expired.ScheduledPublishTimeUtc = now.AddHours(-1);
+        var changed = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "changed");
+        var active = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "active");
+        published.IsDeleted = expired.IsDeleted = changed.IsDeleted = true;
+        expired.DeletedAtUtc = changed.DeletedAtUtc = now;
+        db.Post.AddRange(published, expired, changed, active);
+        await db.SaveChangesAsync(ct);
+
+        var handler = new BulkRecycleBinCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var result = await handler.HandleAsync(new BulkRecycleBinCommand(
+            [new(published.Id, null), new(expired.Id, now), new(changed.Id, now.AddDays(-1)), new(active.Id, null)], action), ct);
+        Assert.Equal(2, result.Skipped);
+        Assert.Equal(2, result.ChangedIds.Length);
+        Assert.True(changed.IsDeleted);
+        Assert.False(active.IsDeleted);
+        if (action == RecycleBinAction.Destroy)
+        {
+            Assert.Equal(2, await db.Post.CountAsync(ct));
+            return;
+        }
+
+        Assert.False(published.IsDeleted);
+        Assert.False(expired.IsDeleted);
+        Assert.Null(expired.DeletedAtUtc);
+        Assert.Null(expired.ScheduledPublishTimeUtc);
+        Assert.Equal(PostStatus.Draft, expired.PostStatus);
+        Assert.Equal(action == RecycleBinAction.Restore, published.RouteLink != null);
+        Assert.Equal(action == RecycleBinAction.Restore ? PostStatus.Published : PostStatus.Draft, published.PostStatus);
+    }
+
     private static PostEntity CreatePostEntity(Guid id, PostStatus status, string slug, DateTime? pubDateUtc = null)
     {
         return new PostEntity

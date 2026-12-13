@@ -2957,4 +2957,11 @@
   <data name="Restore as draft" xml:space="preserve"><value>Als Entwurf wiederherstellen</value></data>
   <data name="Unknown" xml:space="preserve"><value>Unbekannt</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>Löschdatum unbekannt</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>Erfolgreich {0} · Übersprungen {1} · Unbestätigt {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>In den Papierkorb verschoben: {0}</value></data>
+  <data name="Select all results" xml:space="preserve"><value>Alle Ergebnisse auswählen</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>Mit Umschalt + Klick einen Bereich auswählen</value></data>
+  <data name="Published posts will be public again at their original URLs." xml:space="preserve"><value>Veröffentlichte Beiträge werden unter ihrer ursprünglichen URL wieder öffentlich sichtbar.</value></data>
+  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>Künftige Termine bleiben bestehen. Beiträge mit fehlendem oder abgelaufenem Termin werden als Entwürfe wiederhergestellt.</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>Geänderte Beiträge werden übersprungen.</value></data>
 </root>

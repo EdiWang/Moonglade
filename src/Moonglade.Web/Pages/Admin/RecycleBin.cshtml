@@ -24,6 +24,8 @@
      data-draft="@SharedLocalizer["Draft"]"
      data-published="@SharedLocalizer["Published"]"
      data-scheduled="@SharedLocalizer["Scheduled"]"
+     data-batch-summary="@SharedLocalizer["Completed {0} · Skipped {1} · Unconfirmed {2}"]"
+     data-selection="@SharedLocalizer["Selected ({0})"]"
      data-post-deleted="@SharedLocalizer["Post permanently deleted"]"
      data-post-restored="@SharedLocalizer["Post restored"]"
      data-cleared="@SharedLocalizer["Cleared"]">
@@ -40,6 +42,10 @@
 @Html.AntiForgeryToken()
 
 <div x-cloak :aria-busy="isLoading || saving" x-on:pageshow.window="if ($event.persisted) load()">
+    <div class="alert d-flex align-items-center gap-2 py-2" :class="skipped ? 'alert-warning' : 'alert-success'" role="status" x-show.important="report">
+        <span x-text="report"></span>
+        <button class="btn-close ms-auto" aria-label="@SharedLocalizer["Close"]" x-on:click="report = ''"></button>
+    </div>
     <div class="alert alert-warning" role="alert" x-show="failed">
         @SharedLocalizer["Could not load deleted posts."]
         <button class="btn btn-sm btn-outline-secondary ms-2" :disabled="isLoading" x-on:click="load()">@SharedLocalizer["Retry"]</button>
@@ -91,6 +97,30 @@
             </div>
         </div>
 
+        <div class="bin-selection sticky-top d-flex align-items-center gap-2 small" x-show.important="view.rows.length && !failed">
+            <label class="d-flex align-items-center gap-2 me-2">
+                <input type="checkbox" class="form-check-input mt-0" :checked="selected.length === view.rows.length"
+                       x-effect="$el.indeterminate = selected.length > 0 && selected.length < view.rows.length"
+                       :disabled="isLoading || saving" x-on:change="selectGroup(view.rows, $el.checked)" />
+                @SharedLocalizer["Select all results"] <span class="badge text-bg-secondary" x-text="view.rows.length"></span>
+            </label>
+            <span class="text-muted" x-show="!selected.length">@SharedLocalizer["Shift-click to select a range"]</span>
+            <div class="d-flex align-items-center gap-2 flex-grow-1" x-show.important="selected.length">
+                <strong role="status" x-text="labels.selection.replace('{0}', selected.length)"></strong>
+                <button class="btn btn-sm btn-link me-auto" x-on:click="resetSelection()">@SharedLocalizer["Deselect all"]</button>
+                <button class="btn btn-sm btn-accent" x-on:click="openBatch('restore', $el)">
+                    <i class="bi-arrow-counterclockwise"></i> @SharedLocalizer["Restore"]
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="openBatch('draft', $el)">@SharedLocalizer["Restore as draft"]</button>
+                @if (isOwner)
+                {
+                    <button class="btn btn-sm btn-outline-danger ms-2" x-on:click="openBatch('delete', $el)">
+                        <i class="bi-trash"></i> @SharedLocalizer["Delete permanently"]
+                    </button>
+                }
+            </div>
+        </div>
+
         <div class="admin-panel text-center py-5" x-show="!view.rows.length && !failed">
             <i class="bi-search fs-3 text-muted"></i>
             <h5 class="mt-3">@SharedLocalizer["No matching deleted posts"]</h5>
@@ -102,12 +132,19 @@
                 <template x-for="group in view.groups" :key="group.key">
                     <section class="mb-4">
                         <h6 class="small fw-semibold text-muted" x-show="group.key !== 'list'">
+                            <input type="checkbox" class="form-check-input mt-0 me-2" :aria-label="labels[group.key]"
+                                   :checked="groupCount(group.posts) === group.posts.length" :disabled="isLoading || saving || failed"
+                                   x-effect="$el.indeterminate = groupCount(group.posts) > 0 && groupCount(group.posts) < group.posts.length"
+                                   x-on:change="selectGroup(group.posts, $el.checked)" />
                             <span x-text="labels[group.key]"></span>
                             <span class="badge rounded-pill text-body-secondary bg-body-secondary ms-1" x-text="group.posts.length"></span>
                         </h6>
                         <div class="admin-panel p-0">
                             <template x-for="post in group.posts" :key="post.id">
-                                <article class="bin-row" :id="'post-' + post.id" :class="{ selected: previewPost?.id === post.id }">
+                                <article class="bin-row" :id="'post-' + post.id" :class="{ selected: previewPost?.id === post.id, checked: selected.includes(post.id) }">
+                                    <input type="checkbox" class="form-check-input mt-0 flex-shrink-0" :aria-label="post.title"
+                                           :checked="selected.includes(post.id)" :disabled="isLoading || saving || failed"
+                                           x-on:click="selectPost(post, $event)" />
                                     <div class="bin-content">
                                         <div class="d-flex align-items-center gap-2">
                                             <button class="bin-title" :aria-expanded="expanded === post.id" :aria-controls="'info-' + post.id"

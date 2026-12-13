@@ -24,7 +24,7 @@ public record BulkPostCommand(
 
 public enum BulkPostStatus { Success, Invalid, Unavailable }
 
-public record BulkPostResult(BulkPostStatus Status, Guid[] ChangedIds);
+public record BulkPostResult(BulkPostStatus Status, Guid[] ChangedIds, DateTime? DeletedAtUtc = null);
 
 public class BulkPostCommandHandler(BlogDbContext db, IEventMediator events)
     : ICommandHandler<BulkPostCommand, BulkPostResult>
@@ -108,7 +108,7 @@ public class BulkPostCommandHandler(BlogDbContext db, IEventMediator events)
             }
 
             await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-            return new(BulkPostStatus.Success, changed.ToArray());
+            return new(BulkPostStatus.Success, changed.ToArray(), action == BulkPostAction.Recycle ? posts[0].DeletedAtUtc : null);
         }
     }
 }

@@ -139,3 +139,16 @@
 [data-density="compact"] .bin-meta {
     margin-top: 0;
 }
+
+.bin-selection {
+    z-index: 5;
+    min-height: 3rem;
+    margin-bottom: 1rem;
+    padding: .4rem 1rem;
+    background: var(--bs-body-bg);
+    border-block: 1px solid var(--bs-border-color);
+}
+
+.bin-row.checked {
+    background: color-mix(in srgb, var(--accent-color1) 9%, transparent);
+}

@@ -5,7 +5,8 @@ import { success, error } from './toastService.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
 import { adjustSchedule } from './admin.scheduled.list.mjs';
-import { prepareDeletedPosts, deletedPostView, restoreEffect, previousDays } from './admin.recyclebin.list.mjs';
+import { applyBatch, summary } from './admin.recyclebin.batch.mjs';
+import { selectRows, selectionRange, restoreTotals, prepareDeletedPosts, deletedPostView, restoreEffect, previousDays } from './admin.recyclebin.list.mjs';
 
 const densityKey = 'admin.recyclebin.density';
 
@@ -13,6 +14,12 @@ Alpine.data('deletedPosts', () => ({
     ...createQuickOpen(),
     ...createPostPreview('/api/post/recyclebin/'),
     previewItems: [],
+    selected: [],
+    anchor: null,
+    batch: [],
+    processed: 0,
+    report: '',
+    skipped: false,
     actors: [],
     mode: 'Original',
     proposed: '',
@@ -48,6 +55,7 @@ Alpine.data('deletedPosts', () => ({
         this.$refs.confirm.addEventListener('hidden.bs.modal', () => {
             this.action = '';
             this.target = null;
+            this.batch = [];
             this.trigger?.focus();
         });
         try {
@@ -57,6 +65,7 @@ Alpine.data('deletedPosts', () => ({
             // Storage is optional.
         }
         this.$watch('filters', () => {
+            this.resetSelection();
             this.refresh();
             document.querySelector('.admin-main-body').scrollTop = 0;
         });
@@ -118,6 +127,7 @@ Alpine.data('deletedPosts', () => ({
 
     async load() {
         if (this.isLoading || this.saving || this.action) return;
+        this.resetSelection();
         this.isLoading = true;
         try {
             const response = await fetch2('/api/post/list/recyclebin', 'GET', null, { rawResponse: true });
@@ -148,8 +158,60 @@ Alpine.data('deletedPosts', () => ({
         }
     },
 
+    resetSelection() {
+        this.selected = [];
+        this.anchor = null;
+    },
+
+    selectGroup(rows, checked) {
+        this.selected = selectRows(this.selected, rows, checked);
+        this.anchor = null;
+    },
+
+    selectPost(post, event) {
+        const rows = event.shiftKey ? selectionRange(this.view.rows, this.anchor, post.id) : [post];
+        this.selected = selectRows(this.selected, rows, event.target.checked);
+        this.anchor = post.id;
+    },
+
+    groupCount(rows) {
+        const ids = new Set(this.selected);
+        return rows.filter(row => ids.has(row.id)).length;
+    },
+
+    get totals() {
+        return restoreTotals(this.batch, this.mode === 'Draft', this.now);
+    },
+
+    openBatch(operation, trigger) {
+        if (!this.selected.length || this.isLoading || this.saving || this.action || this.failed) return;
+        const ids = new Set(this.selected);
+        this.batch = this.view.rows.filter(p => ids.has(p.id));
+        if (!this.batch.length) return;
+        this.processed = 0;
+        this.openAction(operation === 'delete' ? 'delete' : 'restore', null, trigger);
+        this.mode = operation === 'draft' ? 'Draft' : 'Automatic';
+    },
+
+    async commitBatch() {
+        this.saving = true;
+        const operation = this.action === 'delete' ? 'delete' : this.mode === 'Draft' ? 'draft' : 'restore';
+        try {
+            const result = await applyBatch(this.batch, operation, count => { this.processed = count; });
+            this.report = summary(result);
+            document.querySelector('.admin-main-body').scrollTop = 0;
+            this.skipped = !!(result.skipped || result.pending);
+        } finally {
+            this.saving = false;
+            this.modal.hide();
+            this.action = '';
+            await this.load();
+        }
+    },
+
     openAction(action, post, trigger) {
         if (this.saving || this.isLoading || this.action) return;
+        this.report = '';
         this.trigger = trigger;
         this.action = action;
         this.target = post;
@@ -171,6 +233,10 @@ Alpine.data('deletedPosts', () => ({
         const { action, target, version } = this;
         if (!action || this.saving || this.isLoading) return;
         if (action === 'empty' && (this.confirmation !== 'DELETE' || !version)) return;
+        if (this.batch.length) {
+            if (action === 'delete' && this.confirmation !== 'DELETE') return;
+            return this.commitBatch();
+        }
         if (action === 'restore' && this.effect !== restoreEffect(target, new Date())) {
             this.effect = restoreEffect(target, new Date());
             this.mode = 'Draft';

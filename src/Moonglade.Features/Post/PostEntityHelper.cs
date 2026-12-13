@@ -9,8 +9,44 @@ internal static class PostEntityHelper
     {
         if (post.IsDeleted) return;
         post.IsDeleted = true;
-        post.DeletedAtUtc = now;
+        // PostgreSQL stores microseconds. Return the same version from both providers.
+        post.DeletedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         post.DeletedByAccountId = accountId;
+    }
+
+    public static bool Restore(PostEntity post, RestoreMode mode, DateTime now, DateTime? newTimeUtc = null)
+    {
+        var expired = post.PostStatus == PostStatus.Scheduled && !(post.ScheduledPublishTimeUtc > now);
+        if (mode == RestoreMode.Automatic) mode = expired ? RestoreMode.Draft : RestoreMode.Original;
+
+        switch (mode)
+        {
+            case RestoreMode.Original when !expired:
+                break;
+            case RestoreMode.Draft:
+                if (post.PostStatus != PostStatus.Draft)
+                {
+                    PostEntityHelper.SetStatus(post, PostStatus.Draft);
+                    post.LastModifiedUtc = now;
+                }
+                break;
+            case RestoreMode.Reschedule when post.PostStatus == PostStatus.Scheduled:
+                if (newTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now) return false;
+                PostEntityHelper.SetStatus(post, PostStatus.Scheduled, scheduledPublishTimeUtc: time);
+                post.LastModifiedUtc = now;
+                break;
+            case RestoreMode.Publish when expired:
+                PostEntityHelper.SetStatus(post, PostStatus.Published, now);
+                post.LastModifiedUtc = now;
+                break;
+            default:
+                throw new RecycleBinChangedException();
+        }
+
+        post.IsDeleted = false;
+        post.DeletedAtUtc = null;
+        post.DeletedByAccountId = null;
+        return true;
     }
 
     public static void SetStatus(

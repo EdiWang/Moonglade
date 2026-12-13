@@ -40,6 +40,7 @@ public class CollaboratorAccessHttpTests
         ("POST", $"/api/post/recyclebin/{Id}/preview"), ("POST", $"/api/post/scheduled/{Id}/preview"), ("PUT", $"/api/schedule/{Id}/reschedule"),
         ("PUT", $"/api/schedule/{Id}/publish"), ("PUT", $"/api/schedule/{Id}/cancel"), ("PUT", $"/api/schedule/{Id}/recycle"),
         ("GET", "/api/schedule/list"), ("PUT", $"/api/schedule/cancel/{Id}"), ("PUT", $"/api/schedule/postpone/{Id}"),
+        ("POST", "/api/post/recyclebin/restore"),
         ("POST", $"/api/post/{Id}/restore"), ("POST", $"/api/post/page/{Id}/restore"),
         ("GET", "/api/page/segment/list"), ("GET", $"/api/page/{Id}"), ("POST", "/api/page"),
         ("PUT", $"/api/page/{Id}"), ("DELETE", $"/api/page/{Id}"),
@@ -82,6 +83,7 @@ public class CollaboratorAccessHttpTests
         ("PUT", "/api/account/email"), ("GET", "/api/account/password/generate"), ("PUT", "/api/account/password/local"),
         ("PUT", "/api/account/totp/local/reset"), ("POST", "/avatar"), ("POST", "/api/account/avatar"),
         ("PUT", "/api/account/avatar/gravatar"), ("GET", "/auth/me"),
+        ("POST", "/api/post/recyclebin/destroy"),
         ("DELETE", $"/api/post/{Id}/destroy"), ("DELETE", $"/api/post/page/{Id}/destroy"),
         ("DELETE", "/api/post/recyclebin"), ("DELETE", "/api/post/page/recyclebin")
     ];

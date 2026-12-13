@@ -1,3 +1,4 @@
+import { offerUndo } from './admin.recyclebin.batch.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { parseUtcDate, getLocalizedString } from './utils.module.mjs';
@@ -234,13 +235,15 @@ Alpine.data('postManager', () => withPagination(20, {
         if (this.saving || !this.selected.length || (this.bulkAction !== 'Recycle' && !this.targets.length)) return;
         this.saving = true;
         try {
-            const count = await fetch2('/api/post/bulk', 'POST', {
-                postIds: this.selected,
+            const ids = [...this.selected];
+            const response = await fetch2('/api/post/bulk', 'POST', {
+                postIds: ids,
                 action: this.bulkAction,
                 targetIds: this.targets.map(Number)
-            });
+            }, { rawResponse: true });
+            if (this.bulkAction === 'Recycle') offerUndo(response, ids, () => this.loadData());
             this.bulkDialog.hide();
-            success(getLocalizedString('bulkResult').replace('{0}', count));
+            if (this.bulkAction !== 'Recycle') success(getLocalizedString('bulkResult').replace('{0}', await response.json()));
             await this.loadData(document.querySelector('.admin-main-body').scrollTop);
         } catch (err) {
             error(err);
@@ -283,9 +286,9 @@ Alpine.data('postManager', () => withPagination(20, {
             confirmIcon: 'bi-trash',
             onConfirm: async () => {
                 try {
-                    await fetch2(`/api/post/${post.id}/recycle`, 'DELETE');
+                    const response = await fetch2(`/api/post/${post.id}/recycle`, 'DELETE', null, { rawResponse: true });
+                    offerUndo(response, [post.id], () => this.loadData());
                     await this.loadData(document.querySelector('.admin-main-body').scrollTop);
-                    success(getLocalizedString('postDeleted'));
                 } catch (err) {
                     error(err);
                 } finally {

@@ -1,3 +1,4 @@
+import { offerUndo } from './admin.recyclebin.batch.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString, toLocalDateTimeInputValue } from './utils.module.mjs';
@@ -269,11 +270,12 @@ Alpine.data('scheduledManager', () => ({
         this.revision++;
         this.isLoading = false;
         try {
-            await fetch2('/api/schedule/' + post.id + '/' + action, 'PUT', {
+            const response = await fetch2('/api/schedule/' + post.id + '/' + action, 'PUT', {
                 expectedScheduleUtc: post.scheduledPublishTimeUtc,
                 expectedModifiedUtc: post.lastModifiedUtc,
                 ...changes
-            }, { includeStatus: true });
+            }, { includeStatus: true, rawResponse: true });
+            if (action === 'recycle') offerUndo(response, [post.id], () => this.loadPosts());
             await this.loadPosts();
         } catch (err) {
             if (err.status === 409) await this.loadPosts();
@@ -305,7 +307,7 @@ Alpine.data('scheduledManager', () => ({
                 if (this.saving) return;
                 try {
                     await this.write(post, action);
-                    success(getLocalizedString(message));
+                    if (action !== 'recycle') success(getLocalizedString(message));
                 } catch (err) {
                     error(err.message || String(err));
                 } finally {

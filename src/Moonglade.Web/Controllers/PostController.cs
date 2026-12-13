@@ -106,6 +106,7 @@ public class PostController(
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
 
+        if (result.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
         var eventKey = command.Action == BulkPostAction.Recycle ? ActivityEvents.PostDeleted : ActivityEvents.PostUpdated;
         foreach (var id in result.ChangedIds)
         {
@@ -168,7 +169,9 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> Delete([NotEmpty] Guid postId)
     {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId), HttpContext.RequestAborted);
+        var command = new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId);
+        await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
+        if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
 
         await LogActivityAsync(
             ActivityEvents.PostDeleted,

@@ -9,7 +9,7 @@ using Moonglade.Features.Post;
 using Moonglade.Web.Commands;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
-﻿using LiteBus.Commands.Abstractions;
+using LiteBus.Commands.Abstractions;
 
 namespace Moonglade.Web.Controllers;
 
@@ -18,6 +18,8 @@ public record RestorePostRequest(
     [property: JsonRequired] DateTimeOffset? ExpectedDeletedAtUtc,
     DateTime? ScheduledPublishLocalTime = null,
     [MaxLength(128)] string ClientTimeZoneId = null);
+
+public record RecycledPostItem(Guid Id, [property: JsonRequired] DateTimeOffset? DeletedAtUtc);
 
 [Route("api/post")]
 public class RecycleBinController(
@@ -37,6 +39,33 @@ public class RecycleBinController(
         Response.Headers["X-Recycle-Bin-Version"] = EmptyRecycleBinCommand.Version(
             posts.Select(p => new DeletedPostVersion(p.Id, p.DeletedAtUtc)));
         return Ok(new RecycleBinListResponse(posts, pages));
+    }
+
+    [HttpPost("recyclebin/restore")]
+    [PostWriteConflict]
+    public Task<IActionResult> RestoreSelected([FromBody, Required, MinLength(1), MaxLength(100)] RecycledPostItem[] posts,
+        [FromQuery] bool asDraft = false) =>
+        ApplySelection(posts, asDraft ? RecycleBinAction.RestoreDraft : RecycleBinAction.Restore);
+
+    [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
+    [HttpPost("recyclebin/destroy")]
+    [PostWriteConflict]
+    public Task<IActionResult> DestroySelected([FromBody, Required, MinLength(1), MaxLength(100)] RecycledPostItem[] posts) =>
+        ApplySelection(posts, RecycleBinAction.Destroy);
+
+    private async Task<IActionResult> ApplySelection(RecycledPostItem[] posts, RecycleBinAction action)
+    {
+        if (posts.Any(p => p == null || p.Id == Guid.Empty) || posts.DistinctBy(p => p.Id).Count() != posts.Length)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid recycle bin selection.");
+
+        var versions = posts.Select(p => new DeletedPostVersion(p.Id, p.DeletedAtUtc?.UtcDateTime)).ToArray();
+        var result = await CommandMediator.SendAsync(new BulkRecycleBinCommand(versions, action), HttpContext.RequestAborted);
+        if (result.ResumedSchedule) scheduler.WakeUp();
+        var eventKey = action == RecycleBinAction.Destroy ? ActivityEvents.PostPermanentlyDeleted : ActivityEvents.PostRestored;
+        foreach (var id in result.ChangedIds)
+            await LogActivityAsync(eventKey, $"Post #{id}", ActivityLogDetails.Create(("PostId", id)), targetId: id.ToString());
+
+        return Ok(result);
     }
 
     [HttpPost("{postId:guid}/restore")]

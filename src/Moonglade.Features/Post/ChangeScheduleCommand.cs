@@ -8,7 +8,10 @@ public enum ScheduleAction { Reschedule, Publish, Cancel, Recycle }
 public enum ScheduleResult { Changed, Unchanged, Conflict, InvalidTime }
 
 public record ChangeScheduleCommand(Guid Id, ScheduleAction Action, DateTime? ExpectedScheduleUtc,
-    DateTime? ExpectedModifiedUtc, DateTime? NewTimeUtc, Guid? ActorId = null) : ICommand<ScheduleResult>;
+    DateTime? ExpectedModifiedUtc, DateTime? NewTimeUtc, Guid? ActorId = null) : ICommand<ScheduleResult>
+{
+    public DateTime? DeletedAtUtc { get; internal set; }
+}
 
 public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator events, TimeProvider clock)
     : ICommandHandler<ChangeScheduleCommand, ScheduleResult>
@@ -46,6 +49,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
         }
 
         await db.SaveChangesAsync(ct);
+        if (request.Action == ScheduleAction.Recycle) request.DeletedAtUtc = post.DeletedAtUtc;
         await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
         return ScheduleResult.Changed;
     }

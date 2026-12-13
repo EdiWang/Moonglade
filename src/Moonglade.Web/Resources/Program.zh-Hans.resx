@@ -2957,4 +2957,11 @@
   <data name="Restore as draft" xml:space="preserve"><value>恢复为草稿</value></data>
   <data name="Unknown" xml:space="preserve"><value>未知</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>删除时间未知</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>成功 {0} · 已跳过 {1} · 未确认 {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>已移入回收站 {0} 篇</value></data>
+  <data name="Select all results" xml:space="preserve"><value>全选筛选结果</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 点击可连续选择</value></data>
+  <data name="Published posts will be public again at their original URLs." xml:space="preserve"><value>已发布的文章将按原网址重新公开。</value></data>
+  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>未来的排期将继续生效，排期已过或缺少发布时间的文章将恢复为草稿。</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>已发生变化的文章将被跳过。</value></data>
 </root>

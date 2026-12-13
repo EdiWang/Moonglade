@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareDeletedPosts, deletedPostView, restoreEffect } from '../../../Moonglade.Web/wwwroot/js/app/admin.recyclebin.list.mjs';
+import { selectionRange, selectRows, restoreTotals, prepareDeletedPosts, deletedPostView, restoreEffect } from '../../../Moonglade.Web/wwwroot/js/app/admin.recyclebin.list.mjs';
 
 const items = prepareDeletedPosts([
     { id: '1', title: 'Azure', slug: 'storage', postStatus: 'Published', categories: ['Cloud'], tags: ['SDK'],
@@ -50,4 +50,20 @@ test('deletion groups and ranges follow local calendar boundaries, preserving un
     const dates = { ...filters, from: '2026-12-31', to: '2027-01-01' };
     assert.deepEqual(deletedPostView(posts, dates, now).rows.map(p => p.id), ['1', '2']);
     assert.equal(deletedPostView(posts, { ...dates, actor: 'other' }, now).rows.length, 1);
+});
+
+test('range selection works in either direction, preserves other groups and supports deselection', () => {
+    const rows = [items[2], items[0], items[1]];
+    const range = selectionRange(rows, '1', '3');
+    assert.deepEqual(range, selectionRange(rows, '3', '1'));
+    assert.deepEqual(selectRows(['2', '1'], range, true), ['2', '1', '3']);
+    assert.deepEqual(selectRows(['2', '1', '3'], range, false), ['2']);
+    assert.deepEqual(selectionRange(rows.slice(1), '3', '2'), [items[1]]);
+});
+
+test('batch restore counts public, draft and scheduled destinations at the deadline', () => {
+    const now = new Date('2026-02-28T12:00:00Z');
+    assert.deepEqual(restoreTotals(items, false, now), { Published: 1, Scheduled: 1, Draft: 1 });
+    assert.deepEqual(restoreTotals(items, true, now), { Published: 0, Scheduled: 0, Draft: 3 });
+    assert.deepEqual(restoreTotals(items, false, items[2].scheduled), { Published: 1, Scheduled: 0, Draft: 2 });
 });

@@ -90,3 +90,30 @@ export function restoreEffect(post, now) {
     if (!post.scheduled) return 'missing';
     return post.scheduled <= now ? 'overdue' : 'scheduled';
 }
+
+export function selectRows(selected, rows, checked) {
+    const next = new Set(selected);
+    for (const row of rows) {
+        if (checked) next.add(row.id);
+        else next.delete(row.id);
+    }
+    return [...next];
+}
+
+export function selectionRange(rows, anchor, id) {
+    const start = rows.findIndex(row => row.id === anchor);
+    const end = rows.findIndex(row => row.id === id);
+    if (end < 0) return [];
+    if (start < 0) return [rows[end]];
+    return rows.slice(Math.min(start, end), Math.max(start, end) + 1);
+}
+
+export function restoreTotals(rows, asDraft, now) {
+    const totals = { Published: 0, Scheduled: 0, Draft: 0 };
+    for (const row of rows) {
+        const effect = restoreEffect(row, now);
+        const status = asDraft ? 'Draft' : effect === 'public' ? 'Published' : effect === 'scheduled' ? 'Scheduled' : 'Draft';
+        totals[status]++;
+    }
+    return totals;
+}
