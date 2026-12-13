@@ -67,7 +67,11 @@ public class SavePostCommandHandler(
 
             var postEntity = isNewPost ?
                 await commandMediator.SendAsync(new CreatePostCommand(model), ct) :
-                await commandMediator.SendAsync(new UpdatePostCommand(model.PostId, model), ct);
+                await commandMediator.SendAsync(new UpdatePostCommand(model.PostId, model)
+                {
+                    CheckSchedule = true,
+                    ExpectedModifiedUtc = request.PreviousLastModifiedUtc?.UtcDateTime
+                }, ct);
 
             if (wakeScheduledPublisher)
             {
@@ -103,6 +107,10 @@ public class SavePostCommandHandler(
             }
 
             return PostOperationResult.Success(postEntity.Id, postEntity.LastModifiedUtc);
+        }
+        catch (ScheduleChangedException)
+        {
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

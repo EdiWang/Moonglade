@@ -1,0 +1,40 @@
+<div class="modal fade" tabindex="-1" x-ref="reschedule" aria-labelledby="rescheduleTitle" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" x-on:submit.prevent="submitSchedule()">
+            <div class="modal-header">
+                <h5 id="rescheduleTitle" class="modal-title">@SharedLocalizer["Reschedule"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" :disabled="saving" aria-label="@SharedLocalizer["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <h6 class="text-break" x-text="editing?.title"></h6>
+                <div class="small text-muted mb-3">@SharedLocalizer["Scheduled for"] <span x-text="editing?.timestamp"></span></div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <template x-for="hours in [1, 3, 24]" :key="hours">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjust(hours)">
+                            +<span x-text="hours"></span> @SharedLocalizer["h"]
+                        </button>
+                    </template>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjust('tomorrow')">@SharedLocalizer["Tomorrow"]</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjust('week')">@SharedLocalizer["Next week"]</button>
+                </div>
+                <label class="form-label" for="scheduleTime">@SharedLocalizer["New publish time"]</label>
+                <input type="datetime-local" class="form-control" id="scheduleTime" x-model="proposed" x-ref="localTime"
+                       required x-on:input="validation = ''" :disabled="saving" />
+                <div class="form-text"><i class="bi-globe2"></i> <span x-text="zone"></span></div>
+                <div class="bg-body-tertiary rounded p-3 mt-3 fw-semibold" x-show="proposedSummary" x-text="proposedSummary" aria-live="polite"></div>
+                <div class="alert alert-warning mt-3 mb-0 small" x-show="nearby.length">
+                    <strong>@SharedLocalizer["Also scheduled on this date"]</strong>
+                    <template x-for="other in nearby" :key="other.id">
+                        <div class="text-break mt-1"><time class="fw-semibold me-2" x-text="localTime(other.date)"></time><span x-text="other.title"></span></div>
+                    </template>
+                </div>
+                <div role="alert" class="text-danger mt-3" x-show="stale">@SharedLocalizer["This schedule changed. Close this dialog and review the updated list."]</div>
+                <div role="alert" class="text-danger mt-3" x-show="!stale && validation" x-text="validation"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
+                <button type="submit" class="btn btn-accent" :disabled="!canReschedule">@SharedLocalizer["Reschedule"]</button>
+            </div>
+        </form>
+    </div>
+</div>

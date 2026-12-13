@@ -2914,4 +2914,13 @@
   <data name="Could not load scheduled posts." xml:space="preserve"><value>予約投稿を読み込めませんでした。</value></data>
   <data name="Refresh" xml:space="preserve"><value>更新</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>予約投稿を検索</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>公開待ち</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>公開日時を変更</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>公開日時を変更しました</value></data>
+  <data name="Next week" xml:space="preserve"><value>来週</value></data>
+  <data name="New publish time" xml:space="preserve"><value>変更後の公開日時</value></data>
+  <data name="h" xml:space="preserve"><value>時間</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>同じ日の予約投稿</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>予約内容が変更されました。画面を閉じて最新の一覧を確認してください。</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>現在より後の公開日時を選択してください。</value></data>
 </root>

@@ -1,10 +1,25 @@
-import { parseUtcDate } from './utils.module.mjs';
+import { parseUtcDate, toLocalDateTimeInputValue } from './utils.module.mjs';
 
 const minute = 60000;
 const day = 24 * 60 * minute;
 
-export function postponedTime(date) {
-    return new Date(date.getTime() + day);
+export function adjustSchedule(date, option, now) {
+    if (typeof option === 'number') return toLocalDateTimeInputValue(new Date(date.getTime() + option * 60 * minute).toISOString());
+    const target = new Date(option === 'tomorrow' ? now : date);
+    target.setDate(target.getDate() + (option === 'tomorrow' ? 1 : 7));
+    // Preserve wall time even when it falls in a DST gap. The server validates it.
+    return toLocalDateTimeInputValue(target.toISOString()).slice(0, 10) + toLocalDateTimeInputValue(date.toISOString()).slice(10);
+}
+
+export function sameDayPosts(posts, id, local) {
+    return posts.filter(post => post.id !== id && post.date && toLocalDateTimeInputValue(post.scheduledPublishTimeUtc).slice(0, 10) === local.slice(0, 10));
+}
+
+export function nextRefreshDelay(posts, now, enabled) {
+    if (!enabled) return minute;
+    const future = posts.find(post => post.date > now);
+    const due = posts.some(post => post.date && post.date <= now);
+    return Math.min(due ? 15000 : minute, future ? future.date - now + 500 : minute);
 }
 
 export function prepareSchedule(posts) {
@@ -14,6 +29,9 @@ export function prepareSchedule(posts) {
         const date = parseUtcDate(post.scheduledPublishTimeUtc);
         return {
             id: post.id,
+            scheduledPublishTimeUtc: post.scheduledPublishTimeUtc ?? null,
+            lastModifiedUtc: post.lastModifiedUtc ?? null,
+            contentAbstract: post.contentAbstract,
             title: post.title || post.slug,
             date,
             metadata: [categories.join(', '), tags.map(tag => '#' + tag).join(' ')].filter(Boolean).join(' · ') || post.slug,
@@ -52,18 +70,18 @@ export function createScheduleFormatter(locale, labels, enabled) {
         for (const item of posts) {
             if (!terms.every(term => item.search.includes(term))) continue;
             const date = item.date;
-            const key = date?.toDateString() ?? 'missing';
+            const due = !!date && date <= now;
+            const key = due ? 'due' : date?.toDateString() ?? 'missing';
             if (!groups.has(key)) {
                 const prefix = key === now.toDateString() ? labels.today : key === tomorrow.toDateString() ? labels.tomorrow : '';
-                const title = date ? [prefix, calendar.format(date)].filter(Boolean).join(' · ') : labels.missing;
-                groups.set(key, { key, title, posts: [] });
+                const title = due ? labels.awaiting : date ? [prefix, calendar.format(date)].filter(Boolean).join(' · ') : labels.missing;
+                groups.set(key, { key, title, due, posts: [] });
             }
             const post = {
                 ...item,
-                time: date ? clock.format(date) : '—',
+                time: due ? full.format(date) : date ? clock.format(date) : '—',
                 timestamp: date ? full.format(date) : labels.missing,
-                countdown: date ? countdown(date - now) : '',
-                postponed: date ? full.format(postponedTime(date)) : ''
+                countdown: date ? countdown(date - now) : ''
             };
             if (!search.trim() && !next && date > now) next = post;
             groups.get(key).posts.push(post);

@@ -2963,4 +2963,13 @@
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Impossible de charger les publications programmées.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Actualiser</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>Rechercher une publication programmée</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>En attente de publication</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>Reprogrammer</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>Publication reprogrammée</value></data>
+  <data name="Next week" xml:space="preserve"><value>Semaine prochaine</value></data>
+  <data name="New publish time" xml:space="preserve"><value>Nouvelle date de publication</value></data>
+  <data name="h" xml:space="preserve"><value>h</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>Autres publications prévues ce jour-là</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>La programmation a changé. Fermez cette fenêtre et consultez la liste actualisée.</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>Choisissez une date de publication à venir.</value></data>
 </root>

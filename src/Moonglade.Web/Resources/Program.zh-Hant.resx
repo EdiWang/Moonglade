@@ -2914,4 +2914,13 @@
   <data name="Could not load scheduled posts." xml:space="preserve"><value>無法載入排程文章。</value></data>
   <data name="Refresh" xml:space="preserve"><value>重新整理</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>搜尋排程文章</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>等待發佈</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>更改排程</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>已更改發佈時間</value></data>
+  <data name="Next week" xml:space="preserve"><value>下星期</value></data>
+  <data name="New publish time" xml:space="preserve"><value>新的發佈時間</value></data>
+  <data name="h" xml:space="preserve"><value>小時</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>當日還有以下發佈排程</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>排程已變更，請關閉此視窗並查看更新後的清單。</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>請選擇未來的發佈時間。</value></data>
 </root>

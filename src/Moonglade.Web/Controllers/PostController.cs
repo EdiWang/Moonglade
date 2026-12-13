@@ -55,6 +55,11 @@ public class PostController(
     public Task<IActionResult> DraftPreview([NotEmpty] Guid id, CancellationToken ct) =>
         RenderPreview(id, PostStatus.Draft, ct);
 
+    [HttpPost("scheduled/{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> ScheduledPreview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostStatus.Scheduled, ct);
+
     private async Task<IActionResult> RenderPreview(Guid id, PostStatus status, CancellationToken ct)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
@@ -117,7 +122,7 @@ public class PostController(
                 model.ClientTimeZoneId);
             if (!resolution.Succeeded)
             {
-                var resourceKey = GetScheduleValidationMessage(resolution.Status);
+                var resourceKey = ScheduledPublishValidationMessages.GetMessage(resolution.Status);
                 var errorMessage = localizer[resourceKey].Value;
                 ModelState.AddModelError(nameof(model.ScheduledPublishLocalTime), errorMessage);
                 return ValidationProblem(
@@ -133,10 +138,19 @@ public class PostController(
             model.ScheduledPublishTimeUtc = null;
         }
 
-        var result = await CommandMediator.SendAsync(new SavePostCommand(
-            model,
-            model.LastModifiedUtc?.ToUniversalTime(),
-            CreatePostOperationContext()), HttpContext.RequestAborted);
+        PostOperationResult result;
+        try
+        {
+            result = await CommandMediator.SendAsync(new SavePostCommand(
+                model,
+                model.LastModifiedUtc?.ToUniversalTime(),
+                CreatePostOperationContext()), HttpContext.RequestAborted);
+        }
+        catch (ScheduleChangedException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: localizer["The post changed. Reload the page to see its current state."]);
+        }
         if (!result.Succeeded)
         {
             return Conflict(result.ErrorMessage);
@@ -297,12 +311,4 @@ public class PostController(
             TraceIdentifier = HttpContext.TraceIdentifier
         };
     }
-
-    private static string GetScheduleValidationMessage(ScheduledPublishTimeResolutionStatus status) => status switch
-    {
-        ScheduledPublishTimeResolutionStatus.MissingTime => ScheduledPublishValidationMessages.MissingTime,
-        ScheduledPublishTimeResolutionStatus.InvalidLocalTime => ScheduledPublishValidationMessages.InvalidLocalTime,
-        ScheduledPublishTimeResolutionStatus.AmbiguousLocalTime => ScheduledPublishValidationMessages.AmbiguousLocalTime,
-        _ => ScheduledPublishValidationMessages.InvalidTimeZone
-    };
 }

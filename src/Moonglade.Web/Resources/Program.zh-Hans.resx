@@ -2914,4 +2914,13 @@
   <data name="Could not load scheduled posts." xml:space="preserve"><value>无法加载定时文章。</value></data>
   <data name="Refresh" xml:space="preserve"><value>刷新</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>搜索定时文章</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>等待发布</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>改期</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>已更改发布时间</value></data>
+  <data name="Next week" xml:space="preserve"><value>下周</value></data>
+  <data name="New publish time" xml:space="preserve"><value>新的发布时间</value></data>
+  <data name="h" xml:space="preserve"><value>小时</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>当天还有以下发布计划</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>排期已变化，请关闭此窗口并查看更新后的列表。</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>请选择未来的发布时间。</value></data>
 </root>

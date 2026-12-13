@@ -20,6 +20,29 @@ public class PostStatusCommandTests
     }
 
     [Theory]
+    [InlineData(ScheduleAction.Cancel, PostStatus.Draft, false)]
+    [InlineData(ScheduleAction.Publish, PostStatus.Published, false)]
+    [InlineData(ScheduleAction.Recycle, PostStatus.Scheduled, true)]
+    public async Task ScheduleActions_RequireTheOriginalActiveSchedule(ScheduleAction action, PostStatus expected, bool deleted)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "scheduled");
+        post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var command = new ChangeScheduleCommand(post.Id, action, post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null);
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command with { ExpectedModifiedUtc = null }, ct));
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command with { ExpectedScheduleUtc = null }, ct));
+        Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(command, ct));
+        Assert.Equal(expected, post.PostStatus);
+        Assert.Equal(deleted, post.IsDeleted);
+        Assert.Equal(action == ScheduleAction.Publish, post.PubDateUtc.HasValue);
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
+    }
+
+    [Theory]
     [InlineData(PostStatus.Draft)]
     [InlineData(PostStatus.Scheduled)]
     [InlineData(PostStatus.Published)]

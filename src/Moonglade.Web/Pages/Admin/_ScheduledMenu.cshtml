@@ -7,6 +7,9 @@
         <a class="dropdown-item" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()">
             <i class="bi-pencil me-2"></i>@SharedLocalizer["Edit"]
         </a>
+        <a class="dropdown-item" :href="'/admin/post/preview/' + post.id" target="_blank" rel="noopener">
+            <i class="bi-box-arrow-up-right me-2"></i>@SharedLocalizer["Open in new tab"]
+        </a>
         @if (!Model)
         {
             <button class="dropdown-item" x-on:click="confirmAction(post, 'publish')">

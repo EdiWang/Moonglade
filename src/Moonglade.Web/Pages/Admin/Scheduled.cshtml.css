@@ -82,3 +82,45 @@
 .schedule-title:hover, .schedule-title:focus-visible, .schedule-row .btn:hover {
     color: var(--accent-color1);
 }
+
+.due-group .admin-panel {
+    border-color: var(--bs-warning-border-subtle);
+    background: var(--bs-warning-bg-subtle);
+}
+
+.schedule-abstract {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100ch;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+[data-density="compact"] .schedule-row {
+    padding-block: .25rem;
+}
+
+[data-density="compact"] .schedule-row .small {
+    display: none;
+}
+
+.with-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem var(--preview-width);
+    align-items: start;
+}
+
+.with-preview .schedule-row {
+    grid-template-columns: 8rem minmax(0, 1fr) auto auto;
+    padding-inline: .5rem;
+}
+
+.with-preview .row-preview {
+    display: none;
+}
+
+.schedule-row.is-previewed {
+    box-shadow: inset 3px 0 var(--accent-color1);
+    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+}

@@ -1,7 +1,5 @@
-@model bool
-@{
-    var isDraft = Model;
-}
+@using Moonglade.Data
+@model PostStatus
 
 <div class="preview-resizer" x-cloak x-show="previewPost" role="separator" aria-orientation="vertical"
      tabindex="0" :aria-valuenow="previewWidth" aria-valuemin="38" aria-valuemax="60" aria-label="@SharedLocalizer["Preview"]"
@@ -13,7 +11,7 @@
             <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(-1)" :disabled="previewPost?.id === previewItems[0]?.id" aria-label="@SharedLocalizer["Previous post"]"><i class="bi-chevron-up"></i></button>
             <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(1)" :disabled="previewPost?.id === previewItems.at(-1)?.id" aria-label="@SharedLocalizer["Next post"]"><i class="bi-chevron-down"></i></button>
             <a class="btn btn-sm btn-accent" :href="'/admin/post/edit/' + previewPost?.id" x-on:click="rememberPosition()">@SharedLocalizer["Edit"]</a>
-            @if (isDraft)
+            @if (Model != PostStatus.Published)
             {
                 <a class="btn btn-sm" :href="'/admin/post/preview/' + previewPost?.id" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
             }
@@ -23,11 +21,20 @@
                 <a class="btn btn-sm" :href="previewPost ? getPostUrl(previewPost) : '#'" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
                 <button class="btn btn-sm" x-on:click="copyUrl(previewPost)" aria-label="@SharedLocalizer["Copy URL"]"><i class="bi-copy"></i></button>
             }
+            @if (Model == PostStatus.Scheduled)
+            {
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="openReschedule(previewPost)">@SharedLocalizer["Reschedule"]</button>
+            }
             <button class="btn-close ms-auto" x-on:click="closePreview()" aria-label="@SharedLocalizer["Close"]"></button>
         </div>
         <h5 class="text-break" x-text="previewPost?.title"></h5>
         <div class="small text-muted text-break">
-            @if (isDraft)
+            @if (Model == PostStatus.Scheduled)
+            {
+                <span>@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.timestamp"></span></span>
+                <div x-text="previewPost?.metadata"></div>
+            }
+            else if (Model == PostStatus.Draft)
             {
                 <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.timestamp"></span></span>
                 <span class="ms-2" x-text="wordLabel(previewPost?.id)"></span>

@@ -6,21 +6,89 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moonglade.BackgroundServices;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moonglade.Web.Controllers;
+using Moonglade.Web.Models;
 using Moonglade.Web.Tests.TestSupport;
 using Moq;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Moonglade.Web.Tests.Controllers;
 
 public partial class ActivityLogHttpTests
 {
+    [Fact]
+    public async Task Reschedule_ValidatesWallTimeUpdatesVersionAndProtectsAgainstStaleClients()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(ScheduleController), typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Scheduled", "scheduled", DateTime.UtcNow.AddDays(-1));
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var wake = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>().GetWakeToken();
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        var route = $"/api/schedule/{post.Id}/reschedule";
+        var target = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(4).AddHours(10), DateTimeKind.Unspecified);
+        var request = new ScheduleChangeRequest(post.ScheduledPublishTimeUtc, post.LastModifiedUtc, target, "Asia/Taipei");
+        using var preview = await client.PostAsync($"/api/post/scheduled/{post.Id}/preview", null, ct);
+        preview.EnsureSuccessStatusCode();
+        Assert.True(preview.Headers.CacheControl?.NoStore);
+        Assert.Contains(post.PostContent, await preview.Content.ReadAsStringAsync(ct));
+
+        foreach (var invalid in new[]
+        {
+            request with { ScheduledPublishLocalTime = target.AddDays(-10) },
+            request with { ClientTimeZoneId = "Invalid/Zone" },
+            request with { ScheduledPublishLocalTime = new DateTime(2026, 3, 8, 2, 30, 0), ClientTimeZoneId = "America/New_York" },
+            request with { ScheduledPublishLocalTime = new DateTime(2026, 11, 1, 1, 30, 0), ClientTimeZoneId = "America/New_York" }
+        })
+        {
+            using var rejected = await client.PutAsJsonAsync(route, invalid, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        }
+        Assert.False(wake.IsCancellationRequested);
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+
+        using var response = await client.PutAsJsonAsync(route, request, ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(wake.IsCancellationRequested);
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Scheduled, saved.PostStatus);
+        Assert.Equal(DateTime.SpecifyKind(target.AddHours(-8), DateTimeKind.Utc), saved.ScheduledPublishTimeUtc);
+        Assert.NotEqual(post.LastModifiedUtc, saved.LastModifiedUtc);
+        Assert.Equal(post.PostContent, saved.PostContent);
+
+        foreach (var operation in new[] { "reschedule", "publish", "cancel", "recycle" })
+        {
+            using var stale = await client.PutAsJsonAsync($"/api/schedule/{post.Id}/{operation}", request, ct);
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        }
+        var edit = new PostEditRequest
+        {
+            PostId = post.Id, Title = post.Title, Slug = post.Slug, Abstract = post.ContentAbstract,
+            EditorContent = "Stale", ContentType = post.ContentType, LanguageCode = "en-us",
+            PostStatus = PostStatus.Scheduled, LastModifiedUtc = post.LastModifiedUtc,
+            ScheduledPublishLocalTime = target.AddDays(1), ClientTimeZoneId = "UTC"
+        };
+        using var editor = await client.PostAsJsonAsync("/api/post/createoredit", edit, ct);
+        Assert.Equal(HttpStatusCode.Conflict, editor.StatusCode);
+        Assert.Equal(saved.ScheduledPublishTimeUtc, (await db.Post.AsNoTracking().SingleAsync(ct)).ScheduledPublishTimeUtc);
+        Assert.Equal("post.updated", Assert.Single(await fixture.Store.ReadLogsAsync(ct)).EventKey);
+    }
+
     [Theory]
+    [InlineData("PUT", "/api/schedule/{0}/reschedule")]
     [InlineData("PUT", "/api/schedule/cancel/{0}")]
     [InlineData("PUT", "/api/schedule/postpone/{0}?hours=2")]
     [InlineData("PUT", "/api/post/{0}/publish")]
@@ -59,6 +127,9 @@ public partial class ActivityLogHttpTests
         client.DefaultRequestHeaders.Add("X-B1-User", "admin");
         await AddPageToken(client, ct);
         using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(CultureInfo.InvariantCulture, route, post.Id));
+        if (route.EndsWith("/reschedule", StringComparison.Ordinal))
+            request.Content = JsonContent.Create(new ScheduleChangeRequest(post.ScheduledPublishTimeUtc,
+                post.LastModifiedUtc, DateTime.UtcNow.AddDays(1), "UTC"));
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request, ct);
 
