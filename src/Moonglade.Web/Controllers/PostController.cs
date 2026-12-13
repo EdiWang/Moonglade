@@ -78,13 +78,21 @@ public class PostController(
         };
     }
 
+    [HttpGet("{id:guid}/metadata")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetMetadata([NotEmpty] Guid id, CancellationToken ct)
+    {
+        var metadata = await queryMediator.QueryAsync(new GetPostMetadataQuery(id), ct);
+        return metadata == null ? NotFound() : Ok(metadata);
+    }
+
     [HttpPatch("{id:guid}/metadata")]
     [PostWriteConflict]
     public async Task<IActionResult> QuickEdit([NotEmpty] Guid id, [FromBody] QuickPostChanges changes, CancellationToken ct)
     {
         var result = await CommandMediator.SendAsync(new QuickEditPostCommand(id, changes), ct);
         if (result == QuickEditStatus.InvalidTags)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Please provide a valid tag name."]);
+            return InvalidTags();
         if (result == QuickEditStatus.Unavailable)
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
@@ -142,11 +150,18 @@ public class PostController(
             model.ScheduledPublishTimeUtc = null;
         }
 
-        var result = await CommandMediator.SendAsync(new SavePostCommand(
-            model,
-            model.LastModifiedUtc?.ToUniversalTime(),
-            CreatePostOperationContext()), HttpContext.RequestAborted);
-        return Ok(result);
+        try
+        {
+            var result = await CommandMediator.SendAsync(new SavePostCommand(
+                model,
+                model.LastModifiedUtc?.ToUniversalTime(),
+                CreatePostOperationContext()), HttpContext.RequestAborted);
+            return Ok(result);
+        }
+        catch (InvalidPostTagsException)
+        {
+            return InvalidTags();
+        }
     }
 
     [HttpDelete("{postId:guid}/recycle")]
@@ -271,6 +286,9 @@ public class PostController(
             Posts = posts
         });
     }
+
+    private IActionResult InvalidTags() =>
+        Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Please provide a valid tag name."]);
 
     private Task LogPostActivityAsync(string eventKey, Guid postId) =>
         LogActivityAsync(eventKey, $"Post #{postId}", ActivityLogDetails.Create(("PostId", postId)), targetId: postId.ToString());

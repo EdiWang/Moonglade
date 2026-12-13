@@ -11,7 +11,7 @@
                 <fieldset class="mb-3" :disabled="saving">
                     <legend class="fs-6">@SharedLocalizer["Categories"]</legend>
                     <div class="overflow-auto mb-4" style="max-height: 32vh">
-                        <template x-for="item in editCategories" :key="item.id">
+                        <template x-for="item in categories" :key="item.id">
                             <label class="d-flex gap-2 py-1">
                                 <input class="form-check-input" type="checkbox" :value="item.id" x-model="editDraft.categoryIds" />
                                 <span x-text="item.displayName"></span>

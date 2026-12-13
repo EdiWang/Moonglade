@@ -1,6 +1,5 @@
 using LiteBus.Commands.Abstractions;
 using LiteBus.Events.Abstractions;
-using Moonglade.Utils;
 using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Features.Post;
@@ -21,38 +20,18 @@ public class QuickEditPostCommandHandler(BlogDbContext db, IEventMediator events
     public async Task<QuickEditStatus> HandleAsync(QuickEditPostCommand request, CancellationToken ct)
     {
         var changes = request.Changes;
-        var post = await db.Post.FilterByStatus(PostStatus.Published)
-            .Include(p => p.PostCategory).Include(p => p.Tags).AsSplitQuery()
-            .SingleOrDefaultAsync(p => p.Id == request.Id, ct);
+        var query = db.Post.FilterByStatus(PostStatus.Published);
+        if (changes.CategoryIds != null) query = query.Include(p => p.PostCategory);
+        if (changes.Tags != null) query = query.Include(p => p.Tags);
+        var post = await query.AsSplitQuery().SingleOrDefaultAsync(p => p.Id == request.Id, ct);
         if (post == null) return QuickEditStatus.Unavailable;
 
         var ids = changes.CategoryIds?.Distinct().ToArray();
         if (ids != null && await db.Category.CountAsync(c => ids.Contains(c.Id), ct) != ids.Length)
             return QuickEditStatus.Unavailable;
 
-        if (changes.Tags != null)
-        {
-            var names = changes.Tags.Select(name => name?.Trim()).ToArray();
-            if (string.Join(",", names).Length > 128 ||
-                names.Any(n => !BlogTagHelper.IsValidTagName(n) || n.Length > 32))
-                return QuickEditStatus.InvalidTags;
-
-            var normalized = new Dictionary<string, string>();
-            var rules = BlogTagHelper.TagNormalizationDictionary;
-            foreach (var name in names)
-                normalized.TryAdd(BlogTagHelper.NormalizeName(name, rules), name);
-            var keys = normalized.Keys.ToArray();
-            if (keys.Any(key => key.Length > 32)) return QuickEditStatus.InvalidTags;
-
-            var existing = await db.Tag.Where(t => keys.Contains(t.NormalizedName)).ToListAsync(ct);
-            foreach (var tag in post.Tags.Except(existing).ToList()) post.Tags.Remove(tag);
-            foreach (var (key, name) in normalized)
-            {
-                var tag = existing.FirstOrDefault(t => t.NormalizedName == key)
-                    ?? new TagEntity { DisplayName = name, NormalizedName = key };
-                if (!post.Tags.Contains(tag)) post.Tags.Add(tag);
-            }
-        }
+        if (changes.Tags != null && !await PostEntityHelper.TryAssignTagsAsync(post, changes.Tags, db, ct))
+            return QuickEditStatus.InvalidTags;
 
         if (ids != null)
         {

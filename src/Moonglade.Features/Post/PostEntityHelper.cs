@@ -4,6 +4,8 @@ using Moonglade.Utils;
 
 namespace Moonglade.Features.Post;
 
+public sealed class InvalidPostTagsException : Exception;
+
 internal static class PostEntityHelper
 {
     public static async Task SavePostAsync(BlogDbContext db, PostEntity post, IEventMediator events, ILogger logger, CancellationToken ct)
@@ -84,32 +86,43 @@ internal static class PostEntityHelper
             : null;
     }
 
-    /// <summary>
-    /// Resolves tags from a comma-separated string, creating any that don't exist,
-    /// and assigns them to the post. Existing tags on the post are cleared first.
-    /// </summary>
-    public static async Task ResolveAndAssignTagsAsync(
-        PostEntity post,
-        string tagString,
-        BlogDbContext db,
-        ILogger logger,
-        CancellationToken ct)
+    public static async Task ResolveAndAssignTagsAsync(PostEntity post, string tags, BlogDbContext db, CancellationToken ct)
     {
-        post.Tags.Clear();
+        var names = string.IsNullOrWhiteSpace(tags) ? Array.Empty<string>() : tags.Split(',');
+        if (!await TryAssignTagsAsync(post, names, db, ct)) throw new InvalidPostTagsException();
+    }
 
-        var tags = string.IsNullOrWhiteSpace(tagString)
-            ? []
-            : tagString.Split(',');
+    public static async Task<bool> TryAssignTagsAsync(PostEntity post, string[] tags, BlogDbContext db, CancellationToken ct)
+    {
+        var names = tags.Select(t => t?.Trim()).ToArray();
+        if (string.Join(',', names).Length > 128) return false;
 
-        foreach (var item in tags)
+        var requested = new Dictionary<string, string>();
+        var rules = BlogTagHelper.TagNormalizationDictionary;
+        foreach (var name in names)
         {
-            if (!BlogTagHelper.IsValidTagName(item)) continue;
+            if (!BlogTagHelper.IsValidTagName(name) || name.Length > 32) return false;
+            var key = BlogTagHelper.NormalizeName(name, rules);
+            if (key.Length > 32) return false;
+            requested.TryAdd(key, name);
+        }
 
-            var tag = await db.Tag.FirstOrDefaultAsync(t => t.DisplayName == item, ct)
-                      ?? await CreateTagAsync(item, db, logger, ct);
+        // Keep existing links even when legacy rows share a normalized name.
+        var missing = requested.Keys.Except(post.Tags.Select(t => t.NormalizedName)).ToArray();
+        var existing = missing.Length == 0 ? [] : await db.Tag
+            .Where(t => missing.Contains(t.NormalizedName))
+            .OrderBy(t => t.Id)
+            .ToListAsync(ct);
 
+        foreach (var tag in post.Tags.Where(t => !requested.ContainsKey(t.NormalizedName)).ToList())
+            post.Tags.Remove(tag);
+        foreach (var key in missing)
+        {
+            var tag = existing.FirstOrDefault(t => t.NormalizedName == key)
+                ?? new TagEntity { DisplayName = requested[key], NormalizedName = key };
             post.Tags.Add(tag);
         }
+        return true;
     }
 
     /// <summary>
@@ -129,22 +142,5 @@ internal static class PostEntityHelper
                 CategoryId = id
             });
         }
-    }
-
-    private static async Task<TagEntity> CreateTagAsync(
-        string name,
-        BlogDbContext db,
-        ILogger logger,
-        CancellationToken ct)
-    {
-        var newTag = new TagEntity
-        {
-            DisplayName = name,
-            NormalizedName = BlogTagHelper.NormalizeName(name, BlogTagHelper.TagNormalizationDictionary)
-        };
-
-        await db.Tag.AddAsync(newTag, ct);
-        logger.LogInformation("Created tag: {TagName}", newTag.DisplayName);
-        return newTag;
     }
 }

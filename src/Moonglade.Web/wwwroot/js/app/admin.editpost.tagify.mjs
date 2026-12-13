@@ -19,11 +19,11 @@ export function createTagifyMixin() {
                 return;
             }
 
+            const existingTags = this.formData.tags.split(',').filter(t => t.trim());
             this.tagifyInstance = new Tagify(input, {
-                pattern: /^[a-zA-Z 0-9\.\-\+\#\s]*$/i,
                 whitelist: data,
                 originalInputValueFormat: valuesArr => valuesArr.map(item => item.value).join(','),
-                maxTags: 10,
+                maxTags: Math.max(10, existingTags.length),
                 dropdown: {
                     maxItems: 30,
                     classname: 'tags-dropdown',
@@ -32,11 +32,7 @@ export function createTagifyMixin() {
                 }
             });
 
-            // Load existing tags
-            if (this.formData.tags) {
-                const existingTags = this.formData.tags.split(',').filter(t => t.trim());
-                this.tagifyInstance.addTags(existingTags);
-            }
+            this.tagifyInstance.addTags(existingTags);
         },
 
         initCategoryTagify() {

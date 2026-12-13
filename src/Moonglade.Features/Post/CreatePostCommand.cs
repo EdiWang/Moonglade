@@ -50,7 +50,7 @@ public class CreatePostCommandHandler(
 
         PostEntityHelper.SetCategories(post, request.Payload.SelectedCatIds);
 
-        await PostEntityHelper.ResolveAndAssignTagsAsync(post, request.Payload.Tags, db, logger, ct);
+        await PostEntityHelper.ResolveAndAssignTagsAsync(post, request.Payload.Tags, db, ct);
 
         db.Post.Add(post);
         await PostEntityHelper.SavePostAsync(db, post, eventMediator, logger, ct);

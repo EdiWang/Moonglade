@@ -157,6 +157,26 @@ public class UpdatePostCommandTests
     }
 
     [Fact]
+    public async Task HandleAsync_NormalizedTagMatch_PreservesExistingLinksToLegacyRows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "draft");
+        post.Tags.Add(new TagEntity { Id = 1, DisplayName = "Azure", NormalizedName = "azure" });
+        post.Tags.Add(new TagEntity { Id = 2, DisplayName = "AZURE", NormalizedName = "azure" });
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Tags = "azure";
+
+        await CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model), ct);
+
+        var saved = await db.Post.AsNoTracking().Include(p => p.Tags).SingleAsync(ct);
+        Assert.Equal([1, 2], saved.Tags.Select(t => t.Id).Order());
+    }
+
+    [Fact]
     public async Task HandleAsync_ReplacesCategoriesAndTags()
     {
         using var db = CreateDbContext();

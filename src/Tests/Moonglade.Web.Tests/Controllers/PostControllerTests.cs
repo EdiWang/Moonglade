@@ -93,13 +93,47 @@ public class PostControllerTests
             Assert.Equal(expected, response.StatusCode);
         }
 
+        foreach (var excludedId in new[] { draft.Id, deleted.Id, Guid.NewGuid() })
+        {
+            using var unavailable = await client.GetAsync($"/api/post/{excludedId}/metadata", ct);
+            Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        }
+
+        var invalidEdit = new PostEditRequest
+        {
+            PostId = post.Id, Title = "Edited", Slug = post.Slug, Abstract = "Summary", EditorContent = "Changed",
+            ContentType = "markdown", LanguageCode = "en-US", PostStatus = PostStatus.Published, Tags = "Valid,invalid!"
+        };
+        foreach (var id in new[] { post.Id, Guid.Empty })
+        {
+            invalidEdit.PostId = id;
+            using var invalid = await client.PostAsJsonAsync("/api/post/createoredit", invalidEdit, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            Assert.NotEmpty((await invalid.Content.ReadFromJsonAsync<ProblemDetails>(ct))!.Detail!);
+        }
+        Assert.Equal(5, await db.Post.CountAsync(ct));
+        Assert.Equal(post.Title, (await db.Post.AsNoTracking().SingleAsync(p => p.Id == post.Id, ct)).Title);
+
         await Patch(draft.Id, new(Featured: true), HttpStatusCode.Conflict);
         await Patch(post.Id, new([999], ["New"]), HttpStatusCode.Conflict);
         await Patch(post.Id, new(Tags: Enumerable.Repeat("Azure", 11).ToArray()), HttpStatusCode.BadRequest);
         await Patch(post.Id, new(Tags: ["invalid!"]), HttpStatusCode.BadRequest);
+        await Patch(post.Id, new(Tags: ["+++++++"]), HttpStatusCode.BadRequest);
         Assert.Empty(await db.Tag.ToListAsync(ct));
         await Patch(post.Id, new([100], ["Azure", "azure"], true, true), HttpStatusCode.NoContent);
         await Patch(post.Id, new([100], ["Azure"], true, true), HttpStatusCode.NoContent);
+        using var metadata = await client.GetAsync($"/api/post/{post.Id}/metadata", ct);
+        metadata.EnsureSuccessStatusCode();
+        Assert.True(metadata.Headers.CacheControl?.NoStore);
+        var detail = await metadata.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(post.Id, detail.GetProperty("id").GetGuid());
+        Assert.Equal(post.Title, detail.GetProperty("title").GetString());
+        Assert.Equal(100, Assert.Single(detail.GetProperty("categoryIds").EnumerateArray()).GetInt32());
+        Assert.Equal("Azure", Assert.Single(detail.GetProperty("tags").EnumerateArray()).GetString());
+        Assert.True(detail.GetProperty("featured").GetBoolean());
+        Assert.True(detail.GetProperty("outdated").GetBoolean());
+        Assert.Equal(6, detail.EnumerateObject().Count());
+
         await Patch(post.Id, new(Featured: false), HttpStatusCode.NoContent);
         var saved = await db.Post.AsNoTracking().Include(p => p.Tags).Include(p => p.PostCategory).SingleAsync(p => p.Id == post.Id, ct);
         Assert.Equal("azure", Assert.Single(saved.Tags).NormalizedName);

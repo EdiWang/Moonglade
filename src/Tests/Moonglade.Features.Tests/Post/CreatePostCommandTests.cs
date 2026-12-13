@@ -1,4 +1,5 @@
 using LiteBus.Events.Abstractions;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
@@ -145,6 +146,39 @@ public class CreatePostCommandTests
         Assert.StartsWith("test-post-", post.Slug);
         Assert.NotEqual("test-post", post.Slug);
         Assert.Contains(post.Slug, result.RouteLink);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ResolvesAllTagsInOneQueryAndKeepsExistingDisplayNames()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var selects = 0;
+        var options = new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite("Data Source=:memory:")
+            .LogTo((id, _) => id == RelationalEventId.CommandExecuted, data =>
+            {
+                if (((CommandExecutedEventData)data).Command.CommandText.StartsWith("SELECT", StringComparison.Ordinal))
+                    selects++;
+            }).Options;
+        await using var db = new BlogDbContext(options);
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        db.Tag.AddRange(
+            new TagEntity { Id = 11, DisplayName = "Azure", NormalizedName = "azure" },
+            new TagEntity { Id = 12, DisplayName = "AZURE", NormalizedName = "azure" },
+            new TagEntity { Id = 13, DisplayName = "C#", NormalizedName = "c-sharp" });
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Tags = " azure,Azure,C-sharp,C#,New,new,More";
+        selects = 0;
+
+        var result = await CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct);
+
+        Assert.Equal(1, selects);
+        var post = await db.Post.AsNoTracking().Include(p => p.Tags).SingleAsync(p => p.Id == result.Id, ct);
+        Assert.Equal(["Azure", "C#", "More", "New"], post.Tags.Select(t => t.DisplayName).Order());
+        Assert.Equal(5, await db.Tag.CountAsync(ct));
     }
 
     [Fact]

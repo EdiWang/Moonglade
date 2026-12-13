@@ -33,6 +33,7 @@ Alpine.data('postManager', () => withPagination(20, {
     draft: { ...emptyFilters },
     density: 'standard',
     categories: [],
+    categoryRequest: null,
     tags: [],
     selected: [],
     targets: [],
@@ -51,7 +52,7 @@ Alpine.data('postManager', () => withPagination(20, {
         this.initTools();
         const density = localStorage.getItem(densityKey);
         if (densities.includes(density)) this.density = density;
-        this.loadOptions('category', 'categories');
+        this.loadCategories().catch(error);
         this.popStateHandler = () => {
             clearTimeout(this.searchTimer);
             const savedSize = Number(localStorage.getItem(sizeKey));
@@ -167,15 +168,19 @@ Alpine.data('postManager', () => withPagination(20, {
     },
 
     async loadOptions(endpoint, key) {
-        try {
-            const options = await fetch2(`/api/${endpoint}/list`, 'GET');
-            this[key] = options.sort((a, b) => a.displayName.localeCompare(b.displayName));
-        } catch (err) {
-            error(err);
-        }
+        const options = await fetch2(`/api/${endpoint}/list`, 'GET');
+        this[key] = options.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    },
+
+    loadCategories() {
+        return this.categoryRequest ??= this.loadOptions('category', 'categories').catch(err => {
+            this.categoryRequest = null;
+            throw err;
+        });
     },
 
     openFilter() {
+        this.loadCategories().catch(error);
         this.draft = { ...this.filters };
         this.filterCanvas ??= createOffcanvas(this.$refs.filterCanvas);
         this.filterCanvas.show();
@@ -229,8 +234,8 @@ Alpine.data('postManager', () => withPagination(20, {
         this.bulkLabel = label;
         this.targets = [];
         this.targetSearch = '';
-        if (action.endsWith('Tags')) this.loadOptions('tags', 'tags');
-        if (action.endsWith('Categories')) this.loadOptions('category', 'categories');
+        if (action.endsWith('Tags')) this.loadOptions('tags', 'tags').catch(error);
+        if (action.endsWith('Categories')) this.loadCategories().catch(error);
         this.bulkDialog ??= new bootstrap.Modal(this.$refs.bulkDialog);
         this.bulkDialog.show();
     },

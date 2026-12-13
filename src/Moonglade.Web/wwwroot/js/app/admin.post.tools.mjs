@@ -18,7 +18,6 @@ export function createPostTools() {
         ...createQuickOpen(),
         editPost: null,
         editDraft: null,
-        editCategories: [],
         editLoading: false,
         savedViews: [],
         viewName: '',
@@ -102,27 +101,25 @@ export function createPostTools() {
             editor ??= createOffcanvas(this.$refs.quickEditor);
             editor.show();
             try {
-                const [detail, categories, names] = await Promise.all([
-                    fetch2('/api/post/' + post.id, 'GET'),
-                    fetch2('/api/category/list', 'GET'),
-                    fetch2('/api/tags/names', 'GET')
+                const [detail, names] = await Promise.all([
+                    fetch2(`/api/post/${post.id}/metadata`, 'GET'),
+                    fetch2('/api/tags/names', 'GET'),
+                    this.loadCategories()
                 ]);
                 if (version !== editVersion) return;
-                this.editCategories = categories.sort((a, b) => a.displayName.localeCompare(b.displayName));
-                const tags = detail.tags.split(',').filter(Boolean);
-                this.editPost = { ...post, ...detail, tags };
+                this.editPost = detail;
                 this.editDraft = {
-                    categoryIds: detail.selectedCatIds.map(String),
+                    categoryIds: detail.categoryIds.map(String),
                     featured: detail.featured,
-                    outdated: detail.isOutdated
+                    outdated: detail.outdated
                 };
                 // Tagify leaves its serialized selection on the original input after destroy().
                 this.$refs.quickTags.value = '';
                 tagInput = new Tagify(this.$refs.quickTags, {
-                    whitelist: names, maxTags: Math.max(10, tags.length),
+                    whitelist: names, maxTags: Math.max(10, detail.tags.length),
                     dropdown: { enabled: 0, maxItems: 30, classname: 'tags-dropdown', closeOnSelect: false }
                 });
-                tagInput.addTags(tags);
+                tagInput.addTags(detail.tags);
             } catch (err) {
                 if (version === editVersion) {
                     editor.hide();
@@ -140,10 +137,10 @@ export function createPostTools() {
             const changes = {};
             const ids = draft.categoryIds.map(Number);
             const tags = tagInput.value.map(t => t.value);
-            if (!sameSet(ids, original.selectedCatIds)) changes.categoryIds = ids;
+            if (!sameSet(ids, original.categoryIds)) changes.categoryIds = ids;
             if (!sameSet(tags, original.tags)) changes.tags = tags;
             if (draft.featured !== original.featured) changes.featured = draft.featured;
-            if (draft.outdated !== original.isOutdated) changes.outdated = draft.outdated;
+            if (draft.outdated !== original.outdated) changes.outdated = draft.outdated;
             if (!Object.keys(changes).length) return editor.hide();
             this.saving = true;
             try {

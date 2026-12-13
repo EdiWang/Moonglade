@@ -25,6 +25,7 @@ public class UpdatePostCommandHandler(
         var post = await db.Post
             .Include(p => p.Tags)
             .Include(p => p.PostCategory)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new PostChangedException(postId);
 
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
@@ -32,9 +33,8 @@ public class UpdatePostCommandHandler(
             (post.IsDeleted || post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10))
             throw new PostChangedException(postId);
 
+        await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, ct);
         UpdatePostDetails(post, postEditModel, utcNow);
-
-        await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, logger, ct);
         PostEntityHelper.SetCategories(post, postEditModel.SelectedCatIds);
 
         await PostEntityHelper.SavePostAsync(db, post, eventMediator, logger, ct);
