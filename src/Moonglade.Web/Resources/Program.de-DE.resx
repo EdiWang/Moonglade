@@ -2923,4 +2923,11 @@
   <data name="Also scheduled on this date" xml:space="preserve"><value>Ebenfalls an diesem Tag geplant</value></data>
   <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>Der Termin hat sich geändert. Schließe dieses Fenster und prüfe die aktualisierte Liste.</value></data>
   <data name="Choose a future publish time." xml:space="preserve"><value>Wähle einen Zeitpunkt in der Zukunft.</value></data>
+  <data name="Previous month" xml:space="preserve"><value>Vorheriger Monat</value></data>
+  <data name="Next month" xml:space="preserve"><value>Nächster Monat</value></data>
+  <data name="All dates" xml:space="preserve"><value>Alle Termine</value></data>
+  <data name="Schedule overview" xml:space="preserve"><value>Zeitplanübersicht</value></data>
+  <data name="Next 7 days" xml:space="preserve"><value>Nächste 7 Tage</value></data>
+  <data name="Next 30 days" xml:space="preserve"><value>Nächste 30 Tage</value></data>
+  <data name="All scheduled" xml:space="preserve"><value>Alle geplanten Beiträge</value></data>
 </root>

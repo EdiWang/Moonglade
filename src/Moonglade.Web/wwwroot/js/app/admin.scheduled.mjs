@@ -5,7 +5,7 @@ import { success, error } from './toastService.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
-import { createScheduleFormatter, prepareSchedule, adjustSchedule, sameDayPosts, nextRefreshDelay } from './admin.scheduled.list.mjs';
+import { dateRange, createScheduleFormatter, prepareSchedule, adjustSchedule, sameDayPosts, nextRefreshDelay } from './admin.scheduled.list.mjs';
 
 const densityKey = 'admin.scheduled.density';
 const collapseKey = 'admin.scheduled.collapsed';
@@ -24,6 +24,12 @@ Alpine.data('scheduledManager', () => ({
     posts: [],
     view: { groups: [], next: null, count: 0 },
     searchText: history.state?.scheduleSearch ?? '',
+    filters: history.state?.scheduleFilters ?? { category: '', tag: '', from: '', to: '', period: 0 },
+    month: new Date(history.state?.scheduleMonth ?? Date.now()),
+    filtersOpen: false,
+    categories: [],
+    tags: [],
+    updated: '',
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     collapsed: false,
     isLoading: true,
@@ -33,6 +39,7 @@ Alpine.data('scheduledManager', () => ({
 
     init() {
         this.initFinder();
+        this.filtersOpen = this.filtered;
         const labels = document.getElementById('localizedStrings').dataset;
         this.enabled = labels.enabled === 'true';
         this.formatSchedule = createScheduleFormatter(labels.locale, labels, this.enabled);
@@ -50,11 +57,7 @@ Alpine.data('scheduledManager', () => ({
         } catch {
             // Browser storage is optional.
         }
-        this.$watch('searchText', () => {
-            this.refresh();
-            history.replaceState({ ...history.state, scheduleSearch: this.searchText, scrollTop: 0 }, '');
-            document.querySelector('.admin-main-body').scrollTop = 0;
-        });
+        this.$watch('searchText', () => this.applyFilters());
         this.onVisibility = () => {
             clearTimeout(this.timer);
             if (!document.hidden && !this.saving) this.loadPosts();
@@ -72,8 +75,64 @@ Alpine.data('scheduledManager', () => ({
         document.removeEventListener('visibilitychange', this.onVisibility);
     },
 
+    get filtered() {
+        const { category, tag, from, to } = this.filters;
+        return !!(category || tag || from || to);
+    },
+
+    applyFilters() {
+        this.refresh();
+        history.replaceState({
+            ...history.state, scheduleSearch: this.searchText, scheduleFilters: { ...this.filters },
+            scheduleMonth: this.month.getTime(), scrollTop: 0
+        }, '');
+        document.querySelector('.admin-main-body').scrollTop = 0;
+    },
+
+    changeMonth(offset) {
+        this.month = new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
+        this.applyFilters();
+    },
+
+    changeDate(input, field) {
+        if (!input.reportValidity()) {
+            input.value = this.filters[field];
+            return;
+        }
+        this.filters[field] = input.value;
+        this.setDates(this.filters.from, this.filters.to);
+    },
+
+    setDates(from, to, period = 0) {
+        Object.assign(this.filters, { from, to, period });
+        const anchor = from || to;
+        if (anchor) {
+            this.month = new Date(anchor + 'T12:00');
+            this.filtersOpen = true;
+        }
+        this.applyFilters();
+    },
+
+    selectDay(key) {
+        if (this.filters.from === key && this.filters.to === key) this.setDates('', '');
+        else this.setDates(key, key);
+    },
+
+    selectPeriod(days) {
+        const range = dateRange(new Date(), days);
+        this.setDates(range.from, range.to, days);
+    },
+
+    clearFilters() {
+        this.searchText = '';
+        this.filters.category = this.filters.tag = '';
+        this.setDates('', '');
+    },
+
     refresh() {
-        this.view = this.formatSchedule(this.posts, this.searchText, new Date());
+        const now = new Date();
+        if (this.filters.period) Object.assign(this.filters, dateRange(now, this.filters.period));
+        this.view = this.formatSchedule(this.posts, this.searchText, now, this.filters, this.month);
         this.previewItems = this.view.groups.flatMap(group => group.posts);
         if (this.previewPost) {
             const current = this.previewItems.find(item => item.id === this.previewPost.id);
@@ -125,6 +184,10 @@ Alpine.data('scheduledManager', () => ({
                 this.formatSchedule = createScheduleFormatter(labels.locale, labels, enabled);
             }
             this.posts = posts;
+            const options = (field, selected) => [...new Set(posts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+            this.categories = options('categories', this.filters.category);
+            this.tags = options('tags', this.filters.tag);
+            this.updated = new Date().toLocaleTimeString(getLocalizedString('locale'));
             this.failed = false;
         } catch {
             if (revision !== this.revision) return;

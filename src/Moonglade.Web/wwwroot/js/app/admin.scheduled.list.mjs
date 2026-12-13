@@ -34,6 +34,9 @@ export function prepareSchedule(posts) {
             contentAbstract: post.contentAbstract,
             title: post.title || post.slug,
             date,
+            categories,
+            tags,
+            day: localDay(date),
             metadata: [categories.join(', '), tags.map(tag => '#' + tag).join(' ')].filter(Boolean).join(' · ') || post.slug,
             search: [post.title, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
         };
@@ -60,7 +63,10 @@ export function createScheduleFormatter(locale, labels, enabled) {
         return labels.duration.replace('{0}', hours).replace('{1}', minutes % 60);
     }
 
-    return function scheduleView(posts, search, now) {
+    return function scheduleView(posts, search, now, filters = {}, month = now) {
+        const { category, tag, from, to } = filters;
+        const matches = new Map();
+        let total = 0;
         const terms = search.trim().toLowerCase().split(/\s+/);
         const tomorrow = new Date(now);
         tomorrow.setDate(now.getDate() + 1);
@@ -69,7 +75,14 @@ export function createScheduleFormatter(locale, labels, enabled) {
         let count = 0;
         for (const item of posts) {
             if (!terms.every(term => item.search.includes(term))) continue;
+            if (category && !item.categories.includes(category) || tag && !item.tags.includes(tag)) continue;
+            total++;
             const date = item.date;
+            if (date) {
+                if (!matches.has(item.day)) matches.set(item.day, []);
+                matches.get(item.day).push(clock.format(date) + ' · ' + item.title);
+            }
+            if ((from || to) && (!date || from && item.day < from || to && item.day > to)) continue;
             const due = !!date && date <= now;
             const key = due ? 'due' : date?.toDateString() ?? 'missing';
             if (!groups.has(key)) {
@@ -83,10 +96,51 @@ export function createScheduleFormatter(locale, labels, enabled) {
                 timestamp: date ? full.format(date) : labels.missing,
                 countdown: date ? countdown(date - now) : ''
             };
-            if (!search.trim() && !next && date > now) next = post;
+            if (!search.trim() && !category && !tag && !from && !to && !next && date > now) next = post;
             groups.get(key).posts.push(post);
             count++;
         }
-        return { groups: [...groups.values()], next, count };
+        return { groups: [...groups.values()], next, count, calendar: buildCalendar(locale, matches, total, month, now) };
     };
+}
+
+function localDay(date) {
+    return date ? toLocalDateTimeInputValue(date.toISOString()).slice(0, 10) : '';
+}
+
+export function dateRange(now, days) {
+    if (!days) return { from: '', to: '' };
+    const end = new Date(now);
+    end.setDate(end.getDate() + days - 1);
+    return { from: localDay(now), to: localDay(end) };
+}
+
+function buildCalendar(locale, matches, total, month, now) {
+    const cursor = new Date(month.getFullYear(), month.getMonth(), 1, 12);
+    const title = cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+    const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+    const today = localDay(now);
+    cursor.setDate(1 - (cursor.getDay() + 6) % 7);
+    const weekdays = [];
+    const days = [];
+    do {
+        if (days.length < 7) weekdays.push(weekday.format(cursor));
+        const key = localDay(cursor);
+        const entries = matches.get(key) ?? [];
+        days.push({
+            key, number: cursor.getDate(), today: key === today, outside: cursor.getMonth() !== month.getMonth(),
+            count: entries.length, label: [full.format(cursor), ...entries].join('\n')
+        });
+        cursor.setDate(cursor.getDate() + 1);
+    } while (cursor.getMonth() === month.getMonth() || days.length % 7);
+    const counts = { 0: total, 1: matches.get(today)?.length ?? 0, 7: 0, 30: 0 };
+    const weekEnd = dateRange(now, 7).to;
+    const monthEnd = dateRange(now, 30).to;
+    for (const [key, entries] of matches) {
+        if (key < today) continue;
+        if (key <= weekEnd) counts[7] += entries.length;
+        if (key <= monthEnd) counts[30] += entries.length;
+    }
+    return { title, weekdays, days, counts };
 }

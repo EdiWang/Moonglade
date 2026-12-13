@@ -54,10 +54,15 @@
             <button class="btn btn-sm btn-outline-secondary" x-ref="findButton" x-on:click="openFinder()" aria-keyshortcuts="Control+k">
                 <i class="bi-command"></i> @SharedLocalizer["Quick Open"] <small class="ms-1">Ctrl+K</small>
             </button>
+            <button class="btn btn-sm btn-outline-secondary" x-show="posts.length" x-cloak
+                    :class="{ active: filtersOpen || filtered }" :aria-expanded="filtersOpen"
+                    aria-controls="scheduleFilters" x-on:click="filtersOpen = !filtersOpen">
+                <i class="bi-funnel"></i> @SharedLocalizer["Filter"]
+            </button>
             <div class="admin-toolbar-group ms-auto">
                 <span class="small text-muted me-2" role="status" x-show="posts.length" x-cloak>
                     @SharedLocalizer["Scheduled"]
-                    <span x-text="searchText.trim() ? view.count + ' / ' + posts.length : posts.length"></span>
+                    <span x-text="searchText.trim() || filtered ? view.count + ' / ' + posts.length : posts.length"></span>
                 </span>
                 <span class="small text-muted me-2"><i class="bi-globe2"></i> <span x-text="zone"></span></span>
                 <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["List density"]"
@@ -115,54 +120,76 @@
         <a class="btn btn-sm btn-accent" asp-page="./EditPost"><i class="bi-plus-lg"></i> @SharedLocalizer["New Post"]</a>
         <a class="btn btn-sm btn-outline-secondary ms-1" asp-page="./Draft">@SharedLocalizer["View drafts"]</a>
     </div>
-    <div class="admin-panel text-center py-5" x-show="posts.length && !view.count && !failed">
-        <p>@SharedLocalizer["No matching scheduled posts"]</p>
-        <button class="btn btn-sm btn-outline-accent" x-on:click="searchText = ''; $refs.search.focus()">@SharedLocalizer["Clear"]</button>
+    <div id="scheduleFilters" class="schedule-filters admin-panel mb-3" x-show="posts.length && filtersOpen">
+        <select class="form-select form-select-sm" aria-label="@SharedLocalizer["Categories"]"
+                :value="filters.category" x-on:change="filters.category = $event.target.value; applyFilters()">
+            <option value="">@SharedLocalizer["All categories"]</option>
+            <template x-for="name in categories" :key="name"><option :value="name" :selected="filters.category === name" x-text="name"></option></template>
+        </select>
+        <select class="form-select form-select-sm" aria-label="@SharedLocalizer["Tags"]"
+                :value="filters.tag" x-on:change="filters.tag = $event.target.value; applyFilters()">
+            <option value="">@SharedLocalizer["All Tags"]</option>
+            <template x-for="name in tags" :key="name"><option :value="name" :selected="filters.tag === name" x-text="name"></option></template>
+        </select>
+        <label>@SharedLocalizer["Start Date"]
+            <input class="form-control form-control-sm" type="date" :value="filters.from" min="1000-01-01" :max="filters.to || '9999-12-31'"
+                   x-on:change="changeDate($event.target, 'from')" />
+        </label>
+        <label>@SharedLocalizer["End Date"]
+            <input class="form-control form-control-sm" type="date" :value="filters.to" :min="filters.from || '1000-01-01'" max="9999-12-31"
+                   x-on:change="changeDate($event.target, 'to')" />
+        </label>
+        <button class="btn btn-sm btn-outline-secondary" x-on:click="clearFilters()">@SharedLocalizer["Clear"]</button>
     </div>
 
-    <template x-for="post in view.next && !previewPost ? [view.next] : []" :key="post.id">
-        <section class="admin-panel next-post">
-            <button class="next-toggle" :aria-expanded="!collapsed" aria-controls="nextBody" x-on:click="toggleNext()">
-                <i class="bi-calendar-event"></i> @SharedLocalizer["Next publication"]
-                <span class="ms-auto small text-body-secondary">
-                    <i :class="enabled ? 'bi-check-circle text-success' : 'bi-pause-circle'"></i>
-                    <span x-show="enabled">@SharedLocalizer["Auto-publish on"]</span>
-                    <span x-show="!enabled">@SharedLocalizer["Auto-publish off"]</span>
-                </span>
-                <i :class="collapsed ? 'bi-chevron-down' : 'bi-chevron-up'"></i>
-            </button>
-            <div id="nextBody" x-show="!collapsed">
-                <h5 class="mt-3">
-                    <a class="schedule-title" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()" x-text="post.title"></a>
-                </h5>
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi-clock"></i>
-                    <time :datetime="post.date.toISOString()" x-text="post.timestamp"></time>
-                    <span class="countdown" x-show="post.countdown" x-text="post.countdown"></span>
-                </div>
-                <div class="small text-muted text-truncate mt-2" :title="post.metadata" x-text="post.metadata"></div>
-                <div class="d-flex gap-2 mt-3">
-                    <button class="btn btn-sm btn-accent" x-on:click="openReschedule(post)">
-                        <i class="bi-calendar2-event"></i> @SharedLocalizer["Reschedule"]
-                    </button>
-                    <button class="btn btn-sm btn-outline-secondary" x-on:click="preview(post)">
-                        <i class="bi-layout-split"></i> @SharedLocalizer["Preview"]
-                    </button>
-                    <button class="btn btn-sm btn-outline-secondary" x-on:click="confirmAction(post, 'publish')">
-                        <i class="bi-send"></i> @SharedLocalizer["Publish Now"]
-                    </button>
-                    <partial name="_ScheduledMenu" model="true" />
-                </div>
-            </div>
-        </section>
-    </template>
-
-    <div :class="{ 'with-preview': previewPost }" :style="{ '--preview-width': previewWidth + '%' }"
-         :data-density="density" x-show="previewPost || !view.next || collapsed || posts.length > 1"
+    <div :class="{ 'with-preview': previewPost, 'with-calendar': !previewPost && posts.length }" :style="{ '--preview-width': previewWidth + '%' }"
+         :data-density="density"
          x-on:keydown.arrow-down="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(1) }"
          x-on:keydown.arrow-up="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(-1) }">
         <div>
-            <template x-for="group in view.groups" :key="group.key">
+            <div class="admin-panel text-center py-5" x-show="posts.length && !view.count && !failed">
+                <p>@SharedLocalizer["No matching scheduled posts"]</p>
+                <button class="btn btn-sm btn-outline-accent" x-show="!filtersOpen" x-on:click="clearFilters(); $refs.search.focus()">@SharedLocalizer["Clear"]</button>
+            </div>
+
+            <template x-for="post in view.next && !previewPost ? [view.next] : []" :key="post.id">
+                <section class="admin-panel next-post">
+                    <button class="next-toggle" :aria-expanded="!collapsed" aria-controls="nextBody" x-on:click="toggleNext()">
+                        <i class="bi-calendar-event"></i> @SharedLocalizer["Next publication"]
+                        <span class="ms-auto small text-body-secondary">
+                            <i :class="enabled ? 'bi-check-circle text-success' : 'bi-pause-circle'"></i>
+                            <span x-show="enabled">@SharedLocalizer["Auto-publish on"]</span>
+                            <span x-show="!enabled">@SharedLocalizer["Auto-publish off"]</span>
+                        </span>
+                        <i :class="collapsed ? 'bi-chevron-down' : 'bi-chevron-up'"></i>
+                    </button>
+                    <div id="nextBody" x-show="!collapsed">
+                        <h5 class="mt-3">
+                            <a class="schedule-title" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()" x-text="post.title"></a>
+                        </h5>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi-clock"></i>
+                            <time :datetime="post.date.toISOString()" x-text="post.timestamp"></time>
+                            <span class="countdown" x-show="post.countdown" x-text="post.countdown"></span>
+                        </div>
+                        <div class="small text-muted text-truncate mt-2" :title="post.metadata" x-text="post.metadata"></div>
+                        <div class="d-flex gap-2 mt-3">
+                            <button class="btn btn-sm btn-accent" x-on:click="openReschedule(post)">
+                                <i class="bi-calendar2-event"></i> @SharedLocalizer["Reschedule"]
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" x-on:click="preview(post)">
+                                <i class="bi-layout-split"></i> @SharedLocalizer["Preview"]
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" x-on:click="confirmAction(post, 'publish')">
+                                <i class="bi-send"></i> @SharedLocalizer["Publish Now"]
+                            </button>
+                            <partial name="_ScheduledMenu" model="true" />
+                        </div>
+                    </div>
+                </section>
+            </template>
+
+            <template x-for="group in previewPost || !view.next || collapsed || posts.length > 1 ? view.groups : []" :key="group.key">
                 <section class="mb-4" :class="{ 'due-group': group.due }">
                     <h6 class="small fw-semibold text-muted d-flex gap-2 align-items-center">
                         <i class="bi-clock-history" x-show="group.due" aria-hidden="true"></i>
@@ -193,6 +220,52 @@
                 </section>
             </template>
         </div>
+        <template x-if="!previewPost && posts.length && view.calendar">
+            <aside class="schedule-sidebar">
+                <section class="admin-panel">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <button class="btn btn-sm" aria-label="@SharedLocalizer["Previous month"]" x-on:click="changeMonth(-1)"><i class="bi-chevron-left"></i></button>
+                        <h6 class="m-0 fw-semibold" aria-live="polite" x-text="view.calendar.title"></h6>
+                        <button class="btn btn-sm" aria-label="@SharedLocalizer["Next month"]" x-on:click="changeMonth(1)"><i class="bi-chevron-right"></i></button>
+                    </div>
+                    <div class="schedule-calendar">
+                        <template x-for="weekday in view.calendar.weekdays">
+                            <span class="small text-muted" x-text="weekday"></span>
+                        </template>
+                        <template x-for="day in view.calendar.days" :key="day.key">
+                            <button class="calendar-day" :aria-label="day.label" :title="day.label"
+                                    :aria-current="day.today ? 'date' : null" :class="{ outside: day.outside }"
+                                    :aria-pressed="!!(filters.from || filters.to) && (!filters.from || day.key >= filters.from) && (!filters.to || day.key <= filters.to)"
+                                    x-on:click="selectDay(day.key)">
+                                <span x-text="day.number"></span>
+                                <span class="day-count" x-show="day.count" x-text="day.count > 1 ? day.count : ''"></span>
+                            </button>
+                        </template>
+                    </div>
+                    <div class="d-flex justify-content-between mt-2">
+                        <button class="btn btn-sm btn-outline-accent" x-on:click="selectPeriod(1)">@SharedLocalizer["Today"]</button>
+                        <button class="btn btn-sm btn-link" x-on:click="selectPeriod(0)">@SharedLocalizer["All dates"]</button>
+                    </div>
+                </section>
+                <section class="admin-panel">
+                    <h6 class="fw-semibold">@SharedLocalizer["Schedule overview"]</h6>
+                    @foreach (var (days, label) in new[] { (1, "Today"), (7, "Next 7 days"), (30, "Next 30 days"), (0, "All scheduled") })
+                    {
+                        <button class="btn btn-sm period" x-on:click="selectPeriod(@days)"
+                                :aria-pressed="@(days == 0 ? "!filters.from && !filters.to" : $"filters.period === {days}")">
+                            @SharedLocalizer[label]
+                            <strong x-text="view.calendar.counts[@days]"></strong>
+                        </button>
+                    }
+                    <div class="small text-muted border-top mt-2 pt-2">
+                        <i :class="enabled ? 'bi-check-circle text-success' : 'bi-pause-circle'"></i>
+                        <span x-show="enabled">@SharedLocalizer["Auto-publish on"]</span>
+                        <span x-show="!enabled">@SharedLocalizer["Auto-publish off"]</span>
+                        <div class="mt-1">@SharedLocalizer["Last Updated"] <time x-text="updated"></time></div>
+                    </div>
+                </section>
+            </aside>
+        </template>
         <partial name="_PostPreviewPane" model="Moonglade.Data.PostStatus.Scheduled" />
     </div>
 </div>

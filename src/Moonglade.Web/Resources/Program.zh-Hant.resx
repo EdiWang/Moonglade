@@ -2923,4 +2923,11 @@
   <data name="Also scheduled on this date" xml:space="preserve"><value>當日還有以下發佈排程</value></data>
   <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>排程已變更，請關閉此視窗並查看更新後的清單。</value></data>
   <data name="Choose a future publish time." xml:space="preserve"><value>請選擇未來的發佈時間。</value></data>
+  <data name="Previous month" xml:space="preserve"><value>上個月</value></data>
+  <data name="Next month" xml:space="preserve"><value>下個月</value></data>
+  <data name="All dates" xml:space="preserve"><value>所有日期</value></data>
+  <data name="Schedule overview" xml:space="preserve"><value>排程概覽</value></data>
+  <data name="Next 7 days" xml:space="preserve"><value>未來 7 天</value></data>
+  <data name="Next 30 days" xml:space="preserve"><value>未來 30 天</value></data>
+  <data name="All scheduled" xml:space="preserve"><value>全部排程</value></data>
 </root>
