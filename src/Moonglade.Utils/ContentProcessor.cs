@@ -1,4 +1,5 @@
 ﻿using Markdig;
+using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Tables;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
@@ -159,7 +160,7 @@ public static class ContentProcessor
 
     public static string MarkdownToPostHtml(string markdown)
     {
-        var pipeline = CreateMarkdownPipeline();
+        var pipeline = CreateMarkdownPipeline().UseEmphasisExtras(EmphasisExtraOptions.Strikethrough);
         if (markdown.Contains("{.post-", StringComparison.Ordinal))
         {
             pipeline.UseCustomContainers();
