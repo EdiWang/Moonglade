@@ -77,7 +77,7 @@
             <div class="modal-footer">
                 <button type="button" x-ref="cancel" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
                 <button type="button" class="btn" :class="action === 'restore' ? 'btn-accent' : 'btn-danger'"
-                        :disabled="saving || (mode === 'Reschedule' && !proposed) || ((action === 'empty' || (action === 'delete' && batch.length)) && confirmation !== 'DELETE')" x-on:click="commit()">
+                        :disabled="saving || (mode === 'Reschedule' && !proposed) || ((action === 'empty' || (action === 'delete' && batch.length > 0)) && confirmation !== 'DELETE')" x-on:click="commit()">
                     <span class="spinner-border spinner-border-sm" x-show="saving"></span>
                     <span x-show="action === 'restore' && (mode === 'Original' || mode === 'Automatic')">@SharedLocalizer["Restore"]</span>
                     <span x-show="action === 'restore' && mode === 'Draft'">@SharedLocalizer["Restore as draft"]</span>
