@@ -38,26 +38,28 @@ public class PostQueryTests
         Assert.Equal(expected, counts[draft.Id]);
     }
 
-    [Fact]
-    public async Task DraftSegments_IncludeMetadataAndExcludeDeletedAndPublishedPosts()
+    [Theory]
+    [InlineData(PostStatus.Draft)]
+    [InlineData(PostStatus.Scheduled)]
+    public async Task StatusSegments_IncludeMetadataAndExcludeDeletedAndOtherStatuses(PostStatus status)
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
-        var draft = CreatePost(Guid.NewGuid(), "draft", PostStatus.Draft, null);
-        draft.PostCategory.Add(new PostCategoryEntity
+        var post = CreatePost(Guid.NewGuid(), "target", status, null);
+        post.PostCategory.Add(new PostCategoryEntity
         {
             Category = new CategoryEntity { Id = 100, DisplayName = "Cloud", Slug = "cloud" }
         });
-        draft.Tags.Add(new TagEntity { DisplayName = "Azure", NormalizedName = "azure" });
-        db.Post.AddRange(draft, CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true),
+        post.Tags.Add(new TagEntity { DisplayName = "Azure", NormalizedName = "azure" });
+        db.Post.AddRange(post, CreatePost(Guid.NewGuid(), "deleted", status, null, isDeleted: true),
             CreatePost(Guid.NewGuid(), "published", PostStatus.Published, DateTime.UtcNow));
         await db.SaveChangesAsync(ct);
 
         var posts = await new ListPostSegmentByStatusQueryHandler(db)
-            .HandleAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft), ct);
+            .HandleAsync(new ListPostSegmentByStatusQuery(status), ct);
 
         var result = Assert.Single(posts);
-        Assert.Equal(draft.Id, result.Id);
+        Assert.Equal(post.Id, result.Id);
         Assert.Equal(["Cloud"], result.Categories);
         Assert.Equal(["Azure"], result.Tags);
     }

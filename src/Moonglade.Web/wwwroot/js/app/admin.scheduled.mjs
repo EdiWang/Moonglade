@@ -1,120 +1,114 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { formatUtcTime, getLocalizedString, parseUtcDate } from './utils.module.mjs';
+import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
-import { showConfirmModal, showDeleteConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
+import { createQuickOpen } from './admin.post.quick-open.mjs';
+import { createScheduleFormatter, prepareSchedule } from './admin.scheduled.list.mjs';
+
+const collapseKey = 'admin.scheduled.collapsed';
 
 Alpine.data('scheduledManager', () => ({
+    ...createQuickOpen(),
     posts: [],
+    view: { groups: [], next: null, count: 0 },
+    searchText: history.state?.scheduleSearch ?? '',
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    collapsed: false,
     isLoading: true,
+    failed: false,
+    saving: false,
+    timer: null,
 
-    async init() {
-        await this.loadPosts();
+    init() {
+        this.initFinder();
+        const labels = document.getElementById('localizedStrings').dataset;
+        this.formatSchedule = createScheduleFormatter(labels.locale, labels, labels.enabled === 'true');
+        try {
+            this.collapsed = localStorage.getItem(collapseKey) === 'true';
+        } catch {
+            // Browser storage is optional.
+        }
+        this.$watch('searchText', () => {
+            this.refresh();
+            history.replaceState({ ...history.state, scheduleSearch: this.searchText, scrollTop: 0 }, '');
+            document.querySelector('.admin-main-body').scrollTop = 0;
+        });
+        this.timer = setInterval(() => this.refresh(), 60000);
+        this.loadPosts();
     },
 
-    async loadPosts() {
-        this.isLoading = true;
-        try {
-            const data = await fetch2('/api/schedule/list', 'GET');
-            this.posts = data ?? [];
+    destroy() {
+        this.destroyFinder();
+        clearInterval(this.timer);
+    },
 
-            await this.$nextTick();
-            setTimeout(() => formatUtcTime(), 50);
-        } catch (err) {
-            error(err);
+    refresh() {
+        this.view = this.formatSchedule(this.posts, this.searchText, new Date());
+    },
+
+    toggleNext() {
+        this.collapsed = !this.collapsed;
+        try {
+            localStorage.setItem(collapseKey, String(this.collapsed));
+        } catch {
+            // Retain the preference for this visit.
+        }
+    },
+
+    async loadPosts(scrollTop = history.state?.scrollTop ?? 0) {
+        this.isLoading = true;
+        this.failed = false;
+        try {
+            this.posts = prepareSchedule(await fetch2('/api/schedule/list', 'GET'));
+            this.refresh();
+        } catch {
+            this.failed = true;
         } finally {
             this.isLoading = false;
         }
+        this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = scrollTop);
     },
 
-    async deletePost(postId) {
-        showDeleteConfirmModal(getLocalizedString('deleteConfirmation'), async () => {
-            try {
-                await fetch2(`/api/post/${postId}/recycle`, 'DELETE');
-                this.posts = this.posts.filter(p => p.id !== postId);
-                success(getLocalizedString('postDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
-        });
-    },
-
-    showPublishModal(postId) {
+    confirmAction(post, action) {
+        if (this.saving || this.isLoading) return;
+        const id = post.id;
+        const actions = {
+            postpone: ['PUT', '/api/schedule/postpone/' + id + '?hours=24', 'postPostponed', 'bi-clock-history'],
+            publish: ['PUT', '/api/post/' + id + '/publish', 'postPublished', 'bi-send'],
+            cancel: ['PUT', '/api/schedule/cancel/' + id, 'scheduleCancelled', 'bi-arrow-return-left'],
+            recycle: ['DELETE', '/api/post/' + id + '/recycle', 'postDeleted', 'bi-trash']
+        };
+        const [method, url, message, icon] = actions[action];
+        const title = getLocalizedString(action);
+        const details = [getLocalizedString('scheduledFor').replace('{0}', post.timestamp)];
+        if (action === 'postpone') details.push(getLocalizedString('newTime').replace('{0}', post.postponed));
+        if (action === 'publish') details.push(getLocalizedString('confirmPublish'));
         showConfirmModal({
-            title: 'Publish Post',
-            body: 'Are you sure you want to publish this post now?',
-            confirmText: 'Publish',
-            confirmClass: 'btn-accent',
+            title,
+            body: '<strong class="text-break">' + escapeHtml(post.title) + '</strong><p class="mt-2 mb-0">' + details.map(escapeHtml).join('<br>') + '</p>',
+            confirmText: title,
+            confirmClass: action === 'recycle' ? 'btn-outline-danger' : 'btn-accent',
+            confirmIcon: icon,
             onConfirm: async () => {
-                await this.publishPost(postId);
-                hideConfirmModal();
-            }
-        });
-    },
-
-    async publishPost(postId) {
-        try {
-            await fetch2(`/api/post/${postId}/publish`, 'PUT');
-            this.posts = this.posts.filter(p => p.id !== postId);
-            success(getLocalizedString('postPublished'));
-        } catch (err) {
-            error(err);
-        }
-    },
-
-    async postponePost(postId) {
-        try {
-            const hours = 24;
-            await fetch2(`/api/schedule/postpone/${postId}?hours=${hours}`, 'PUT');
-            const template = getLocalizedString('postPostponed');
-            success(template.replace('{0}', hours));
-            setTimeout(async () => await this.loadPosts(), 500);
-        } catch (err) {
-            error(err);
-        }
-    },
-
-    showCancelScheduleModal(postId) {
-        showConfirmModal({
-            title: 'Cancel Schedule',
-            body: 'Are you sure you want to cancel the scheduled publish and move this post to drafts?',
-            confirmText: 'Yes, Cancel Schedule',
-            confirmClass: 'btn-outline-accent',
-            confirmIcon: 'bi-x-circle',
-            onConfirm: async () => {
+                if (this.saving) return;
+                this.saving = true;
                 try {
-                    await fetch2(`/api/schedule/cancel/${postId}`, 'PUT');
-                    this.posts = this.posts.filter(p => p.id !== postId);
-                    success(getLocalizedString('scheduleCancelled'));
+                    await fetch2(url, method);
+                    success(getLocalizedString(message).replace('{0}', '24'));
+                    if (action === 'postpone') {
+                        await this.loadPosts(document.querySelector('.admin-main-body').scrollTop);
+                    } else {
+                        this.posts = this.posts.filter(item => item.id !== id);
+                        this.refresh();
+                    }
                 } catch (err) {
                     error(err);
                 } finally {
+                    this.saving = false;
                     hideConfirmModal();
                 }
             }
-        });
-    },
-
-    parseUtcSafe(dateString) {
-        return parseUtcDate(dateString);
-    },
-
-    formatScheduledTime(dateString) {
-        const d = this.parseUtcSafe(dateString);
-        return d ? d.toLocaleString() : (dateString ?? '');
-    },
-
-    get hasPosts() {
-        return this.posts.length > 0;
-    },
-
-    get sortedPosts() {
-        return [...this.posts].sort((a, b) => {
-            const da = this.parseUtcSafe(a.scheduledPublishTimeUtc) ?? new Date(0);
-            const db = this.parseUtcSafe(b.scheduledPublishTimeUtc) ?? new Date(0);
-            return db - da;
         });
     }
 }));

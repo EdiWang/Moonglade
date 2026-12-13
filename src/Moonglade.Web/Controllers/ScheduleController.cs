@@ -15,7 +15,7 @@ public class ScheduleController(
     [HttpGet("list")]
     public async Task<IActionResult> List()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Scheduled));
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Scheduled), HttpContext.RequestAborted);
         return Ok(posts);
     }
 

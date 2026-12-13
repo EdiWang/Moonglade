@@ -1,0 +1,84 @@
+.schedule-search {
+    position: relative;
+    flex: 1;
+    max-width: 36rem;
+}
+
+.schedule-search input {
+    padding-inline: 2rem;
+}
+
+.schedule-search i,
+.schedule-search kbd {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--bs-secondary-color);
+    pointer-events: none;
+}
+
+.schedule-search i {
+    left: .65rem;
+}
+
+.schedule-search kbd {
+    right: .5rem;
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    padding: 0 .35rem;
+}
+
+.next-post {
+    padding: 1rem 1.25rem;
+    background: color-mix(in srgb, var(--accent-color1) 5%, var(--bs-body-bg));
+    border-color: color-mix(in srgb, var(--accent-color1) 30%, var(--bs-border-color));
+    margin-bottom: 1.5rem;
+}
+
+.next-toggle {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent-color1);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.countdown {
+    color: var(--accent-color1);
+    font-weight: 600;
+    font-size: .875rem;
+    border-inline-start: 1px solid var(--bs-border-color);
+    padding-inline-start: .75rem;
+}
+
+.schedule-row {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-row + .schedule-row {
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.schedule-row:hover, .schedule-row:focus-within {
+    background: color-mix(in srgb, var(--accent-color1) 5%, transparent);
+}
+
+.schedule-title {
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    overflow-wrap: anywhere;
+}
+
+.schedule-title:hover, .schedule-title:focus-visible, .schedule-row .btn:hover {
+    color: var(--accent-color1);
+}

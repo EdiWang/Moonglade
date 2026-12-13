@@ -2896,4 +2896,22 @@
   <data name="Not edited for at least 90 days" xml:space="preserve"><value>Seit mindestens 90 Tagen nicht bearbeitet</value></data>
   <data name="{0} words" xml:space="preserve"><value>{0} Wörter</value></data>
   <data name="{0} word" xml:space="preserve"><value>{0} Wort</value></data>
+  <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>Wähle im Beitragseditor Datum und Uhrzeit der Veröffentlichung.</value></data>
+  <data name="View drafts" xml:space="preserve"><value>Entwürfe ansehen</value></data>
+  <data name="New publish time: {0}" xml:space="preserve"><value>Neue Veröffentlichungszeit: {0}</value></data>
+  <data name="Open settings" xml:space="preserve"><value>Einstellungen öffnen</value></data>
+  <data name="No matching scheduled posts" xml:space="preserve"><value>Keine passenden geplanten Beiträge</value></data>
+  <data name="In {0} h {1} min" xml:space="preserve"><value>In {0} Std. {1} Min.</value></data>
+  <data name="Auto-publish off" xml:space="preserve"><value>Automatische Veröffentlichung aus</value></data>
+  <data name="Next publication" xml:space="preserve"><value>Nächste Veröffentlichung</value></data>
+  <data name="Tomorrow" xml:space="preserve"><value>Morgen</value></data>
+  <data name="No scheduled posts" xml:space="preserve"><value>Keine geplanten Beiträge</value></data>
+  <data name="Missing publish time" xml:space="preserve"><value>Veröffentlichungszeit fehlt</value></data>
+  <data name="Postpone by 24 hours" xml:space="preserve"><value>Um 24 Stunden verschieben</value></data>
+  <data name="Publishing soon" xml:space="preserve"><value>Veröffentlichung in Kürze</value></data>
+  <data name="Auto-publish on" xml:space="preserve"><value>Automatische Veröffentlichung an</value></data>
+  <data name="Move to drafts" xml:space="preserve"><value>In Entwürfe verschieben</value></data>
+  <data name="Could not load scheduled posts." xml:space="preserve"><value>Geplante Beiträge konnten nicht geladen werden.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Search scheduled posts" xml:space="preserve"><value>Geplante Beiträge durchsuchen</value></data>
 </root>
