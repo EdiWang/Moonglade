@@ -2930,4 +2930,20 @@
   <data name="Next 7 days" xml:space="preserve"><value>未来 7 天</value></data>
   <data name="Next 30 days" xml:space="preserve"><value>未来 30 天</value></data>
   <data name="All scheduled" xml:space="preserve"><value>全部排期</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>无法加载已删除的文章。</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>永久删除</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>已删除的文章会显示在这里。</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>创建时间从新到旧</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>没有匹配的已删除文章</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>创建时间从旧到新</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>回收站为空</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>搜索已删除的文章</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>回收站内容已变更，请核对列表后重试。</value></data>
+  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>原定发布时间已过，恢复后文章可能立即公开。</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>此操作无法撤销。</value></data>
+  <data name="This post will be public again at its original URL." xml:space="preserve"><value>恢复后，这篇文章将通过原网址重新公开。</value></data>
+  <data name="This post will resume its original schedule." xml:space="preserve"><value>恢复后，这篇文章将按原计划发布。</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>将永久删除回收站内的全部文章，包括被筛选条件隐藏的文章。</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>输入 DELETE 确认</value></data>
+  <data name="View published posts" xml:space="preserve"><value>查看已发布的文章</value></data>
 </root>

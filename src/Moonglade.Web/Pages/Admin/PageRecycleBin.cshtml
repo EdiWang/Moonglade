@@ -12,9 +12,6 @@
 }
 
 <div id="localizedStrings" style="display:none"
-     data-mode="pages"
-     data-post-deleted="@SharedLocalizer["Post deleted"]"
-     data-post-restored="@SharedLocalizer["Post restored"]"
      data-page-deleted="@SharedLocalizer["Page deleted"]"
      data-page-restored="@SharedLocalizer["Page restored"]"
      data-cleared="@SharedLocalizer["Cleared"]"
@@ -39,14 +36,14 @@
         <span>@SharedLocalizer["Loading..."]</span>
     </div>
 
-    <div x-show="!isLoading && !hasItems">
+    <div x-show="!isLoading && !hasPages">
         <div class="text-center">
             <h4>@SharedLocalizer["No Pages"]</h4>
             <p class="text-muted mb-0">@SharedLocalizer["no items to show"]</p>
         </div>
     </div>
 
-    <div x-show="!isLoading && showPages" class="admin-main-entry-container admin-list">
+    <div x-show="!isLoading && hasPages" class="admin-main-entry-container admin-list">
         <template x-for="page in sortedPages" :key="page.id">
             <div :id="`page-${page.id}`" class="admin-post-entry admin-list-item">
                 <div class="d-flex gap-3">

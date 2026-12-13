@@ -2930,4 +2930,20 @@
   <data name="Next 7 days" xml:space="preserve"><value>Nächste 7 Tage</value></data>
   <data name="Next 30 days" xml:space="preserve"><value>Nächste 30 Tage</value></data>
   <data name="All scheduled" xml:space="preserve"><value>Alle geplanten Beiträge</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>Gelöschte Beiträge konnten nicht geladen werden.</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>Endgültig löschen</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>Gelöschte Beiträge werden hier angezeigt.</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>Zuletzt erstellt</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>Keine passenden gelöschten Beiträge</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>Zuerst erstellt</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>Der Papierkorb ist leer</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>Gelöschte Beiträge suchen</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>Der Papierkorb hat sich geändert. Prüfen Sie die Liste und versuchen Sie es erneut.</value></data>
+  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>Der geplante Zeitpunkt ist verstrichen. Nach der Wiederherstellung kann der Beitrag sofort veröffentlicht werden.</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>Diese Aktion kann nicht rückgängig gemacht werden.</value></data>
+  <data name="This post will be public again at its original URL." xml:space="preserve"><value>Dieser Beitrag wird unter der ursprünglichen URL wieder öffentlich sichtbar.</value></data>
+  <data name="This post will resume its original schedule." xml:space="preserve"><value>Für diesen Beitrag gilt wieder der ursprüngliche Zeitplan.</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Alle Beiträge im Papierkorb werden endgültig gelöscht, auch die durch Filter ausgeblendeten Beiträge.</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>Zur Bestätigung DELETE eingeben</value></data>
+  <data name="View published posts" xml:space="preserve"><value>Veröffentlichte Beiträge anzeigen</value></data>
 </root>

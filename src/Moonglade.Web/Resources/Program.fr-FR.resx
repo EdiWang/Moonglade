@@ -2979,4 +2979,20 @@
   <data name="Next 7 days" xml:space="preserve"><value>7 prochains jours</value></data>
   <data name="Next 30 days" xml:space="preserve"><value>30 prochains jours</value></data>
   <data name="All scheduled" xml:space="preserve"><value>Tous les articles planifiés</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>Impossible de charger les articles supprimés.</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>Supprimer définitivement</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>Les articles supprimés apparaîtront ici.</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>Création la plus récente</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>Aucun article supprimé ne correspond</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>Création la plus ancienne</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>La corbeille est vide</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>Rechercher des articles supprimés</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>Le contenu de la corbeille a changé. Vérifiez la liste et réessayez.</value></data>
+  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>La date de publication prévue est passée. Cet article pourrait être publié dès sa restauration.</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>Cette action est irréversible.</value></data>
+  <data name="This post will be public again at its original URL." xml:space="preserve"><value>Cet article sera à nouveau public à son URL d’origine.</value></data>
+  <data name="This post will resume its original schedule." xml:space="preserve"><value>Cet article retrouvera sa date de publication prévue.</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Tous les articles de la corbeille seront définitivement supprimés, y compris ceux masqués par les filtres.</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>Saisissez DELETE pour confirmer</value></data>
+  <data name="View published posts" xml:space="preserve"><value>Voir les articles publiés</value></data>
 </root>

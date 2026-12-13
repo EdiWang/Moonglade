@@ -66,7 +66,7 @@ public partial class PostCacheInvalidationTests
             post.PostStatus = PostStatus.Scheduled;
             post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);
         }
-        post.IsDeleted = operation is "restore" or "empty";
+        post.IsDeleted = operation is "restore" or "empty" or "delete";
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var keys = environment.PrimeCaches();
         var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
@@ -124,6 +124,9 @@ public partial class PostCacheInvalidationTests
         using var scope = environment.Services.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
         var ct = TestContext.Current.CancellationToken;
+
+        if (operation == "delete")
+            await mediator.SendAsync(new DeletePostCommand(environment.PostId, SoftDelete: true), ct);
 
         Task write = operation switch
         {
@@ -199,8 +202,8 @@ public partial class PostCacheInvalidationTests
 
         await mediator.SendAsync(new PublishPostCommand(missing), ct);
         await mediator.SendAsync(new UnpublishPostCommand(missing), ct);
-        await mediator.SendAsync(new DeletePostCommand(missing), ct);
-        await mediator.SendAsync(new RestorePostCommand(missing), ct);
+        await Assert.ThrowsAsync<RecycleBinChangedException>(() => mediator.SendAsync(new DeletePostCommand(missing), ct));
+        await Assert.ThrowsAsync<RecycleBinChangedException>(() => mediator.SendAsync(new RestorePostCommand(missing), ct));
         await mediator.SendAsync(new CancelScheduleCommand(environment.PostId), ct);
         await mediator.SendAsync(new PostponePostCommand(environment.PostId, 1), ct);
         await mediator.SendAsync(new DeleteCategoryCommand(int.MaxValue), ct);

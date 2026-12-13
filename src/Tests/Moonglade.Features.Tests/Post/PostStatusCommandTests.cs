@@ -91,7 +91,9 @@ public class PostStatusCommandTests
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        db.Post.Add(CreatePostEntity(postId, PostStatus.Published, "published-post", DateTime.UtcNow.AddDays(-1)));
+        var post = CreatePostEntity(postId, PostStatus.Published, "published-post", DateTime.UtcNow.AddDays(-1));
+        post.IsDeleted = true;
+        db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = new DeletePostCommandHandler(db, Mock.Of<ILogger<DeletePostCommandHandler>>(), Mock.Of<IEventMediator>());
@@ -219,6 +221,23 @@ public class PostStatusCommandTests
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Null(post.ScheduledPublishTimeUtc);
+    }
+
+    [Fact]
+    public async Task EmptyRecycleBinCommand_RejectsSubstitutedPostsEvenWhenCountsMatch()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "new-in-bin");
+        post.IsDeleted = true;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var events = new Mock<IEventMediator>(MockBehavior.Strict);
+        var handler = new EmptyRecycleBinCommandHandler(db, Mock.Of<ILogger<EmptyRecycleBinCommandHandler>>(), events.Object);
+        var stale = EmptyRecycleBinCommand.Version([Guid.NewGuid()]);
+        await Assert.ThrowsAsync<RecycleBinChangedException>(() => handler.HandleAsync(new EmptyRecycleBinCommand(stale), ct));
+        Assert.True(await db.Post.AnyAsync(p => p.Id == post.Id && p.IsDeleted, ct));
     }
 
     [Fact]

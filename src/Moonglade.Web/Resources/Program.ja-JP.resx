@@ -2930,4 +2930,20 @@
   <data name="Next 7 days" xml:space="preserve"><value>今後7日間</value></data>
   <data name="Next 30 days" xml:space="preserve"><value>今後30日間</value></data>
   <data name="All scheduled" xml:space="preserve"><value>すべての公開予定</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>削除済みの記事を読み込めませんでした。</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>完全に削除</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>削除した記事がここに表示されます。</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>作成日時の新しい順</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>条件に一致する削除済みの記事はありません</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>作成日時の古い順</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>ごみ箱は空です</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>削除済みの記事を検索</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>ごみ箱の内容が変更されました。一覧を確認して再試行してください。</value></data>
+  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>公開予定時刻を過ぎています。復元するとすぐに公開される可能性があります。</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>この操作は取り消せません。</value></data>
+  <data name="This post will be public again at its original URL." xml:space="preserve"><value>この記事は元の URL で再公開されます。</value></data>
+  <data name="This post will resume its original schedule." xml:space="preserve"><value>この記事は元の公開予定に戻ります。</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>フィルターで非表示の記事を含め、ごみ箱内のすべての記事を完全に削除します。</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>確認のため DELETE と入力してください</value></data>
+  <data name="View published posts" xml:space="preserve"><value>公開済みの記事を表示</value></data>
 </root>

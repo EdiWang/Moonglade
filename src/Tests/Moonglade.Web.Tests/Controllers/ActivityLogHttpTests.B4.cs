@@ -87,6 +87,54 @@ public partial class ActivityLogHttpTests
         Assert.Equal("post.updated", Assert.Single(await fixture.Store.ReadLogsAsync(ct)).EventKey);
     }
 
+    [Fact]
+    public async Task RecycleBin_RejectsStaleClearAndProtectsRestoredPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(RecycleBinController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var first = B4HttpPost("First", "first", DateTime.UtcNow.AddDays(1));
+        first.IsDeleted = true;
+        first.Tags.Add(new TagEntity { DisplayName = "Cloud", NormalizedName = "CLOUD" });
+        db.Post.Add(first);
+        await db.SaveChangesAsync(ct);
+
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        using var list = await client.GetAsync("/api/post/list/recyclebin", ct);
+        list.EnsureSuccessStatusCode();
+        var version = list.Headers.GetValues("X-Recycle-Bin-Version").Single();
+        using var data = JsonDocument.Parse(await list.Content.ReadAsStringAsync(ct));
+        Assert.Equal("Cloud", data.RootElement.GetProperty("posts")[0].GetProperty("tags")[0].GetString());
+
+        var second = B4HttpPost("Second", "second", DateTime.UtcNow.AddDays(2));
+        second.IsDeleted = true;
+        db.Post.Add(second);
+        await db.SaveChangesAsync(ct);
+        using var stale = await client.DeleteAsync("/api/post/recyclebin?version=" + version, ct);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal(2, await db.Post.CountAsync(p => p.IsDeleted, ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+
+        using var restore = await client.PostAsync($"/api/post/{first.Id}/restore", null, ct);
+        Assert.Equal(HttpStatusCode.NoContent, restore.StatusCode);
+        using var destroy = await client.DeleteAsync($"/api/post/{first.Id}/destroy", ct);
+        Assert.Equal(HttpStatusCode.Conflict, destroy.StatusCode);
+        using var fresh = await client.GetAsync("/api/post/list/recyclebin", ct);
+        using var clear = await client.DeleteAsync("/api/post/recyclebin?version=" +
+            fresh.Headers.GetValues("X-Recycle-Bin-Version").Single(), ct);
+        Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(first.Id, saved.Id);
+        Assert.False(saved.IsDeleted);
+        Assert.Equal(PostStatus.Scheduled, saved.PostStatus);
+        Assert.Equal(first.ScheduledPublishTimeUtc, saved.ScheduledPublishTimeUtc);
+        Assert.Equal(2, (await fixture.Store.ReadLogsAsync(ct)).Count());
+    }
+
     [Theory]
     [InlineData("PUT", "/api/schedule/{0}/reschedule")]
     [InlineData("PUT", "/api/schedule/cancel/{0}")]

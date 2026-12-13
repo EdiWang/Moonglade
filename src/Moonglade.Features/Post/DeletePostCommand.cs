@@ -16,6 +16,7 @@ public class DeletePostCommandHandler(
     {
         var (guid, softDelete) = request;
         var post = await db.Post.FindAsync([guid], ct);
+        if (!softDelete && post is not { IsDeleted: true }) throw new RecycleBinChangedException();
         if (post == null) return;
 
         if (softDelete)

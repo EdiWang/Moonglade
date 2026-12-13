@@ -13,7 +13,7 @@ public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandl
             .AsNoTracking()
             .FilterByStatus(request.Status);
 
-        if (request.Status is PostStatus.Draft or PostStatus.Scheduled)
+        if (request.Status is PostStatus.Draft or PostStatus.Scheduled or PostStatus.Deleted)
         {
             return await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
         }

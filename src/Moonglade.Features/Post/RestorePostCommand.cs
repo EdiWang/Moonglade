@@ -14,7 +14,7 @@ public class RestorePostCommandHandler(
     public async Task HandleAsync(RestorePostCommand request, CancellationToken ct)
     {
         var post = await db.Post.FindAsync([request.Id], ct);
-        if (post == null) return;
+        if (post is not { IsDeleted: true }) throw new RecycleBinChangedException();
 
         post.IsDeleted = false;
         if (await db.SaveChangesAsync(ct) > 0)

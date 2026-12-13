@@ -1,0 +1,42 @@
+<div class="modal" x-ref="confirm" tabindex="-1" aria-labelledby="binConfirmTitle" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="binConfirmTitle" class="modal-title">
+                    <span x-show="action === 'restore'">@SharedLocalizer["Restore"]</span>
+                    <span x-show="action === 'delete'">@SharedLocalizer["Delete permanently"]</span>
+                    <span x-show="action === 'empty'">@SharedLocalizer["Empty Recycle Bin"]</span>
+                </h5>
+            </div>
+            <div class="modal-body">
+                <strong class="d-block text-break mb-3" x-show="target" x-text="target?.title"></strong>
+                <div x-show="action === 'restore'" aria-live="polite">
+                    <p class="mb-0" x-show="effect === 'public'">@SharedLocalizer["This post will be public again at its original URL."]</p>
+                    <p class="mb-1" x-show="effect === 'scheduled'">@SharedLocalizer["This post will resume its original schedule."]</p>
+                    <p class="alert alert-warning mb-2" x-show="effect === 'overdue'">@SharedLocalizer["The scheduled time has passed. This post may be published immediately after recovery."]</p>
+                    <p class="alert alert-warning mb-0" x-show="effect === 'missing'">@SharedLocalizer["Missing publish time"]</p>
+                    <time x-text="target?.scheduleLabel"></time>
+                </div>
+                <div x-show="action === 'empty'">
+                    <p>@SharedLocalizer["This will permanently delete all posts in the recycle bin, including those hidden by filters."]</p>
+                    <p class="fw-semibold">@SharedLocalizer["Posts"] · <span x-text="posts.length"></span></p>
+                    <label class="form-label" for="binConfirmInput">@SharedLocalizer["Type DELETE to confirm"]</label>
+                    <input class="form-control mb-3" id="binConfirmInput" autocomplete="off" spellcheck="false" x-model="confirmation" :disabled="saving" />
+                </div>
+                <div class="text-danger" x-show="action !== 'restore'">
+                    <i class="bi-exclamation-triangle me-1"></i>@SharedLocalizer["This action cannot be undone."]
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" x-ref="cancel" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
+                <button type="button" class="btn" :class="action === 'restore' ? 'btn-accent' : 'btn-danger'"
+                        :disabled="saving || (action === 'empty' && confirmation !== 'DELETE')" x-on:click="commit()">
+                    <span class="spinner-border spinner-border-sm" x-show="saving"></span>
+                    <span x-show="action === 'restore'">@SharedLocalizer["Restore"]</span>
+                    <span x-show="action === 'delete'">@SharedLocalizer["Delete permanently"]</span>
+                    <span x-show="action === 'empty'">@SharedLocalizer["Empty Recycle Bin"]</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
