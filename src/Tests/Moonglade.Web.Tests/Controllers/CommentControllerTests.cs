@@ -60,7 +60,7 @@ public class CommentControllerTests
             NotificationSettings = new NotificationSettings { SendEmailOnNewComment = true }
         });
         var original = _blogConfig.Capture();
-        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem>(new CommentDetailedItem
+        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem?>(new CommentDetailedItem
         {
             Id = Guid.NewGuid(),
             Username = "Reader",
@@ -192,7 +192,7 @@ public class CommentControllerTests
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { EnableWordFilter = true } });
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { WordFilterMode = WordFilterMode.Mask } });
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { RequireCommentReview = false } });
-        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem>(comment);
+        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem?>(comment);
         _moderator.Setup(x => x.Mask("reader", "Hello world", It.IsAny<string>()))
             .Returns(("masked-reader", "masked-content"));
         var controller = CreateController(remoteIpAddress: IPAddress.Parse("127.0.0.1"), userAgent: "unit-test-agent");
@@ -336,7 +336,7 @@ public class CommentControllerTests
             IsApproved = true
         };
         _blogConfig.Publish(_blogConfig.Capture() with { NotificationSettings = _blogConfig.Capture().NotificationSettings with { SendEmailOnNewComment = true } });
-        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem>(comment);
+        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem?>(comment);
         using var requestAbortedSource = new CancellationTokenSource();
         var controller = CreateController(
             remoteIpAddress: IPAddress.Parse("127.0.0.1"),
@@ -360,7 +360,7 @@ public class CommentControllerTests
     [Fact]
     public async Task Create_WhenCommandReturnsNull_ReturnsValidationProblem()
     {
-        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem>(null!);
+        _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem?>(null);
         var controller = CreateController();
 
         var result = await controller.Create(Guid.NewGuid(), CreateCommentRequest());
