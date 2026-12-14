@@ -9,7 +9,7 @@
     <div class="admin-panel text-center py-5" x-show="!isLoading && !failed && !scheduledPosts.length">
         <i class="bi-calendar2-week display-4 text-muted" aria-hidden="true"></i>
         <h5 class="mt-3">@SharedLocalizer["No scheduled posts"]</h5>
-        <p class="text-muted">@SharedLocalizer["Choose a publish date and time in the post editor."]</p>
+        <p class="text-muted">@SharedLocalizer["Schedule a post from the draft's actions menu or the post editor."]</p>
         <a class="btn btn-sm btn-accent" asp-page="./EditPost"><i class="bi-plus-lg"></i> @SharedLocalizer["New Post"]</a>
         <button class="btn btn-sm btn-outline-secondary ms-1" x-on:click="selectFilter('all')">@SharedLocalizer["View drafts"]</button>
     </div>
@@ -155,6 +155,6 @@
                 </section>
             </aside>
         </template>
-        <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Scheduled" />
+        <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Draft" />
     </div>
 </div>

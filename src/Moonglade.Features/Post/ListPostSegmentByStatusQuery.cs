@@ -3,7 +3,7 @@ using Moonglade.Data.DTO;
 
 namespace Moonglade.Features.Post;
 
-public enum PostListKind { Draft, Scheduled, Published, Deleted }
+public enum PostListKind { Draft, Published, Deleted }
 
 public record ListPostSegmentByStatusQuery(PostListKind Kind) : IQuery<List<PostSegment>>;
 
@@ -15,7 +15,6 @@ public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandl
         var query = request.Kind switch
         {
             PostListKind.Draft => postsQuery.FilterByStatus(PostStatus.Draft),
-            PostListKind.Scheduled => postsQuery.ScheduledDrafts(),
             PostListKind.Published => postsQuery.FilterByStatus(PostStatus.Published),
             PostListKind.Deleted => postsQuery.Where(p => p.IsDeleted),
             _ => throw new ArgumentOutOfRangeException(nameof(request))
@@ -30,7 +29,7 @@ public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandl
                 : p).ToList();
         }
 
-        if (request.Kind is PostListKind.Draft or PostListKind.Scheduled)
+        if (request.Kind == PostListKind.Draft)
         {
             return await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
         }

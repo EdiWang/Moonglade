@@ -1035,14 +1035,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>Artikel lesen</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>Die Veröffentlichung dieses Beitrags ist geplant. Sind Sie sicher, dass Sie es jetzt veröffentlichen möchten?</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Plan</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>verschieben</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>Jetzt veröffentlichen</value>
@@ -1052,9 +1046,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>Geplanter Veröffentlichungszeitpunkt</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>Veröffentlichen eines Beitrags</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>nicht</value>
@@ -1178,9 +1169,6 @@
   </data>
   <data name="Post deleted." xml:space="preserve">
     <value>Beitrag gelöscht.</value>
-  </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>Beitrag um {0} Stunde(n) verschoben</value>
   </data>
   <data name="Post published" xml:space="preserve">
     <value>Beitrag veröffentlicht</value>
@@ -2887,22 +2875,19 @@
   <data name="Not edited for at least 90 days" xml:space="preserve"><value>Seit mindestens 90 Tagen nicht bearbeitet</value></data>
   <data name="{0} words" xml:space="preserve"><value>{0} Wörter</value></data>
   <data name="{0} word" xml:space="preserve"><value>{0} Wort</value></data>
-  <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>Wähle im Beitragseditor Datum und Uhrzeit der Veröffentlichung.</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>Plane die Veröffentlichung im Aktionsmenü des Entwurfs oder im Beitragseditor.</value></data>
   <data name="View drafts" xml:space="preserve"><value>Entwürfe ansehen</value></data>
-  <data name="New publish time: {0}" xml:space="preserve"><value>Neue Veröffentlichungszeit: {0}</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>Keine passenden geplanten Beiträge</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>In {0} Std. {1} Min.</value></data>
   <data name="Next publication" xml:space="preserve"><value>Nächste Veröffentlichung</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>Morgen</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>Keine geplanten Beiträge</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>Veröffentlichungszeit fehlt</value></data>
-  <data name="Postpone by 24 hours" xml:space="preserve"><value>Um 24 Stunden verschieben</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Veröffentlichung in Kürze</value></data>
   <data name="Unscheduled" xml:space="preserve"><value>Nicht geplant</value></data>
   <data name="Cancel schedule" xml:space="preserve"><value>Planung aufheben</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Geplante Beiträge konnten nicht geladen werden.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
-  <data name="Search scheduled posts" xml:space="preserve"><value>Geplante Beiträge durchsuchen</value></data>
   <data name="Awaiting publication" xml:space="preserve"><value>Ausstehende Veröffentlichung</value></data>
   <data name="Reschedule" xml:space="preserve"><value>Termin ändern</value></data>
   <data name="Publication rescheduled" xml:space="preserve"><value>Veröffentlichung neu geplant</value></data>

@@ -58,11 +58,6 @@ public class PostController(
     public Task<IActionResult> DraftPreview([NotEmpty] Guid id, CancellationToken ct) =>
         RenderPreview(id, PostListKind.Draft, ct);
 
-    [HttpPost("scheduled/{id:guid}/preview")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public Task<IActionResult> ScheduledPreview([NotEmpty] Guid id, CancellationToken ct) =>
-        RenderPreview(id, PostListKind.Scheduled, ct);
-
     [HttpPost("recyclebin/{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> RecycleBinPreview([NotEmpty] Guid id, CancellationToken ct) =>
@@ -76,7 +71,6 @@ public class PostController(
             PostListKind.Deleted => post is { IsDeleted: true },
             PostListKind.Published => post is { IsDeleted: false, PostStatus: PostStatus.Published },
             PostListKind.Draft => post is { IsDeleted: false, PostStatus: PostStatus.Draft },
-            PostListKind.Scheduled => post is { IsDeleted: false, PostStatus: PostStatus.Draft, ScheduledPublishTimeUtc: not null },
             _ => false
         };
         if (!matches) return NotFound();
@@ -300,6 +294,7 @@ public class PostController(
         Ok(await queryMediator.QueryAsync(new DraftWordCountsQuery(ids), ct));
 
     [HttpGet("drafts")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Drafts()
     {
         var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), HttpContext.RequestAborted);

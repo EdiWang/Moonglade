@@ -259,6 +259,44 @@ public partial class ActivityLogHttpTests
         Assert.Equal("post.updated", Assert.Single(await fixture.Store.ReadLogsAsync(ct)).EventKey);
     }
 
+    [Theory]
+    [InlineData("cancel", HttpStatusCode.OK)]
+    [InlineData("publish", HttpStatusCode.NotFound)]
+    [InlineData("recycle", HttpStatusCode.NotFound)]
+    public async Task DraftPreview_FollowsScheduleChanges(string operation, HttpStatusCode expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(ScheduleController), typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Scheduled", "scheduled", DateTime.UtcNow.AddDays(1));
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+
+        async Task AssertPreviewAsync(HttpStatusCode status)
+        {
+            using var preview = await client.PostAsync($"/api/post/drafts/{post.Id}/preview", null, ct);
+            Assert.Equal(status, preview.StatusCode);
+            if (status != HttpStatusCode.OK) return;
+            Assert.True(preview.Headers.CacheControl?.NoStore);
+            Assert.Contains(post.PostContent, await preview.Content.ReadAsStringAsync(ct));
+        }
+
+        await AssertPreviewAsync(HttpStatusCode.OK);
+        using var change = await client.PutAsJsonAsync($"/api/schedule/{post.Id}/{operation}",
+            new ScheduleChangeRequest(post.ScheduledPublishTimeUtc, post.LastModifiedUtc), ct);
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Null(saved.ScheduledPublishTimeUtc);
+        Assert.Equal(operation == "publish" ? PostStatus.Published : PostStatus.Draft, saved.PostStatus);
+        Assert.Equal(operation == "recycle", saved.IsDeleted);
+        await AssertPreviewAsync(expected);
+    }
+
     [Fact]
     public async Task Reschedule_ValidatesWallTimeUpdatesVersionAndProtectsAgainstStaleClients()
     {
@@ -277,7 +315,7 @@ public partial class ActivityLogHttpTests
         var route = $"/api/schedule/{post.Id}/reschedule";
         var target = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(4).AddHours(10), DateTimeKind.Unspecified);
         var request = new ScheduleChangeRequest(post.ScheduledPublishTimeUtc, post.LastModifiedUtc, target, "Asia/Taipei");
-        using var preview = await client.PostAsync($"/api/post/scheduled/{post.Id}/preview", null, ct);
+        using var preview = await client.PostAsync($"/api/post/drafts/{post.Id}/preview", null, ct);
         preview.EnsureSuccessStatusCode();
         Assert.True(preview.Headers.CacheControl?.NoStore);
         Assert.Contains(post.PostContent, await preview.Content.ReadAsStringAsync(ct));
@@ -304,6 +342,11 @@ public partial class ActivityLogHttpTests
         Assert.Equal(DateTime.SpecifyKind(target.AddHours(-8), DateTimeKind.Utc), saved.ScheduledPublishTimeUtc);
         Assert.NotEqual(post.LastModifiedUtc, saved.LastModifiedUtc);
         Assert.Equal(post.PostContent, saved.PostContent);
+
+        var drafts = await client.GetFromJsonAsync<JsonElement>("/api/post/drafts", ct);
+        var listed = Assert.Single(drafts.GetProperty("posts").EnumerateArray());
+        Assert.Equal(post.Id, listed.GetProperty("id").GetGuid());
+        Assert.Equal(saved.ScheduledPublishTimeUtc, listed.GetProperty("scheduledPublishTimeUtc").GetDateTime());
 
         foreach (var operation in new[] { "reschedule", "publish", "cancel", "recycle" })
         {

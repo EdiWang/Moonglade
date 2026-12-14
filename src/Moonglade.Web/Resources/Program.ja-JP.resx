@@ -1035,14 +1035,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>記事を読む</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>この投稿は公開される予定です。 今すぐ公開してもよろしいですか?</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>計画</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>延期する</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>今すぐ公開</value>
@@ -1052,9 +1046,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>公開予定日時</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>記事を公開する</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>じゃない</value>
@@ -1178,9 +1169,6 @@
   </data>
   <data name="Post deleted." xml:space="preserve">
     <value>投稿を削除しました。</value>
-  </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>投稿を{0}時間延期しました</value>
   </data>
   <data name="Post published" xml:space="preserve">
     <value>投稿を公開しました</value>
@@ -2887,22 +2875,19 @@
   <data name="Not edited for at least 90 days" xml:space="preserve"><value>90日以上編集されていない下書き</value></data>
   <data name="{0} words" xml:space="preserve"><value>{0} 語</value></data>
   <data name="{0} word" xml:space="preserve"><value>{0} 語</value></data>
-  <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>投稿エディターで公開日時を指定してください。</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>下書きの操作メニューまたは投稿エディターから公開を予約できます。</value></data>
   <data name="View drafts" xml:space="preserve"><value>下書きを表示</value></data>
-  <data name="New publish time: {0}" xml:space="preserve"><value>変更後の公開日時：{0}</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>該当する予約投稿はありません</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>{0}時間{1}分後</value></data>
   <data name="Next publication" xml:space="preserve"><value>次の公開予定</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>明日</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>予約投稿はありません</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>公開日時未設定</value></data>
-  <data name="Postpone by 24 hours" xml:space="preserve"><value>24時間延期</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>まもなく公開</value></data>
   <data name="Unscheduled" xml:space="preserve"><value>予約なし</value></data>
   <data name="Cancel schedule" xml:space="preserve"><value>公開予約を取り消す</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>予約投稿を読み込めませんでした。</value></data>
   <data name="Refresh" xml:space="preserve"><value>更新</value></data>
-  <data name="Search scheduled posts" xml:space="preserve"><value>予約投稿を検索</value></data>
   <data name="Awaiting publication" xml:space="preserve"><value>公開待ち</value></data>
   <data name="Reschedule" xml:space="preserve"><value>公開日時を変更</value></data>
   <data name="Publication rescheduled" xml:space="preserve"><value>公開日時を変更しました</value></data>

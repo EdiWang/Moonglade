@@ -84,8 +84,10 @@ public class PostQueryTests
         async Task<Guid[]> Ids(PostListKind kind) =>
             (await handler.HandleAsync(new ListPostSegmentByStatusQuery(kind), ct)).Select(p => p.Id).Order().ToArray();
 
-        Assert.Equal(new[] { plain.Id, timed.Id }.Order(), await Ids(PostListKind.Draft));
-        Assert.Equal([timed.Id], await Ids(PostListKind.Scheduled));
+        var drafts = await handler.HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
+        Assert.Equal(new[] { plain.Id, timed.Id }.Order(), drafts.Select(p => p.Id).Order());
+        Assert.Null(Assert.Single(drafts, p => p.Id == plain.Id).ScheduledPublishTimeUtc);
+        Assert.Equal(timed.ScheduledPublishTimeUtc, Assert.Single(drafts, p => p.Id == timed.Id).ScheduledPublishTimeUtc);
         Assert.Equal([published.Id], await Ids(PostListKind.Published));
         Assert.Equal([deleted.Id], await Ids(PostListKind.Deleted));
     }

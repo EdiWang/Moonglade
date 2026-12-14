@@ -1038,14 +1038,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>阅读文章</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>此帖子已安排定时发布。您确定要现在发布吗？</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>计划</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>推迟</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>现在发布</value>
@@ -1055,9 +1049,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>计划发布时间</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>发布文章</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>否</value>
@@ -1178,9 +1169,6 @@
   </data>
   <data name="Post deleted." xml:space="preserve">
     <value>文章已删除。</value>
-  </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>文章已推迟 {0} 小时</value>
   </data>
   <data name="Post published" xml:space="preserve">
     <value>文章已发布</value>
@@ -2887,22 +2875,19 @@
   <data name="Not edited for at least 90 days" xml:space="preserve"><value>至少 90 天未编辑的草稿</value></data>
   <data name="{0} words" xml:space="preserve"><value>{0} 字</value></data>
   <data name="{0} word" xml:space="preserve"><value>{0} 字</value></data>
-  <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>在文章编辑器中选择发布的日期和时间。</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>可在草稿的操作菜单或文章编辑器中设置定时发布。</value></data>
   <data name="View drafts" xml:space="preserve"><value>查看草稿</value></data>
-  <data name="New publish time: {0}" xml:space="preserve"><value>新的发布时间：{0}</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>没有匹配的定时文章</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>{0} 小时 {1} 分钟后</value></data>
   <data name="Next publication" xml:space="preserve"><value>下一篇发布</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>明天</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>暂无定时发布的文章</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>未设置发布时间</value></data>
-  <data name="Postpone by 24 hours" xml:space="preserve"><value>推迟 24 小时</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>即将发布</value></data>
   <data name="Unscheduled" xml:space="preserve"><value>未定时</value></data>
   <data name="Cancel schedule" xml:space="preserve"><value>取消定时发布</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>无法加载定时文章。</value></data>
   <data name="Refresh" xml:space="preserve"><value>刷新</value></data>
-  <data name="Search scheduled posts" xml:space="preserve"><value>搜索定时文章</value></data>
   <data name="Awaiting publication" xml:space="preserve"><value>等待发布</value></data>
   <data name="Reschedule" xml:space="preserve"><value>改期</value></data>
   <data name="Publication rescheduled" xml:space="preserve"><value>已更改发布时间</value></data>

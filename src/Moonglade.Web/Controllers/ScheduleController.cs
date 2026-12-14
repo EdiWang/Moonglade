@@ -1,5 +1,4 @@
 ﻿using LiteBus.Commands.Abstractions;
-using LiteBus.Queries.Abstractions;
 using Microsoft.Extensions.Localization;
 using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
@@ -19,20 +18,11 @@ public record ScheduleChangeRequest(
 
 [Route("api/[controller]")]
 public class ScheduleController(
-    IQueryMediator queryMediator,
     ICommandMediator commandMediator,
     IStringLocalizer<Program> localizer,
     ScheduledPublishWakeUp scheduler,
     ILogger<ScheduleController> logger) : ContentControllerBase(commandMediator, logger)
 {
-    [HttpGet("list")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> List()
-    {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostListKind.Scheduled), HttpContext.RequestAborted);
-        return Ok(posts);
-    }
-
     [HttpPut("{postId:guid}/{operation:alpha}")]
     [PostWriteConflict]
     public async Task<IActionResult> Change([NotEmpty] Guid postId, [FromRoute] ScheduleAction operation,

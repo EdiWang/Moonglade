@@ -933,14 +933,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>Lecture des articles</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>La publication de cet article est programmée. Voulez-vous vraiment le publier maintenant ?</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Programmé</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>Reporter</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>Publier maintenant</value>
@@ -950,9 +944,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>Date et heure de publication programmée</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>Publier l'article</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>Non</value>
@@ -1073,9 +1064,6 @@
   </data>
   <data name="Post deleted." xml:space="preserve">
     <value>Article supprimé.</value>
-  </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>Publication de l'article reportée de {0} heure(s)</value>
   </data>
   <data name="Post published" xml:space="preserve">
     <value>Article publié</value>
@@ -2936,22 +2924,19 @@
   <data name="Not edited for at least 90 days" xml:space="preserve"><value>Sans modification depuis au moins 90 jours</value></data>
   <data name="{0} words" xml:space="preserve"><value>{0} mots</value></data>
   <data name="{0} word" xml:space="preserve"><value>{0} mot</value></data>
-  <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>Choisissez la date et l’heure de publication dans l’éditeur.</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>Programmez la publication depuis le menu d’actions du brouillon ou l’éditeur d’article.</value></data>
   <data name="View drafts" xml:space="preserve"><value>Voir les brouillons</value></data>
-  <data name="New publish time: {0}" xml:space="preserve"><value>Nouvelle date de publication : {0}</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>Aucune publication programmée correspondante</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>Dans {0} h {1} min</value></data>
   <data name="Next publication" xml:space="preserve"><value>Prochaine publication</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>Demain</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>Aucune publication programmée</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>Date de publication manquante</value></data>
-  <data name="Postpone by 24 hours" xml:space="preserve"><value>Reporter de 24 heures</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Publication imminente</value></data>
   <data name="Unscheduled" xml:space="preserve"><value>Non programmé</value></data>
   <data name="Cancel schedule" xml:space="preserve"><value>Annuler la programmation</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Impossible de charger les publications programmées.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Actualiser</value></data>
-  <data name="Search scheduled posts" xml:space="preserve"><value>Rechercher une publication programmée</value></data>
   <data name="Awaiting publication" xml:space="preserve"><value>En attente de publication</value></data>
   <data name="Reschedule" xml:space="preserve"><value>Reprogrammer</value></data>
   <data name="Publication rescheduled" xml:space="preserve"><value>Publication reprogrammée</value></data>

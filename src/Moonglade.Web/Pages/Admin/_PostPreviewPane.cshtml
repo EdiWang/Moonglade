@@ -29,9 +29,9 @@
                     <a class="btn btn-sm" :href="previewPost ? getPostUrl(previewPost) : '#'" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
                     <button class="btn btn-sm" x-on:click="copyUrl(previewPost)" aria-label="@SharedLocalizer["Copy URL"]"><i class="bi-copy"></i></button>
                 }
-                @if (Model == PostListKind.Scheduled)
+                @if (Model == PostListKind.Draft)
                 {
-                    <button class="btn btn-sm btn-outline-secondary" x-on:click="openReschedule(previewPost)">@SharedLocalizer["Reschedule"]</button>
+                    <button class="btn btn-sm btn-outline-secondary" x-show="schedule === 'scheduled'" x-on:click="openReschedule(previewPost)">@SharedLocalizer["Reschedule"]</button>
                 }
             }
             <button class="btn-close ms-auto" x-on:click="closePreview()" aria-label="@SharedLocalizer["Close"]"></button>
@@ -47,16 +47,13 @@
                 <div x-show="previewPost?.editedLabel">@SharedLocalizer["Last Modified"] <span x-text="previewPost?.editedLabel"></span></div>
                 <div x-text="previewPost?.metadata"></div>
             }
-            else if (Model == PostListKind.Scheduled)
-            {
-                <span>@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.scheduleLabel"></span></span>
-                <div x-text="previewPost?.metadata"></div>
-            }
             else if (Model == PostListKind.Draft)
             {
                 <div x-show="previewPost?.scheduleLabel">@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.scheduleLabel"></span></div>
-                <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.editedLabel"></span></span>
-                <span class="ms-2" x-text="wordLabel(previewPost?.id)"></span>
+                <div x-show="previewPost?.editedLabel">
+                    <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.editedLabel"></span></span>
+                    <span class="ms-2" x-text="wordLabel(previewPost?.id)"></span>
+                </div>
                 <div x-text="previewPost?.metadata"></div>
             }
             else
