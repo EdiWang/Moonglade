@@ -3,14 +3,14 @@
         <form class="modal-content" x-on:submit.prevent="submitSchedule()">
             <div class="modal-header">
                 <h5 id="rescheduleTitle" class="modal-title">
-                    <span x-show="editing?.date">@SharedLocalizer["Reschedule"]</span>
-                    <span x-show="!editing?.date">@SharedLocalizer["Schedule Publish"]</span>
+                    <span x-show="editing?.scheduled">@SharedLocalizer["Reschedule"]</span>
+                    <span x-show="!editing?.scheduled">@SharedLocalizer["Schedule Publish"]</span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" :disabled="saving" aria-label="@SharedLocalizer["Close"]"></button>
             </div>
             <div class="modal-body">
                 <h6 class="text-break" x-text="editing?.title"></h6>
-                <div class="small text-muted mb-3" x-show="editing?.date">@SharedLocalizer["Scheduled for"] <span x-text="editing?.timestamp"></span></div>
+                <div class="small text-muted mb-3" x-show="editing?.scheduled">@SharedLocalizer["Scheduled for"] <span x-text="editing?.scheduleLabel"></span></div>
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <template x-for="hours in [1, 3, 24]" :key="hours">
                         <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjust(hours)">
@@ -28,7 +28,7 @@
                 <div class="alert alert-warning mt-3 mb-0 small" x-show="nearby.length">
                     <strong>@SharedLocalizer["Also scheduled on this date"]</strong>
                     <template x-for="other in nearby" :key="other.id">
-                        <div class="text-break mt-1"><time class="fw-semibold me-2" x-text="localTime(other.date)"></time><span x-text="other.title"></span></div>
+                        <div class="text-break mt-1"><time class="fw-semibold me-2" x-text="localTime(other.scheduled)"></time><span x-text="other.title"></span></div>
                     </template>
                 </div>
                 <div role="alert" class="text-danger mt-3" x-show="stale">@SharedLocalizer["This schedule changed. Close this dialog and review the updated list."]</div>
@@ -37,8 +37,8 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
                 <button type="submit" class="btn btn-accent" :disabled="!canReschedule">
-                    <span x-show="editing?.date">@SharedLocalizer["Reschedule"]</span>
-                    <span x-show="!editing?.date">@SharedLocalizer["Schedule Publish"]</span>
+                    <span x-show="editing?.scheduled">@SharedLocalizer["Reschedule"]</span>
+                    <span x-show="!editing?.scheduled">@SharedLocalizer["Schedule Publish"]</span>
                 </button>
             </div>
         </form>

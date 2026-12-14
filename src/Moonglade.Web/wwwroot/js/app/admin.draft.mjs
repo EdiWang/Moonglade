@@ -1,18 +1,18 @@
 import { Alpine } from './alpine-init.mjs';
-import { createScheduleTools } from './admin.scheduled.mjs';
-import { nextRefreshDelay, prepareSchedule } from './admin.scheduled.list.mjs';
+import { createDraftActions } from './admin.draft.actions.mjs';
+import { createDraftCalendar, nextRefreshDelay } from './admin.draft.calendar.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString } from './utils.module.mjs';
 import { error } from './toastService.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
-import { draftFilter, draftList, prepareDrafts } from './admin.draft.list.mjs';
+import { draftFilter, draftList, prepareDrafts, scheduledDrafts } from './admin.draft.list.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
 
 const densityKey = 'admin.drafts.density';
 const pinKey = 'admin.drafts.pins.' + getLocalizedString('account');
 const collapseKey = 'admin.drafts.collapsed';
 
-Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
+Alpine.data('draftManager', () => Object.assign(createDraftActions(), createDraftCalendar(), {
     ...createQuickOpen(),
     ...createPostPreview('/api/post/drafts/'),
     pinned: [],
@@ -24,6 +24,8 @@ Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
     counts: {},
     countObserver: null,
     posts: [],
+    scheduledPosts: [],
+    revision: 0,
     groups: [],
     resume: null,
     collapsed: false,
@@ -35,7 +37,8 @@ Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
 
     init() {
         this.initFinder();
-        this.initSchedule();
+        this.initCalendar();
+        this.initDraftActions();
         this.countObserver = new IntersectionObserver(entries => {
             const ids = new Set();
             for (const entry of entries) {
@@ -115,7 +118,7 @@ Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
             }
             this.counts = counts;
             this.posts = prepareDrafts(data.posts);
-            this.scheduledPosts = prepareSchedule(data.posts.filter(post => post.scheduledPublishTimeUtc));
+            this.scheduledPosts = scheduledDrafts(this.posts);
             this.updateScheduleOptions();
             this.failed = false;
         } catch {
@@ -132,6 +135,7 @@ Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
         if (this.schedule === 'scheduled') {
             this.filterTotal = this.scheduledPosts.length;
             this.refreshSchedule();
+            this.previewItems = this.view.groups.flatMap(group => group.posts);
         } else {
             this.filterTotal = this.schedule === 'all' ? this.posts.length : this.posts.length - this.scheduledPosts.length;
             this.groups = draftList(this.posts, this.searchText, this.sort, new Date(), getLocalizedString('locale'), this.pinned, this.inactive, this.schedule);

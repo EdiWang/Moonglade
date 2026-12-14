@@ -57,7 +57,7 @@
                         </h5>
                         <div class="d-flex align-items-center gap-2">
                             <i class="bi-clock"></i>
-                            <time :datetime="post.date.toISOString()" x-text="post.timestamp"></time>
+                            <time :datetime="post.scheduled.toISOString()" x-text="post.scheduleLabel"></time>
                             <span class="countdown" x-show="post.countdown" x-text="post.countdown"></span>
                             <span class="small text-muted" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>
                         </div>
@@ -72,7 +72,7 @@
                             <button class="btn btn-sm btn-outline-secondary" x-on:click="confirmAction(post, 'publish')">
                                 <i class="bi-send"></i> @SharedLocalizer["Publish Now"]
                             </button>
-                            <partial name="_ScheduledMenu" model="true" />
+                            <partial name="_DraftMenu" model="(IsCalendar: true, IsNext: true)" />
                         </div>
                     </div>
                 </section>
@@ -89,7 +89,7 @@
                         <template x-for="post in group.posts" :key="post.id">
                             <article class="schedule-row" :id="'post-' + post.id" :class="{ 'is-previewed': previewPost?.id === post.id }">
                                 <div>
-                                    <time class="fw-semibold" :datetime="post.date?.toISOString()" :title="post.timestamp" x-text="post.time"></time>
+                                    <time class="fw-semibold" :datetime="post.scheduled?.toISOString()" :title="post.scheduleLabel" x-text="post.time"></time>
                                     <div class="small text-muted" x-show="post.countdown" x-text="post.countdown"></div>
                                 </div>
                                 <div class="overflow-hidden">
@@ -105,7 +105,7 @@
                                         aria-label="@SharedLocalizer["Reschedule"]" title="@SharedLocalizer["Reschedule"]"><i class="bi-calendar2-event"></i></button>
                                 <button class="btn btn-sm row-preview" x-on:click="preview(post)"
                                         aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
-                                <partial name="_ScheduledMenu" model="false" />
+                                <partial name="_DraftMenu" model="(IsCalendar: true, IsNext: false)" />
                             </article>
                         </template>
                     </div>

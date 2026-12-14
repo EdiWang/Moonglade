@@ -1,34 +1,37 @@
-import { writeSchedule } from './admin.schedule.action.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString, toLocalDateTimeInputValue } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
-import { dateRange, createScheduleFormatter, adjustSchedule, sameDayPosts } from './admin.scheduled.list.mjs';
+import { adjustSchedule, sameDayPosts } from './admin.draft.calendar.mjs';
 
-const collapseKey = 'admin.scheduled.collapsed';
+function writeDraft(post, action, changes) {
+    const expectedModifiedUtc = post.lastModifiedUtc ?? null;
+    const options = { includeStatus: true };
+    if (post.scheduled || action === 'schedule') {
+        return fetch2(`/api/schedule/${post.id}/${action}`, 'PUT', {
+            expectedScheduleUtc: post.scheduledPublishTimeUtc ?? null,
+            expectedModifiedUtc,
+            ...changes
+        }, options);
+    }
+    if (action === 'recycle') {
+        return fetch2(`/api/post/drafts/${post.id}/recycle`, 'PUT', { expectedModifiedUtc }, options);
+    }
+    if (action === 'publish') {
+        return fetch2(`/api/post/${post.id}/publish`, 'PUT', null, options);
+    }
+    throw new RangeError(`Unsupported draft action: ${action}`);
+}
 
-export const createScheduleTools = () => ({
+export const createDraftActions = () => ({
     editing: null,
     proposed: '',
     validation: '',
-    revision: 0,
     dialog: null,
-    scheduledPosts: [],
-    view: { groups: [], next: null, count: 0 },
-    filters: history.state?.scheduleFilters ?? { category: '', tag: '', from: '', to: '', period: 0 },
-    month: new Date(history.state?.scheduleMonth ?? Date.now()),
-    filtersOpen: false,
-    categories: [],
-    tags: [],
-    updated: '',
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    nextCollapsed: false,
     saving: false,
 
-    initSchedule() {
-        this.filtersOpen = this.filtered;
-        const labels = document.getElementById('localizedStrings').dataset;
-        this.formatSchedule = createScheduleFormatter(labels.locale, labels);
+    initDraftActions() {
         this.dialog = new bootstrap.Modal(this.$refs.reschedule);
         this.$refs.reschedule.addEventListener('hidden.bs.modal', () => {
             this.editing = null;
@@ -36,92 +39,19 @@ export const createScheduleTools = () => ({
             this.validation = '';
         });
         this.$refs.reschedule.addEventListener('shown.bs.modal', () => this.$refs.localTime.focus());
-        try {
-            this.nextCollapsed = localStorage.getItem(collapseKey) === 'true';
-        } catch {
-            // Browser storage is optional.
-        }
-    },
-
-    get filtered() {
-        const { category, tag, from, to } = this.filters;
-        return !!(category || tag || from || to);
-    },
-
-    changeMonth(offset) {
-        this.month = new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
-        this.refresh();
-    },
-
-    changeDate(input, field) {
-        if (!input.reportValidity()) {
-            input.value = this.filters[field];
-            return;
-        }
-        this.filters[field] = input.value;
-        this.setDates(this.filters.from, this.filters.to);
-    },
-
-    setDates(from, to, period = 0) {
-        Object.assign(this.filters, { from, to, period });
-        const anchor = from || to;
-        if (anchor) {
-            this.month = new Date(anchor + 'T12:00');
-            this.filtersOpen = true;
-        }
-        this.refresh();
-    },
-
-    selectDay(key) {
-        if (this.filters.from === key && this.filters.to === key) this.setDates('', '');
-        else this.setDates(key, key);
-    },
-
-    selectPeriod(days) {
-        const range = dateRange(new Date(), days);
-        this.setDates(range.from, range.to, days);
-    },
-
-    clearFilters() {
-        this.searchText = '';
-        this.filters.category = this.filters.tag = '';
-        this.setDates('', '');
-    },
-
-    refreshSchedule() {
-        const now = new Date();
-        if (this.filters.period) Object.assign(this.filters, dateRange(now, this.filters.period));
-        this.view = this.formatSchedule(this.scheduledPosts, this.searchText, now, this.filters, this.month);
-        this.previewItems = this.view.groups.flatMap(group => group.posts);
-    },
-
-    toggleNext() {
-        this.nextCollapsed = !this.nextCollapsed;
-        this.observeCounts();
-        try {
-            localStorage.setItem(collapseKey, String(this.nextCollapsed));
-        } catch {
-            // Retain the preference for this visit.
-        }
-    },
-
-    updateScheduleOptions() {
-        const options = (field, selected) => [...new Set(this.scheduledPosts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-        this.categories = options('categories', this.filters.category);
-        this.tags = options('tags', this.filters.tag);
-        this.updated = new Date().toLocaleTimeString(getLocalizedString('locale'));
     },
 
     openReschedule(post) {
         if (!post || this.saving) return;
-        this.editing = post.scheduled ? { ...post, date: post.scheduled, timestamp: post.scheduleLabel } : post;
+        this.editing = post;
         this.proposed = toLocalDateTimeInputValue(post.scheduledPublishTimeUtc);
         this.validation = '';
         this.dialog.show();
     },
 
     adjust(option) {
-        this.proposed = adjustSchedule(this.editing.date ?? new Date(), option, new Date());
+        const now = new Date();
+        this.proposed = adjustSchedule(this.editing.scheduled ?? now, option, now);
         this.validation = '';
     },
 
@@ -145,7 +75,7 @@ export const createScheduleTools = () => ({
         const time = new Intl.DateTimeFormat(locale, {
             year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset'
         }).format(target);
-        const minutes = this.editing.date ? target.getTime() / 60000 - Math.floor(this.editing.date.getTime() / 60000) : 0;
+        const minutes = this.editing.scheduled ? target.getTime() / 60000 - Math.floor(this.editing.scheduled.getTime() / 60000) : 0;
         const hours = minutes % 60 === 0;
         const difference = new Intl.NumberFormat(locale, { style: 'unit', unit: hours ? 'hour' : 'minute', signDisplay: 'always' });
         return minutes ? time + ' (' + difference.format(hours ? minutes / 60 : minutes) + ')' : time;
@@ -165,12 +95,12 @@ export const createScheduleTools = () => ({
         const post = this.editing;
         this.validation = '';
         try {
-            await this.write(post, post.date ? 'reschedule' : 'schedule', {
+            await this.write(post, post.scheduled ? 'reschedule' : 'schedule', {
                 scheduledPublishLocalTime: this.proposed,
                 clientTimeZoneId: this.zone
             });
             this.dialog.hide();
-            success(getLocalizedString(post.date ? 'rescheduled' : 'saved'));
+            success(getLocalizedString(post.scheduled ? 'rescheduled' : 'saved'));
         } catch (err) {
             this.validation = err.message || String(err);
         }
@@ -182,17 +112,7 @@ export const createScheduleTools = () => ({
         this.revision++;
         this.isLoading = false;
         try {
-            if (post.scheduledPublishTimeUtc || action === 'schedule') {
-                await writeSchedule(post, action, changes);
-            } else if (action === 'recycle') {
-                await fetch2(`/api/post/drafts/${post.id}/recycle`, 'PUT', {
-                    expectedModifiedUtc: post.lastModifiedUtc ?? null
-                }, { includeStatus: true });
-            } else if (action === 'publish') {
-                await fetch2(`/api/post/${post.id}/publish`, 'PUT', null, { includeStatus: true });
-            } else {
-                throw new RangeError(`Unsupported draft action: ${action}`);
-            }
+            await writeDraft(post, action, changes);
             if (['publish', 'recycle'].includes(action) && this.pinned.includes(post.id))
                 this.savePins(this.pinned.filter(id => id !== post.id));
             await this.loadPosts();
@@ -215,7 +135,7 @@ export const createScheduleTools = () => ({
         const [message, icon] = actions[action];
         const title = getLocalizedString(action);
         const details = [];
-        if (post.scheduledPublishTimeUtc) details.push(getLocalizedString('scheduledFor').replace('{0}', post.scheduleLabel || post.timestamp));
+        if (post.scheduled) details.push(getLocalizedString('scheduledFor').replace('{0}', post.scheduleLabel));
         if (action === 'recycle') details.push(getLocalizedString('confirmDelete'));
         if (action === 'publish') details.push(getLocalizedString('confirmPublish'));
         showConfirmModal({

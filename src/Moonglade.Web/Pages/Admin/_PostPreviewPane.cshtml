@@ -49,13 +49,13 @@
             }
             else if (Model == PostListKind.Scheduled)
             {
-                <span>@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.timestamp"></span></span>
+                <span>@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.scheduleLabel"></span></span>
                 <div x-text="previewPost?.metadata"></div>
             }
             else if (Model == PostListKind.Draft)
             {
                 <div x-show="previewPost?.scheduleLabel">@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.scheduleLabel"></span></div>
-                <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.timestamp"></span></span>
+                <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.editedLabel"></span></span>
                 <span class="ms-2" x-text="wordLabel(previewPost?.id)"></span>
                 <div x-text="previewPost?.metadata"></div>
             }

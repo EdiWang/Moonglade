@@ -25,19 +25,31 @@ export function prepareDrafts(posts) {
         return {
             ...post,
             edited,
+            categories,
+            tags,
             scheduled: parseUtcDate(post.scheduledPublishTimeUtc),
             title: post.title || post.slug,
-            metadata: [categories.join(', '), tags.map(tag => '#' + tag).join('  ')].filter(Boolean).join('  ·  ') || post.slug,
+            metadata: [categories.join(', '), tags.map(tag => '#' + tag).join(' ')].filter(Boolean).join(' · ') || post.slug,
             search: [post.title, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
         };
     }).sort((a, b) => b.edited - a.edited || a.id.localeCompare(b.id));
 }
 
-export function draftList(posts, search, sort, now, locale, pinned = [], inactive = false, schedule = 'all') {
+export function scheduledDrafts(posts) {
+    return posts.filter(post => post.scheduled)
+        .sort((a, b) => a.scheduled - b.scheduled || a.id.localeCompare(b.id));
+}
+
+export function draftSearch(search) {
     const words = search.trim().toLowerCase().split(/\s+/);
+    return post => words.every(word => post.search.includes(word));
+}
+
+export function draftList(posts, search, sort, now, locale, pinned = [], inactive = false, schedule = 'all') {
+    const matchesSearch = draftSearch(search);
     const matches = posts.filter(post =>
         (schedule === 'all' || (schedule === 'scheduled') === !!post.scheduled) &&
-        words.every(word => post.search.includes(word)));
+        matchesSearch(post));
     if (sort === 'oldest') matches.reverse();
     if (sort === 'title') matches.sort((a, b) => a.title.localeCompare(b.title, locale));
 
@@ -58,7 +70,7 @@ export function draftList(posts, search, sort, now, locale, pinned = [], inactiv
         else if (minutes) age = relative.format(-minutes, 'minute');
         else age = relative.format(0, 'second');
         groups.get(key).posts.push({
-            ...post, age, timestamp: timestamp.format(post.edited),
+            ...post, age, editedLabel: timestamp.format(post.edited),
             scheduleLabel: post.scheduled ? timestamp.format(post.scheduled) : ''
         });
     }

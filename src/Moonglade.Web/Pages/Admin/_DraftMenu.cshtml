@@ -1,3 +1,4 @@
+@model (bool IsCalendar, bool IsNext)
 <div class="dropdown">
     <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]" title="@SharedLocalizer["Actions"]">
         <i class="bi-three-dots"></i>
@@ -6,24 +7,37 @@
         <a class="dropdown-item" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()">
             <i class="bi-pencil me-2"></i>@SharedLocalizer["Edit"]
         </a>
-        <button class="dropdown-item" x-on:click="togglePin(post)">
-            <i class="me-2" :class="pinned.includes(post.id) ? 'bi-pin-angle-fill' : 'bi-pin-angle'"></i>
-            <span x-text="label(pinned.includes(post.id) ? 'unpin' : 'pin')"></span>
-        </button>
+        @if (!Model.IsCalendar)
+        {
+            <button class="dropdown-item" x-on:click="togglePin(post)">
+                <i class="me-2" :class="pinned.includes(post.id) ? 'bi-pin-angle-fill' : 'bi-pin-angle'"></i>
+                <span x-text="label(pinned.includes(post.id) ? 'unpin' : 'pin')"></span>
+            </button>
+        }
         <a class="dropdown-item" :href="'/admin/post/preview/' + post.id" target="_blank" rel="noopener">
             <i class="bi-box-arrow-up-right me-2"></i>@SharedLocalizer["Open in new tab"]
         </a>
-        <button class="dropdown-item" x-on:click="openReschedule(post)">
-            <i class="bi-calendar2-event me-2"></i>
-            <span x-show="!post.scheduledPublishTimeUtc">@SharedLocalizer["Schedule Publish"]</span>
-            <span x-show="post.scheduledPublishTimeUtc">@SharedLocalizer["Reschedule"]</span>
-        </button>
-        <button class="dropdown-item" x-show="post.scheduledPublishTimeUtc" x-on:click="confirmAction(post, 'cancel')">
+        @if (!Model.IsCalendar)
+        {
+            <button class="dropdown-item" x-on:click="openReschedule(post)">
+                <i class="bi-calendar2-event me-2"></i>
+                <span x-show="!post.scheduled">@SharedLocalizer["Schedule Publish"]</span>
+                <span x-show="post.scheduled">@SharedLocalizer["Reschedule"]</span>
+            </button>
+        }
+        <button class="dropdown-item" x-show="post.scheduled" x-on:click="confirmAction(post, 'cancel')">
             <i class="bi-arrow-return-left me-2"></i>@SharedLocalizer["Cancel schedule"]
         </button>
-        <button class="dropdown-item" x-on:click="confirmAction(post, 'publish')">
-            <i class="bi-send me-2"></i>@SharedLocalizer["Publish Now"]
-        </button>
+        @if (!Model.IsNext)
+        {
+            <button class="dropdown-item" x-on:click="confirmAction(post, 'publish')">
+                <i class="bi-send me-2"></i>@SharedLocalizer["Publish Now"]
+            </button>
+        }
+        @if (Model.IsCalendar)
+        {
+            <hr class="dropdown-divider" />
+        }
         <button class="dropdown-item text-danger" x-on:click="confirmAction(post, 'recycle')">
             <i class="bi-trash me-2"></i>@SharedLocalizer["Move to Recycle Bin"]
         </button>

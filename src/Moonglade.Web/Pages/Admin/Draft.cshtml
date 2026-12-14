@@ -68,7 +68,7 @@
                 <i class="bi-command"></i> @SharedLocalizer["Quick Open"] <small class="ms-1">Ctrl+K</small>
             </button>
             <button class="btn btn-sm btn-outline-secondary" x-show="schedule === 'scheduled' && scheduledPosts.length" x-cloak
-                    :class="{ active: filtersOpen || filtered }" :aria-expanded="filtersOpen"
+                    :class="{ active: filtersOpen || hasCalendarFilters() }" :aria-expanded="filtersOpen"
                     aria-controls="scheduleFilters" x-on:click="filtersOpen = !filtersOpen">
                 <i class="bi-funnel"></i> @SharedLocalizer["Filter"]
             </button>
@@ -119,7 +119,7 @@
                     </button>
                 }
             </div>
-            <span class="small text-muted" role="status" x-show="searchText.trim() || (schedule === 'scheduled' ? filtered : inactive)"
+            <span class="small text-muted" role="status" x-show="searchText.trim() || (schedule === 'scheduled' ? hasCalendarFilters() : inactive)"
                   x-text="previewItems.length + ' / ' + filterTotal"></span>
         </div>
     </div>
@@ -160,7 +160,7 @@
                         </h5>
                         <p class="draft-abstract mb-2" x-show="post.contentAbstract" x-text="post.contentAbstract"></p>
                         <div class="d-flex gap-3 small text-muted mb-3">
-                            <time class="text-nowrap" :datetime="post.edited.toISOString()" :title="post.timestamp">
+                            <time class="text-nowrap" :datetime="post.edited.toISOString()" :title="post.editedLabel">
                                 @SharedLocalizer["Last edited"] <span x-text="post.age"></span>
                             </time>
                             <span class="text-nowrap" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>
@@ -173,7 +173,7 @@
                             <button class="btn btn-sm btn-outline-secondary" x-on:click="preview(post)">
                                 <i class="bi-layout-split"></i> @SharedLocalizer["Preview"]
                             </button>
-                            <partial name="_DraftMenu" />
+                            <partial name="_DraftMenu" model="(IsCalendar: false, IsNext: false)" />
                         </div>
                     </div>
                 </section>
@@ -209,13 +209,13 @@
                                             <div class="text-muted small text-truncate" x-show="density !== 'compact'" :title="post.metadata" x-text="post.metadata"></div>
                                         </div>
                                         <span class="small text-muted text-end draft-count" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>
-                                        <time class="small text-muted text-end" :datetime="post.edited.toISOString()" :title="post.timestamp">
+                                        <time class="small text-muted text-end" :datetime="post.edited.toISOString()" :title="post.editedLabel">
                                             <span class="visually-hidden">@SharedLocalizer["Last edited"]</span>
                                             <span x-text="post.age"></span>
                                         </time>
                                         <button class="btn btn-sm draft-preview" x-on:click="preview(post)"
                                                 aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
-                                        <partial name="_DraftMenu" />
+                                        <partial name="_DraftMenu" model="(IsCalendar: false, IsNext: false)" />
                                     </article>
                                 </template>
                             </div>

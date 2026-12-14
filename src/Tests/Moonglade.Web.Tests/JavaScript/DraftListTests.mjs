@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftFilter, draftList, prepareDrafts } from '../../../Moonglade.Web/wwwroot/js/app/admin.draft.list.mjs';
+import { draftFilter, draftList, prepareDrafts, scheduledDrafts } from '../../../Moonglade.Web/wwwroot/js/app/admin.draft.list.mjs';
 
 const now = new Date(2026, 2, 10, 0, 5);
 const daysAgo = days => new Date(2026, 2, 10 - days, 0, 1).toISOString();
@@ -8,6 +8,49 @@ const daysAgo = days => new Date(2026, 2, 10 - days, 0, 1).toISOString();
 function draft(id, days) {
     return { id, title: id, createTimeUtc: daysAgo(days) };
 }
+
+test('draft rows retain UTC versions and format canonical dates and metadata', () => {
+    const lastModifiedUtc = '2026-03-08T01:02:03.1234567Z';
+    const scheduledPublishTimeUtc = '2026-03-11T09:10:11.7654321Z';
+    const posts = prepareDrafts([
+        { ...draft('A', 10), lastModifiedUtc, scheduledPublishTimeUtc, categories: ['News', 'Blog'], tags: ['One', 'Two'] },
+        { ...draft('B', 5), title: '', slug: 'fallback', categories: null }
+    ]);
+    const [row, plain] = draftList(posts, '', 'title', now, 'en-US')[0].posts;
+    const format = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
+    assert.deepEqual(row.edited, new Date(lastModifiedUtc));
+    assert.deepEqual(row.scheduled, new Date(scheduledPublishTimeUtc));
+    assert.equal(row.editedLabel, format.format(new Date(lastModifiedUtc)));
+    assert.equal(row.scheduleLabel, format.format(new Date(scheduledPublishTimeUtc)));
+    assert.equal(row.lastModifiedUtc, lastModifiedUtc);
+    assert.equal(row.scheduledPublishTimeUtc, scheduledPublishTimeUtc);
+    assert.equal(row.metadata, 'News, Blog · #One #Two');
+    assert.deepEqual(plain.categories, []);
+    assert.deepEqual(plain.tags, []);
+    assert.equal(plain.title, 'fallback');
+    assert.equal(plain.metadata, 'fallback');
+    assert.deepEqual(plain.edited, new Date(daysAgo(5)));
+    assert.equal(plain.scheduled, null);
+    assert.equal(plain.scheduleLabel, '');
+});
+
+test('scheduled drafts reuse prepared objects in time and ID order', () => {
+    const posts = prepareDrafts([
+        draft('plain', 0),
+        { ...draft('late', 1), scheduledPublishTimeUtc: daysAgo(-1) },
+        { ...draft('b', 2), scheduledPublishTimeUtc: daysAgo(1) },
+        { ...draft('a', 3), scheduledPublishTimeUtc: daysAgo(1) }
+    ]);
+    const dates = posts.map(post => post.scheduled);
+    const items = scheduledDrafts(posts);
+    assert.deepEqual(posts.map(p => p.id), ['plain', 'late', 'b', 'a']);
+    assert.deepEqual(items.map(p => p.id), ['a', 'b', 'late']);
+    items.forEach((item, i) => {
+        assert.equal(item, posts[3 - i]);
+        assert.equal(item.scheduled, dates[3 - i]);
+    });
+    assert.deepEqual(scheduledDrafts([]), []);
+});
 
 test('draft filter reads supported query values and defaults to all', () => {
     assert.equal(draftFilter('?filter=scheduled'), 'scheduled');

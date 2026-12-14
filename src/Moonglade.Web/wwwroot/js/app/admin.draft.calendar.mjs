@@ -1,7 +1,99 @@
-import { parseUtcDate, toLocalDateTimeInputValue } from './utils.module.mjs';
+import { toLocalDateTimeInputValue } from './utils.module.mjs';
+import { draftSearch } from './admin.draft.list.mjs';
 
 const minute = 60000;
 const day = 24 * 60 * minute;
+const collapseKey = 'admin.scheduled.collapsed';
+
+export const createDraftCalendar = () => ({
+    view: { groups: [], next: null, count: 0 },
+    filters: history.state?.scheduleFilters ?? { category: '', tag: '', from: '', to: '', period: 0 },
+    month: new Date(history.state?.scheduleMonth ?? Date.now()),
+    filtersOpen: false,
+    categories: [],
+    tags: [],
+    updated: '',
+    nextCollapsed: false,
+
+    initCalendar() {
+        this.filtersOpen = this.hasCalendarFilters();
+        const labels = document.getElementById('localizedStrings').dataset;
+        this.formatSchedule = createScheduleFormatter(labels.locale, labels);
+        try {
+            this.nextCollapsed = localStorage.getItem(collapseKey) === 'true';
+        } catch {
+            // Browser storage is optional.
+        }
+    },
+
+    hasCalendarFilters() {
+        const { category, tag, from, to } = this.filters;
+        return !!(category || tag || from || to);
+    },
+
+    changeMonth(offset) {
+        this.month = new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
+        this.refresh();
+    },
+
+    changeDate(input, field) {
+        if (!input.reportValidity()) {
+            input.value = this.filters[field];
+            return;
+        }
+        this.filters[field] = input.value;
+        this.setDates(this.filters.from, this.filters.to);
+    },
+
+    setDates(from, to, period = 0) {
+        Object.assign(this.filters, { from, to, period });
+        const anchor = from || to;
+        if (anchor) {
+            this.month = new Date(anchor + 'T12:00');
+            this.filtersOpen = true;
+        }
+        this.refresh();
+    },
+
+    selectDay(key) {
+        if (this.filters.from === key && this.filters.to === key) this.setDates('', '');
+        else this.setDates(key, key);
+    },
+
+    selectPeriod(days) {
+        const range = dateRange(new Date(), days);
+        this.setDates(range.from, range.to, days);
+    },
+
+    clearFilters() {
+        this.searchText = '';
+        this.filters.category = this.filters.tag = '';
+        this.setDates('', '');
+    },
+
+    refreshSchedule() {
+        const now = new Date();
+        if (this.filters.period) Object.assign(this.filters, dateRange(now, this.filters.period));
+        this.view = this.formatSchedule(this.scheduledPosts, this.searchText, now, this.filters, this.month);
+    },
+
+    toggleNext() {
+        this.nextCollapsed = !this.nextCollapsed;
+        this.observeCounts();
+        try {
+            localStorage.setItem(collapseKey, String(this.nextCollapsed));
+        } catch {
+            // Retain the preference for this visit.
+        }
+    },
+
+    updateScheduleOptions() {
+        const options = (field, selected) => [...new Set(this.scheduledPosts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        this.categories = options('categories', this.filters.category);
+        this.tags = options('tags', this.filters.tag);
+        this.updated = new Date().toLocaleTimeString(this.label('locale'));
+    }
+});
 
 export function adjustSchedule(date, option, now) {
     if (typeof option === 'number') return toLocalDateTimeInputValue(new Date(date.getTime() + option * 60 * minute).toISOString());
@@ -12,34 +104,14 @@ export function adjustSchedule(date, option, now) {
 }
 
 export function sameDayPosts(posts, id, local) {
-    return posts.filter(post => post.id !== id && post.date && toLocalDateTimeInputValue(post.scheduledPublishTimeUtc).slice(0, 10) === local.slice(0, 10));
+    const day = local.slice(0, 10);
+    return posts.filter(post => post.id !== id && post.scheduled && localDay(post.scheduled) === day);
 }
 
 export function nextRefreshDelay(posts, now) {
-    const future = posts.find(post => post.date > now);
-    const due = posts.some(post => post.date && post.date <= now);
-    return Math.min(due ? 15000 : minute, future ? future.date - now + 500 : minute);
-}
-
-export function prepareSchedule(posts) {
-    return posts.map(post => {
-        const categories = post.categories ?? [];
-        const tags = post.tags ?? [];
-        const date = parseUtcDate(post.scheduledPublishTimeUtc);
-        return {
-            id: post.id,
-            scheduledPublishTimeUtc: post.scheduledPublishTimeUtc ?? null,
-            lastModifiedUtc: post.lastModifiedUtc ?? null,
-            contentAbstract: post.contentAbstract,
-            title: post.title || post.slug,
-            date,
-            categories,
-            tags,
-            day: localDay(date),
-            metadata: [categories.join(', '), tags.map(tag => '#' + tag).join(' ')].filter(Boolean).join(' · ') || post.slug,
-            search: [post.title, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
-        };
-    }).sort((a, b) => (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity) || a.id.localeCompare(b.id));
+    const future = posts.find(post => post.scheduled > now);
+    const due = posts.some(post => post.scheduled && post.scheduled <= now);
+    return Math.min(due ? 15000 : minute, future ? future.scheduled - now + 500 : minute);
 }
 
 export function createScheduleFormatter(locale, labels) {
@@ -65,22 +137,23 @@ export function createScheduleFormatter(locale, labels) {
         const { category, tag, from, to } = filters;
         const matches = new Map();
         let total = 0;
-        const terms = search.trim().toLowerCase().split(/\s+/);
+        const matchesSearch = draftSearch(search);
         const tomorrow = new Date(now);
         tomorrow.setDate(now.getDate() + 1);
         const groups = new Map();
         let next = null;
         let count = 0;
         for (const item of posts) {
-            if (!terms.every(term => item.search.includes(term))) continue;
+            if (!matchesSearch(item)) continue;
             if (category && !item.categories.includes(category) || tag && !item.tags.includes(tag)) continue;
             total++;
-            const date = item.date;
+            const date = item.scheduled;
+            const dayKey = localDay(date);
             if (date) {
-                if (!matches.has(item.day)) matches.set(item.day, []);
-                matches.get(item.day).push(clock.format(date) + ' · ' + item.title);
+                if (!matches.has(dayKey)) matches.set(dayKey, []);
+                matches.get(dayKey).push(clock.format(date) + ' · ' + item.title);
             }
-            if ((from || to) && (!date || from && item.day < from || to && item.day > to)) continue;
+            if ((from || to) && (!date || from && dayKey < from || to && dayKey > to)) continue;
             const due = !!date && date <= now;
             const key = due ? 'due' : date?.toDateString() ?? 'missing';
             if (!groups.has(key)) {
@@ -91,7 +164,7 @@ export function createScheduleFormatter(locale, labels) {
             const post = {
                 ...item,
                 time: due ? full.format(date) : date ? clock.format(date) : '—',
-                timestamp: date ? full.format(date) : labels.missing,
+                scheduleLabel: date ? full.format(date) : labels.missing,
                 countdown: date ? countdown(date - now) : ''
             };
             if (!search.trim() && !category && !tag && !from && !to && !next && date > now) next = post;
