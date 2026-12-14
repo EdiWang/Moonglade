@@ -25,11 +25,11 @@ public class ActivityLogControllerTests
     private readonly RecordingCommandMediator _commandMediator = new();
 
     [Fact]
-    public async Task GetEventTypes_ReturnsOkWithEventTypes()
+    public void GetEventTypes_ReturnsOkWithEventTypes()
     {
         var controller = CreateController();
 
-        var result = await controller.GetEventTypes();
+        var result = controller.GetEventTypes();
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         var groups = Assert.IsType<List<ActivityEventGroup>>(okResult.Value);

@@ -286,6 +286,60 @@ public class CollaboratorAccessHttpTests
         Assert.Equal(2, (await fixture.Store.ReadLogsAsync(ct)).Count);
     }
 
+    [Fact]
+    public async Task Collaborator_BlankReply_ReturnsValidationProblem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            configureServices: services =>
+            {
+                services.AddSingleton(Mock.Of<IModeratorService>());
+                services.AddSingleton<CommentSubmissionGuard>();
+            },
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        using var response = await client.PostAsJsonAsync($"/api/comment/{Id}/reply", " ", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+        Assert.NotEmpty(problem!.Errors[string.Empty]);
+    }
+
+    [Theory]
+    [InlineData("/post", "/post")]
+    [InlineData("https://example.test/", "/")]
+    public async Task Anonymous_SetLanguage_SetsCultureCookieAndRedirectsLocally(string returnUrl, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(LanguageController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        using var form = new FormUrlEncodedContent([new("culture", " en-GB "), new("returnUrl", returnUrl)]);
+        using var response = await client.PostAsync("/api/language/set", form, ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Location?.OriginalString);
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains(".AspNetCore.Culture=c=en-GB|uic=en-GB", Uri.UnescapeDataString(cookie));
+    }
+
+    [Theory]
+    [InlineData(" ", "Culture parameter is required")]
+    [InlineData("!", "Invalid culture format")]
+    public async Task Anonymous_InvalidCulture_ReturnsBadRequestWithoutCookie(string culture, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(LanguageController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        using var form = new FormUrlEncodedContent([new("culture", culture), new("returnUrl", "/")]);
+        using var response = await client.PostAsync("/api/language/set", form, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(expected, await response.Content.ReadAsStringAsync(ct));
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
     private static async Task<HttpClient> CreateClientAsync(ActivityLogHttpFixture fixture, string? user, CancellationToken ct)
     {
         var client = fixture.App.GetTestClient();

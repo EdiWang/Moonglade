@@ -201,11 +201,6 @@ public class CommentController(
         [FromQuery] Guid? replyId = null)
     {
         var settings = blogConfig.Capture();
-        if (string.IsNullOrWhiteSpace(replyContent))
-        {
-            return BadRequest("Reply content cannot be empty.");
-        }
-
         if (!settings.CommentSettings.EnableComments)
             return Forbid();
 

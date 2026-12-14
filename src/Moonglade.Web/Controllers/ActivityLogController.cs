@@ -11,7 +11,6 @@ using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
 public class ActivityLogController(
     IQueryMediator queryMediator,
@@ -20,7 +19,7 @@ public class ActivityLogController(
     IStringLocalizer<Program> localizer) : BlogControllerBase(commandMediator, logger)
 {
     [HttpGet("eventtypes")]
-    public Task<IActionResult> GetEventTypes()
+    public IActionResult GetEventTypes()
     {
         var groups = ActivityEvents.All
             .OrderBy(definition => definition.Group, StringComparer.Ordinal)
@@ -30,7 +29,7 @@ public class ActivityLogController(
                 localizer[group.Key].Value,
                 group.Select(definition => new ActivityEventOption(definition.Key, localizer[definition.Label].Value)).ToList()))
             .ToList();
-        return Task.FromResult<IActionResult>(Ok(groups));
+        return Ok(groups);
     }
 
     [HttpGet("list")]

@@ -21,27 +21,16 @@ public class SettingsController(
         IOwnerProfileReader ownerProfiles) : BlogControllerBase(commandMediator, logger)
 {
     [HttpPost("general")]
-    public async Task<IActionResult> General(GeneralSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> General(GeneralSettings model) => UpdateSettingsAsync(model);
+
     [HttpPost("content")]
-    public async Task<IActionResult> Content(ContentSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Content(ContentSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("comment")]
-    public async Task<IActionResult> Comment(CommentSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Comment(CommentSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("notification")]
-    public async Task<IActionResult> Notification(NotificationSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Notification(NotificationSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("email/test")]
     public async Task<IActionResult> TestEmail()
@@ -88,34 +77,19 @@ public class SettingsController(
     }
 
     [HttpPost("seo")]
-    public async Task<IActionResult> Seo(SEOSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Seo(SEOSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("subscription")]
-    public async Task<IActionResult> Subscription(FeedSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Subscription(FeedSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("watermark")]
-    public async Task<IActionResult> Image(ImageSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Image(ImageSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("advanced")]
-    public async Task<IActionResult> Advanced(AdvancedSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Advanced(AdvancedSettings model) => UpdateSettingsAsync(model);
 
     [HttpPost("appearance")]
-    public async Task<IActionResult> Appearance(AppearanceSettings model)
-    {
-        return await UpdateSettingsAsync(model);
-    }
+    public Task<IActionResult> Appearance(AppearanceSettings model) => UpdateSettingsAsync(model);
 
     [HttpPatch("{group}")]
     public async Task<IActionResult> Patch(string group, JsonElement fields)

@@ -570,18 +570,6 @@ public class CommentControllerTests
     }
 
     [Fact]
-    public async Task Reply_WhenReplyContentIsEmpty_ReturnsBadRequest()
-    {
-        var controller = CreateController();
-
-        var result = await controller.Reply(Guid.NewGuid(), " ");
-
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        Assert.Equal("Reply content cannot be empty.", badRequestResult.Value);
-        Assert.Empty(_commandMediator.Commands);
-    }
-
-    [Fact]
     public async Task Reply_WhenCommentsDisabled_ReturnsForbid()
     {
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { EnableComments = false } });
