@@ -37,7 +37,7 @@ public partial class ScheduledPublishServiceTests
                     Author = "Worker author",
                     ContentType = "html",
                     ContentLanguageCode = "en-us",
-                    PostStatus = PostStatus.Scheduled,
+                    PostStatus = PostStatus.Draft,
                     ScheduledPublishTimeUtc = cutoff.UtcDateTime,
                     CreateTimeUtc = cutoff.UtcDateTime.AddDays(-1),
                     LastModifiedUtc = cutoff.UtcDateTime.AddDays(-1)

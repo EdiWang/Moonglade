@@ -25,7 +25,6 @@ public class UpdatePostCommandTests
         var postId = Guid.NewGuid();
         var originalPubDate = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         var existingPost = CreatePostEntity(postId, PostStatus.Published, "old-slug", originalPubDate);
-        existingPost.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -37,25 +36,27 @@ public class UpdatePostCommandTests
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(originalPubDate, post.PubDateUtc);
+        Assert.Equal(PostStatus.Published, post.PostStatus);
         Assert.Equal(originalPubDate, result.PubDateUtc);
         Assert.Equal("2024/1/2/new-slug", post.RouteLink);
         Assert.Null(post.ScheduledPublishTimeUtc);
     }
 
     [Theory]
-    [InlineData(PostStatus.Draft)]
-    [InlineData(PostStatus.Scheduled)]
-    public async Task HandleAsync_UnpublishedToPublished_SetsPublishDateAndClearsSchedule(PostStatus previousStatus)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_UnpublishedToPublished_SetsPublishDateAndClearsSchedule(bool scheduled)
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        var existingPost = CreatePostEntity(postId, previousStatus, "unpublished-post");
-        existingPost.ScheduledPublishTimeUtc = previousStatus == PostStatus.Scheduled ? DateTime.UtcNow.AddDays(1) : null;
+        var existingPost = CreatePostEntity(postId, PostStatus.Draft, "unpublished-post");
+        existingPost.ScheduledPublishTimeUtc = scheduled ? DateTime.UtcNow.AddDays(1) : null;
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = CreateHandler(db);
-        var model = CreatePostEditModel(PostStatus.Published);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Publish;
         var before = DateTime.UtcNow;
 
         var result = await handler.HandleAsync(new UpdatePostCommand(postId, model)
@@ -75,49 +76,95 @@ public class UpdatePostCommandTests
     }
 
     [Theory]
-    [InlineData(PostStatus.Published)]
-    [InlineData(PostStatus.Scheduled)]
-    public async Task HandleAsync_ToDraft_ClearsPublishScheduleAndRouteLink(PostStatus previousStatus)
+    [InlineData(PostSaveAction.Schedule)]
+    [InlineData(PostSaveAction.Publish)]
+    public async Task HandleAsync_PublishedPost_RejectsDraftOnlyActions(PostSaveAction action)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var date = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "original", date);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var model = CreatePostEditModel(PostStatus.Published);
+        model.Action = action;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        await Assert.ThrowsAsync<PostChangedException>(() => CreateHandler(db).HandleAsync(
+            new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct));
+        await db.Entry(post).ReloadAsync(ct);
+        Assert.Equal(PostStatus.Published, post.PostStatus);
+        Assert.Equal(date, post.PubDateUtc);
+        Assert.Equal("2024/1/2/original", post.RouteLink);
+        Assert.Null(post.ScheduledPublishTimeUtc);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SaveScheduledDraft_PreservesScheduleAndRejectsPastReschedule()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original");
+        var due = DateTime.UtcNow.AddDays(1);
+        post.ScheduledPublishTimeUtc = due;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = CreateHandler(db);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        await handler.HandleAsync(new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct);
+        await db.Entry(post).ReloadAsync(ct);
+        Assert.Equal("test-post", post.Slug);
+        Assert.Equal(due, post.ScheduledPublishTimeUtc);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(-1);
+        await Assert.ThrowsAsync<InvalidScheduleTimeException>(() => handler.HandleAsync(
+            new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct));
+        await db.Entry(post).ReloadAsync(ct);
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
+        Assert.Equal(due, post.ScheduledPublishTimeUtc);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Published, PostStatus.Draft)]
+    [InlineData(PostStatus.Draft, PostStatus.Published)]
+    public async Task HandleAsync_StatusMismatch_RejectsOrdinarySave(PostStatus previousStatus, PostStatus requested)
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
         var existingPost = CreatePostEntity(postId, previousStatus, "test-post",
             previousStatus == PostStatus.Published ? DateTime.UtcNow.AddDays(-1) : null);
-        existingPost.ScheduledPublishTimeUtc = previousStatus == PostStatus.Scheduled ? DateTime.UtcNow.AddDays(1) : null;
+        var originalDate = existingPost.PubDateUtc;
+        var originalRoute = existingPost.RouteLink;
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = CreateHandler(db);
 
-        var result = await handler.HandleAsync(new UpdatePostCommand(postId, CreatePostEditModel(PostStatus.Draft))
+        var ct = TestContext.Current.CancellationToken;
+        await Assert.ThrowsAsync<PostChangedException>(() => handler.HandleAsync(new UpdatePostCommand(postId, CreatePostEditModel(requested))
         {
             ExpectedModifiedUtc = existingPost.LastModifiedUtc
-        }, TestContext.Current.CancellationToken);
-
-        var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
-        Assert.Equal(PostStatus.Draft, post.PostStatus);
-        Assert.Null(post.PubDateUtc);
-        Assert.Null(post.ScheduledPublishTimeUtc);
-        Assert.Null(post.RouteLink);
-        Assert.Null(result.RouteLink);
+        }, ct));
+        await db.Entry(existingPost).ReloadAsync(ct);
+        Assert.Equal(previousStatus, existingPost.PostStatus);
+        Assert.Equal(originalDate, existingPost.PubDateUtc);
+        Assert.Equal(originalRoute, existingPost.RouteLink);
     }
 
     [Theory]
-    [InlineData(PostStatus.Draft)]
-    [InlineData(PostStatus.Scheduled)]
-    [InlineData(PostStatus.Published)]
-    public async Task HandleAsync_ToScheduled_SetsScheduledTimeAndClearsPublishedRoute(PostStatus previousStatus)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_ToScheduled_SetsDraftSchedule(bool alreadyScheduled)
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        var existingPost = CreatePostEntity(postId, previousStatus, "test-post",
-            previousStatus == PostStatus.Published ? DateTime.UtcNow.AddDays(-1) : null);
-        existingPost.ScheduledPublishTimeUtc = previousStatus == PostStatus.Scheduled ? DateTime.UtcNow.AddHours(1) : null;
+        var existingPost = CreatePostEntity(postId, PostStatus.Draft, "test-post");
+        existingPost.ScheduledPublishTimeUtc = alreadyScheduled ? DateTime.UtcNow.AddHours(1) : null;
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var scheduledTime = DateTime.UtcNow.AddDays(1);
-        var model = CreatePostEditModel(PostStatus.Scheduled);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
         model.ScheduledPublishTimeUtc = scheduledTime;
         var handler = CreateHandler(db);
 
@@ -127,7 +174,7 @@ public class UpdatePostCommandTests
         }, TestContext.Current.CancellationToken);
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
-        Assert.Equal(PostStatus.Scheduled, post.PostStatus);
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
         Assert.Null(post.PubDateUtc);
         Assert.Equal(scheduledTime, post.ScheduledPublishTimeUtc);
         Assert.Null(post.RouteLink);
@@ -135,24 +182,33 @@ public class UpdatePostCommandTests
     }
 
     [Theory]
-    [InlineData(PostStatus.Scheduled, PostStatus.Draft)]
-    [InlineData(PostStatus.Draft, PostStatus.Scheduled)]
-    public async Task HandleAsync_StaleScheduleChange_RejectsUpdate(PostStatus current, PostStatus requested)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HandleAsync_StaleScheduleChange_RejectsUpdate(bool alreadyScheduled)
     {
         using var db = CreateDbContext();
         var ct = TestContext.Current.CancellationToken;
-        var post = CreatePostEntity(Guid.NewGuid(), current, "original");
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original");
+        var model = CreatePostEditModel(PostStatus.Draft);
+        if (alreadyScheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        else
+        {
+            model.Action = PostSaveAction.Schedule;
+            model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(2);
+        }
+        var originalSchedule = post.ScheduledPublishTimeUtc;
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
 
-        var command = new UpdatePostCommand(post.Id, CreatePostEditModel(requested))
+        var command = new UpdatePostCommand(post.Id, model)
         {
             ExpectedModifiedUtc = post.LastModifiedUtc?.AddMinutes(-1)
         };
         await Assert.ThrowsAsync<PostChangedException>(() => CreateHandler(db).HandleAsync(command, ct));
 
         await db.Entry(post).ReloadAsync(ct);
-        Assert.Equal(current, post.PostStatus);
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
+        Assert.Equal(originalSchedule, post.ScheduledPublishTimeUtc);
         Assert.Equal("original", post.Slug);
     }
 
@@ -270,8 +326,9 @@ public class UpdatePostCommandTests
     }
 
     [Theory]
-    [InlineData(PostStatus.Default)]
-    [InlineData(PostStatus.Deleted)]
+    [InlineData((PostStatus)0)]
+    [InlineData((PostStatus)2)]
+    [InlineData((PostStatus)4)]
     [InlineData((PostStatus)99)]
     public async Task HandleAsync_InvalidWriteStatus_DoesNotPersistChanges(PostStatus status)
     {
@@ -306,7 +363,8 @@ public class UpdatePostCommandTests
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
 
-        var model = CreatePostEditModel(PostStatus.Published);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Publish;
         model.Slug = "test-post";
         var result = await CreateHandler(db).HandleAsync(new UpdatePostCommand(draft.Id, model), ct);
 

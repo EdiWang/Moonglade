@@ -31,7 +31,7 @@ public class DashboardQueryTests
             CreatePost(PostStatus.Published),
             CreatePost(PostStatus.Published),
             CreatePost(PostStatus.Draft),
-            CreatePost(PostStatus.Scheduled),
+            CreatePost(PostStatus.Draft),
             CreatePost(PostStatus.Published, isDeleted: true));
 
         db.Category.AddRange(
@@ -50,8 +50,8 @@ public class DashboardQueryTests
         Assert.Equal(15, stats.Reading.ThisMonth);
         Assert.Equal(26, stats.Reading.ThisYear);
         Assert.Equal(2, stats.PublishedPostCount);
-        Assert.Equal(1, stats.DraftPostCount);
-        Assert.Equal(1, stats.ScheduledPostCount);
+        Assert.Equal(2, stats.DraftPostCount);
+        Assert.Equal(0, stats.ScheduledPostCount);
         Assert.Null(stats.NextScheduledPost);
         Assert.Equal(2, stats.CategoryCount);
         Assert.Equal(1, stats.TagCount);
@@ -69,21 +69,22 @@ public class DashboardQueryTests
         await db.Database.EnsureCreatedAsync(ct);
         var now = new DateTime(2026, 1, 31, 23, 30, 0, DateTimeKind.Utc);
         var due = now.AddDays(dayOffset);
-        var first = CreatePost(PostStatus.Scheduled, Guid.Parse("00000000-0000-0000-0000-000000000001"), "First");
-        var tied = CreatePost(PostStatus.Scheduled, Guid.Parse("00000000-0000-0000-0000-000000000002"), "Tied");
-        var later = CreatePost(PostStatus.Scheduled);
-        var deleted = CreatePost(PostStatus.Scheduled, isDeleted: true);
+        var first = CreatePost(PostStatus.Draft, Guid.Parse("00000000-0000-0000-0000-000000000001"), "First");
+        var tied = CreatePost(PostStatus.Draft, Guid.Parse("00000000-0000-0000-0000-000000000002"), "Tied");
+        var later = CreatePost(PostStatus.Draft);
+        var deleted = CreatePost(PostStatus.Draft, isDeleted: true);
         var draft = CreatePost(PostStatus.Draft);
-        deleted.ScheduledPublishTimeUtc = draft.ScheduledPublishTimeUtc = due.AddDays(-1);
+        deleted.ScheduledPublishTimeUtc = due.AddDays(-1);
         first.ScheduledPublishTimeUtc = tied.ScheduledPublishTimeUtc = due;
         later.ScheduledPublishTimeUtc = due.AddDays(2);
-        db.Post.AddRange(later, deleted, draft, CreatePost(PostStatus.Scheduled), tied, first);
+        db.Post.AddRange(later, deleted, draft, CreatePost(PostStatus.Draft), tied, first);
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
 
         var stats = await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(now), ct);
 
-        Assert.Equal(4, stats.ScheduledPostCount);
+        Assert.Equal(5, stats.DraftPostCount);
+        Assert.Equal(3, stats.ScheduledPostCount);
         Assert.Equal(new DashboardScheduledPost("First", due), stats.NextScheduledPost);
         Assert.Equal(DateTimeKind.Utc, stats.NextScheduledPost.PublishTimeUtc.Kind);
         Assert.Empty(db.ChangeTracker.Entries());
@@ -136,7 +137,7 @@ public class DashboardQueryTests
         var posts = Enumerable.Range(0, 6).Select(_ => CreatePost(PostStatus.Published, pubDateUtc: date)).ToArray();
         db.Post.AddRange(drafts.OrderByDescending(p => p.Id));
         db.Post.AddRange(posts.OrderByDescending(p => p.Id));
-        db.Post.Add(CreatePost(PostStatus.Scheduled));
+        drafts.MinBy(p => p.Id)!.ScheduledPublishTimeUtc = date.AddDays(1);
         await db.SaveChangesAsync(ct);
 
         var stats = await new GetDashboardStatsQueryHandler(db).HandleAsync(new GetDashboardStatsQuery(date), ct);
@@ -380,9 +381,10 @@ public class DashboardQueryTests
         Assert.Equal(initial.Popular.ToArray(), updated.Popular);
         Assert.Equal(initial.Outdated.ToArray(), updated.Outdated);
 
-        foreach (var status in new[] { PostStatus.Draft, PostStatus.Scheduled })
+        foreach (var scheduled in new[] { false, true })
         {
-            var hidden = CreatePost(status);
+            var hidden = CreatePost(PostStatus.Draft);
+            if (scheduled) hidden.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
             hidden.IsOutdated = true;
             db.Post.Add(hidden);
             AddViews(hidden, 500);

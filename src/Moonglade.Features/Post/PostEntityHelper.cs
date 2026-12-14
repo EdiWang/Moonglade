@@ -25,13 +25,16 @@ internal static class PostEntityHelper
 
     public static async Task<int> SaveWithRoutesAsync(BlogDbContext db, IEnumerable<PostEntity> posts, CancellationToken ct)
     {
-        var published = posts.Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Published && p.PubDateUtc.HasValue)
-            .OrderBy(p => p.Id).ToArray();
-        if (published.Length == 0) return await db.SaveChangesAsync(ct);
+        // A scheduled republication must keep its address even when a new draft
+        // in the same batch requests the same route.
+        var routed = posts.Where(p => !p.IsDeleted && p.PubDateUtc.HasValue)
+            .OrderByDescending(p => db.Entry(p).Property(x => x.RouteLink).OriginalValue != null)
+            .ThenBy(p => p.Id).ToArray();
+        if (routed.Length == 0) return await db.SaveChangesAsync(ct);
 
         if (!db.Database.IsRelational() || db.Database.CurrentTransaction != null)
         {
-            await ResolveRoutesAsync(db, published, ct);
+            await ResolveRoutesAsync(db, routed, ct);
             return await db.SaveChangesAsync(ct);
         }
 
@@ -39,7 +42,7 @@ internal static class PostEntityHelper
         return await db.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);
-            await ResolveRoutesAsync(db, published, token);
+            await ResolveRoutesAsync(db, routed, token);
             var rows = await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, token);
             await transaction.CommitAsync(token);
             db.ChangeTracker.AcceptAllChanges();
@@ -49,13 +52,19 @@ internal static class PostEntityHelper
 
     private static async Task ResolveRoutesAsync(BlogDbContext db, PostEntity[] posts, CancellationToken ct)
     {
-        var active = db.Post.Where(p => !p.IsDeleted && p.PostStatus == PostStatus.Published && p.PubDateUtc.HasValue);
-        var slugs = posts.Select(p => p.Slug).Distinct().ToArray();
-        var existing = await active.Where(p => slugs.Contains(p.Slug))
-            .Select(p => new PublishedSlug(p.Id, p.PubDateUtc.Value, p.Slug)).ToListAsync(ct);
+        var reserved = db.Post.Where(p => p.PubDateUtc.HasValue);
+        var slugs = posts.Select(p => p.Slug.ToLowerInvariant()).Distinct().ToArray();
+        var routes = posts.Select(p => UrlHelper.GenerateRouteLink(p.PubDateUtc.Value, p.Slug)).ToArray();
+        var existing = await reserved.Where(p => (p.Slug != null && slugs.Contains(p.Slug.ToLower())) ||
+                                                 (p.RouteLink != null && routes.Contains(p.RouteLink.ToLower())))
+            .Select(p => new PublishedSlug(p.Id, p.PubDateUtc.Value, p.Slug, p.RouteLink)).ToListAsync(ct);
         var ids = posts.Select(p => p.Id).ToHashSet();
-        var occupied = existing.Where(p => !ids.Contains(p.Id))
-            .Select(p => UrlHelper.GenerateRouteLink(p.Date, p.Slug)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in existing.Where(p => !ids.Contains(p.Id)))
+        {
+            if (!string.IsNullOrWhiteSpace(row.Slug)) occupied.Add(UrlHelper.GenerateRouteLink(row.Date, row.Slug));
+            if (row.Route != null) occupied.Add(row.Route);
+        }
 
         foreach (var post in posts)
         {
@@ -69,73 +78,63 @@ internal static class PostEntityHelper
                 post.Slug = $"{prefix}-{Guid.NewGuid().ToString("N")[..8]}";
                 post.RouteLink = UrlHelper.GenerateRouteLink(date, post.Slug);
             } while (!occupied.Add(post.RouteLink) ||
-                     await active.AnyAsync(p => p.RouteLink == post.RouteLink && p.Id != post.Id, ct));
+                     await reserved.AnyAsync(p => p.RouteLink == post.RouteLink && p.Id != post.Id, ct));
         }
     }
 
-    private sealed record PublishedSlug(Guid Id, DateTime Date, string Slug);
+    private sealed record PublishedSlug(Guid Id, DateTime Date, string Slug, string Route);
 
     public static void Recycle(PostEntity post, Guid? accountId, DateTime now)
     {
-        if (post.IsDeleted) return;
+        if (post.IsDeleted) throw new PostChangedException(post.Id);
+        post.ScheduledPublishTimeUtc = null;
         post.IsDeleted = true;
-        // PostgreSQL stores microseconds. Return the same version from both providers.
+        // Use the same deletion version precision on both providers.
         post.DeletedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         post.DeletedByAccountId = accountId;
     }
 
-    public static bool Restore(PostEntity post, RestoreMode mode, DateTime now, DateTime? newTimeUtc = null)
+    public static void Restore(PostEntity post, DateTime now)
     {
-        var expired = post.PostStatus == PostStatus.Scheduled && !(post.ScheduledPublishTimeUtc > now);
-        if (mode == RestoreMode.Automatic) mode = expired ? RestoreMode.Draft : RestoreMode.Original;
-
-        switch (mode)
-        {
-            case RestoreMode.Original when !expired:
-                break;
-            case RestoreMode.Draft:
-                if (post.PostStatus != PostStatus.Draft)
-                {
-                    PostEntityHelper.SetStatus(post, PostStatus.Draft);
-                    post.LastModifiedUtc = now;
-                }
-                break;
-            case RestoreMode.Reschedule when post.PostStatus == PostStatus.Scheduled:
-                if (newTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now) return false;
-                PostEntityHelper.SetStatus(post, PostStatus.Scheduled, scheduledPublishTimeUtc: time);
-                post.LastModifiedUtc = now;
-                break;
-            case RestoreMode.Publish when expired:
-                PostEntityHelper.SetStatus(post, PostStatus.Published, now);
-                post.LastModifiedUtc = now;
-                break;
-            default:
-                throw new RecycleBinChangedException();
-        }
-
+        if (!post.IsDeleted) throw new RecycleBinChangedException();
+        post.PostStatus = PostStatus.Draft;
+        post.ScheduledPublishTimeUtc = null;
+        post.LastModifiedUtc = now;
         post.IsDeleted = false;
         post.DeletedAtUtc = null;
         post.DeletedByAccountId = null;
-        return true;
     }
 
-    public static void SetStatus(
-        PostEntity post,
-        PostStatus status,
-        DateTime? publishDateUtc = null,
-        DateTime? scheduledPublishTimeUtc = null)
+    public static void ApplySaveAction(PostEntity post, PostEditModel model, DateTime now)
     {
-        if (status is not (PostStatus.Draft or PostStatus.Scheduled or PostStatus.Published))
-        {
-            throw new ArgumentOutOfRangeException(nameof(status), status, "Invalid post write status.");
-        }
+        if (!Enum.IsDefined(model.PostStatus)) throw new ArgumentOutOfRangeException(nameof(model.PostStatus));
+        if (post.IsDeleted || model.PostStatus != post.PostStatus) throw new PostChangedException(post.Id);
 
-        post.PostStatus = status;
-        post.PubDateUtc = status == PostStatus.Published ? publishDateUtc : null;
-        post.ScheduledPublishTimeUtc = status == PostStatus.Scheduled ? scheduledPublishTimeUtc : null;
-        post.RouteLink = status == PostStatus.Published && publishDateUtc.HasValue
-            ? UrlHelper.GenerateRouteLink(publishDateUtc.Value, post.Slug)
-            : null;
+        switch (model.Action)
+        {
+            case PostSaveAction.Save:
+                break;
+            case PostSaveAction.Publish:
+                Publish(post, now);
+                break;
+            case PostSaveAction.Schedule:
+                if (post.PostStatus != PostStatus.Draft) throw new PostChangedException(post.Id);
+                if (model.ScheduledPublishTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now)
+                    throw new InvalidScheduleTimeException();
+                post.ScheduledPublishTimeUtc = time;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(model.Action));
+        }
+    }
+
+    public static void Publish(PostEntity post, DateTime now)
+    {
+        if (post.IsDeleted || post.PostStatus != PostStatus.Draft) throw new PostChangedException(post.Id);
+        post.PostStatus = PostStatus.Published;
+        post.ScheduledPublishTimeUtc = null;
+        post.PubDateUtc ??= now;
+        post.RouteLink ??= UrlHelper.GenerateRouteLink(post.PubDateUtc.Value, post.Slug);
     }
 
     public static async Task ResolveAndAssignTagsAsync(PostEntity post, string tags, BlogDbContext db, CancellationToken ct)

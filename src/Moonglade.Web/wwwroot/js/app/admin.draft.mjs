@@ -1,5 +1,5 @@
-import { offerUndo } from './admin.recyclebin.batch.mjs';
 import { Alpine } from './alpine-init.mjs';
+import { writeSchedule } from './admin.schedule.action.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
@@ -17,6 +17,7 @@ Alpine.data('draftManager', () => ({
     ...createPostPreview('/api/post/drafts/'),
     pinned: [],
     inactive: history.state?.draftInactive ?? false,
+    schedule: history.state?.draftSchedule ?? 'all',
     density: 'standard',
     previewItems: [],
     counts: {},
@@ -61,6 +62,7 @@ Alpine.data('draftManager', () => ({
         });
         this.$watch('searchText', () => this.refresh());
         this.$watch('inactive', () => this.refresh());
+        this.$watch('schedule', () => this.refresh());
         this.$watch('sort', () => this.refresh());
         this.timer = setInterval(() => this.refresh(false), 60000);
         this.loadPosts();
@@ -91,9 +93,9 @@ Alpine.data('draftManager', () => ({
     },
 
     refresh(reset = true) {
-        this.groups = draftList(this.posts, this.searchText, this.sort, new Date(), getLocalizedString('locale'), this.pinned, this.inactive);
+        this.groups = draftList(this.posts, this.searchText, this.sort, new Date(), getLocalizedString('locale'), this.pinned, this.inactive, this.schedule);
         this.previewItems = this.groups.flatMap(group => group.posts);
-        this.resume = this.inactive || this.searchText.trim() ? null : this.previewItems.find(post => post.id === this.posts[0]?.id);
+        this.resume = this.inactive || this.searchText.trim() || this.schedule !== 'all' ? null : this.previewItems.find(post => post.id === this.posts[0]?.id);
         if (this.previewPost && !this.previewItems.some(post => post.id === this.previewPost.id)) this.closePreview();
         this.$nextTick(() => {
             this.countObserver.disconnect();
@@ -102,7 +104,7 @@ Alpine.data('draftManager', () => ({
             });
         });
         if (reset) {
-            history.replaceState({ ...history.state, draftSearch: this.searchText, draftSort: this.sort, draftInactive: this.inactive, scrollTop: 0 }, '');
+            history.replaceState({ ...history.state, draftSearch: this.searchText, draftSort: this.sort, draftInactive: this.inactive, draftSchedule: this.schedule, scrollTop: 0 }, '');
             document.querySelector('.admin-main-body').scrollTop = 0;
         }
     },
@@ -168,26 +170,31 @@ Alpine.data('draftManager', () => ({
 
     label: getLocalizedString,
 
-    recycle(post) {
+    confirmAction(post, action) {
+        const publish = action === 'publish';
+        if (publish && !post.scheduled) return;
+        const title = getLocalizedString(action);
         showConfirmModal({
-            title: getLocalizedString('recycle'),
-            body: escapeHtml(getLocalizedString('confirmDelete')) + '<br><strong>' + escapeHtml(post.title) + '</strong>',
-            confirmText: getLocalizedString('recycle'),
-            confirmClass: 'btn-outline-danger',
-            confirmIcon: 'bi-trash',
+            title,
+            body: escapeHtml(getLocalizedString(publish ? 'confirmPublish' : 'confirmDelete')) + '<br><strong>' + escapeHtml(post.title) + '</strong>' +
+                (post.scheduled ? '<br>' + escapeHtml(getLocalizedString('scheduledFor').replace('{0}', post.scheduleLabel)) : ''),
+            confirmText: title,
+            confirmClass: publish ? 'btn-accent' : 'btn-outline-danger',
+            confirmIcon: publish ? 'bi-send' : 'bi-trash',
             onConfirm: async () => {
                 try {
-                    const response = await fetch2('/api/post/' + post.id + '/recycle', 'DELETE', null, { rawResponse: true });
-                    const pinned = this.pinned.includes(post.id);
-                    if (pinned) this.savePins(this.pinned.filter(id => id !== post.id));
+                    if (post.scheduled) {
+                        await writeSchedule(post, action);
+                    } else {
+                        await fetch2('/api/post/' + post.id + '/recycle', 'DELETE');
+                    }
+                    if (this.pinned.includes(post.id)) this.savePins(this.pinned.filter(id => id !== post.id));
                     this.posts = this.posts.filter(item => item.id !== post.id);
                     this.refresh(false);
-                    offerUndo(response, [post.id], changed => {
-                        if (changed && pinned && !this.pinned.includes(post.id)) this.savePins([...this.pinned, post.id]);
-                        return this.loadPosts();
-                    });
+                    success(getLocalizedString(publish ? 'postPublished' : 'postDeleted'));
                 } catch (err) {
-                    error(err);
+                    if (err.status === 409) await this.loadPosts();
+                    error(err.message || String(err));
                 } finally {
                     hideConfirmModal();
                 }

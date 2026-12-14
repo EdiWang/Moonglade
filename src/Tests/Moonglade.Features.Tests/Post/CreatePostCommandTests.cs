@@ -10,6 +10,29 @@ namespace Moonglade.Features.Tests.Post;
 
 public class CreatePostCommandTests
 {
+    [Fact]
+    public void PostContract_UsesOnlyDraftAndPublishedAndDefaultsToSave()
+    {
+        Assert.Equal([PostStatus.Draft, PostStatus.Published], Enum.GetValues<PostStatus>());
+        Assert.Equal(1, (int)PostStatus.Draft);
+        Assert.Equal(3, (int)PostStatus.Published);
+        Assert.Equal(PostStatus.Draft, new PostEntity().PostStatus);
+        Assert.Equal(PostSaveAction.Save, new PostEditModel().Action);
+    }
+
+    [Fact]
+    public async Task HandleAsync_PastSchedule_RejectsCreation()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(-1);
+        await Assert.ThrowsAsync<InvalidScheduleTimeException>(() =>
+            CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+        Assert.Empty(await db.Post.ToListAsync(ct));
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()
@@ -60,7 +83,9 @@ public class CreatePostCommandTests
         var handler = CreateHandler(db);
         var before = DateTime.UtcNow;
 
-        var result = await handler.HandleAsync(new CreatePostCommand(CreatePostEditModel(PostStatus.Published)), TestContext.Current.CancellationToken);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Publish;
+        var result = await handler.HandleAsync(new CreatePostCommand(model), TestContext.Current.CancellationToken);
 
         var after = DateTime.UtcNow;
         var publishDate = result.PubDateUtc;
@@ -81,7 +106,8 @@ public class CreatePostCommandTests
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
         var scheduledTime = DateTime.UtcNow.AddHours(2);
-        var model = CreatePostEditModel(PostStatus.Scheduled);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
         model.ScheduledPublishTimeUtc = scheduledTime;
 
         var result = await handler.HandleAsync(new CreatePostCommand(model), TestContext.Current.CancellationToken);
@@ -90,7 +116,7 @@ public class CreatePostCommandTests
         Assert.Null(result.RouteLink);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
-        Assert.Equal(PostStatus.Scheduled, post.PostStatus);
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
         Assert.Null(post.PubDateUtc);
         Assert.Null(post.RouteLink);
         Assert.Equal(scheduledTime, post.ScheduledPublishTimeUtc);
@@ -130,17 +156,23 @@ public class CreatePostCommandTests
         Assert.True(post.ContainsAiAssistedContent);
     }
 
-    [Fact]
-    public async Task HandleAsync_PublishedSlugConflict_AppendsSuffixToSlug()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_PublishedSlugConflict_AppendsSuffixToSlug(bool recycled)
     {
         using var db = CreateDbContext();
         var existingPublishDate = DateTime.UtcNow;
-        db.Post.Add(CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "test-post", existingPublishDate));
+        var owner = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "test-post", existingPublishDate);
+        owner.IsDeleted = recycled;
+        db.Post.Add(owner);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = CreateHandler(db);
 
-        var result = await handler.HandleAsync(new CreatePostCommand(CreatePostEditModel(PostStatus.Published)), TestContext.Current.CancellationToken);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Publish;
+        var result = await handler.HandleAsync(new CreatePostCommand(model), TestContext.Current.CancellationToken);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
         Assert.StartsWith("test-post-", post.Slug);
@@ -216,8 +248,9 @@ public class CreatePostCommandTests
     }
 
     [Theory]
-    [InlineData(PostStatus.Default)]
-    [InlineData(PostStatus.Deleted)]
+    [InlineData((PostStatus)0)]
+    [InlineData((PostStatus)2)]
+    [InlineData((PostStatus)4)]
     [InlineData((PostStatus)99)]
     public async Task HandleAsync_InvalidWriteStatus_DoesNotCreatePost(PostStatus status)
     {
@@ -228,6 +261,16 @@ public class CreatePostCommandTests
             handler.HandleAsync(new CreatePostCommand(CreatePostEditModel(status)), TestContext.Current.CancellationToken));
 
         Assert.Empty(await db.Post.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task HandleAsync_PublishedCurrentStatus_RejectsCreation()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Published);
+        await Assert.ThrowsAsync<PostChangedException>(() => CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+        Assert.Empty(await db.Post.ToListAsync(ct));
     }
 
     private static CreatePostCommandHandler CreateHandler(BlogDbContext db)

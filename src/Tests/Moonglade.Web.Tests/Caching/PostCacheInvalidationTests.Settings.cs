@@ -95,7 +95,7 @@ public partial class PostCacheInvalidationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
             var post = await db.Post.SingleAsync(ct);
-            post.PostStatus = PostStatus.Scheduled;
+            post.PostStatus = PostStatus.Draft;
             post.PubDateUtc = null;
             post.RouteLink = null;
             post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);

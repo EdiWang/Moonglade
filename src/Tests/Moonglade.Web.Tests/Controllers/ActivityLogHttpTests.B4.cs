@@ -26,7 +26,7 @@ namespace Moonglade.Web.Tests.Controllers;
 public partial class ActivityLogHttpTests
 {
     [Fact]
-    public async Task BulkRecycleBin_UndoUsesExactDeletionAndLogsOnlyChangedPosts()
+    public async Task BulkRecycleBin_RestoresUnscheduledDraftAndLogsOnlyChangedPosts()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
@@ -42,23 +42,28 @@ public partial class ActivityLogHttpTests
         using var recycle = await client.PutAsJsonAsync($"/api/schedule/{post.Id}/recycle",
             new ScheduleChangeRequest(post.ScheduledPublishTimeUtc, post.LastModifiedUtc), ct);
         recycle.EnsureSuccessStatusCode();
-        var stamp = DateTimeOffset.Parse(recycle.Headers.GetValues("X-Deleted-At-Utc").Single(), CultureInfo.InvariantCulture);
-        var item = new RecycledPostItem(post.Id, stamp);
+        var deleted = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.True(deleted.IsDeleted);
+        Assert.Null(deleted.ScheduledPublishTimeUtc);
+        Assert.NotNull(deleted.DeletedAtUtc);
+        var item = new RecycledPostItem(post.Id, deleted.DeletedAtUtc);
         const string restore = "/api/post/recyclebin/restore";
         using var invalid = await client.PostAsJsonAsync(restore, new[] { item, item }, ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        var wake = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>().GetWakeToken();
-        using var undo = await client.PostAsJsonAsync(restore, new[] { item, new RecycledPostItem(Guid.NewGuid(), null) }, ct);
-        undo.EnsureSuccessStatusCode();
-        var result = await undo.Content.ReadFromJsonAsync<BulkRecycleBinResult>(ct);
+        using var response = await client.PostAsJsonAsync(restore, new[] { item, new RecycledPostItem(Guid.NewGuid(), null) }, ct);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<BulkRecycleBinResult>(ct);
         Assert.Equal(post.Id, Assert.Single(result!.ChangedIds));
         Assert.Equal(1, result.Skipped);
-        Assert.True(wake.IsCancellationRequested);
+        var restored = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.False(restored.IsDeleted);
+        Assert.Equal(PostStatus.Draft, restored.PostStatus);
+        Assert.Null(restored.ScheduledPublishTimeUtc);
         using var again = await client.DeleteAsync($"/api/post/{post.Id}/recycle", ct);
         again.EnsureSuccessStatusCode();
         using var stale = await client.PostAsJsonAsync(restore, new[] { item }, ct);
         Assert.Equal(1, (await stale.Content.ReadFromJsonAsync<BulkRecycleBinResult>(ct))!.Skipped);
-        var next = DateTimeOffset.Parse(again.Headers.GetValues("X-Deleted-At-Utc").Single(), CultureInfo.InvariantCulture);
+        var next = (await db.Post.AsNoTracking().SingleAsync(ct)).DeletedAtUtc;
         using var destroy = await client.PostAsJsonAsync("/api/post/recyclebin/destroy",
             new[] { item with { DeletedAtUtc = next } }, ct);
         destroy.EnsureSuccessStatusCode();
@@ -108,7 +113,7 @@ public partial class ActivityLogHttpTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.True(wake.IsCancellationRequested);
         var saved = await db.Post.AsNoTracking().SingleAsync(ct);
-        Assert.Equal(PostStatus.Scheduled, saved.PostStatus);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
         Assert.Equal(DateTime.SpecifyKind(target.AddHours(-8), DateTimeKind.Utc), saved.ScheduledPublishTimeUtc);
         Assert.NotEqual(post.LastModifiedUtc, saved.LastModifiedUtc);
         Assert.Equal(post.PostContent, saved.PostContent);
@@ -127,7 +132,8 @@ public partial class ActivityLogHttpTests
             EditorContent = "Stale",
             ContentType = post.ContentType,
             LanguageCode = "en-us",
-            PostStatus = PostStatus.Scheduled,
+            PostStatus = PostStatus.Draft,
+            Action = PostSaveAction.Schedule,
             LastModifiedUtc = post.LastModifiedUtc,
             ScheduledPublishLocalTime = target.AddDays(1),
             ClientTimeZoneId = "UTC"
@@ -136,6 +142,32 @@ public partial class ActivityLogHttpTests
         Assert.Equal(HttpStatusCode.Conflict, editor.StatusCode);
         Assert.Equal(saved.ScheduledPublishTimeUtc, (await db.Post.AsNoTracking().SingleAsync(ct)).ScheduledPublishTimeUtc);
         Assert.Equal("post.updated", Assert.Single(await fixture.Store.ReadLogsAsync(ct)).EventKey);
+    }
+
+    [Fact]
+    public async Task CreateOrEdit_PastSchedule_ReturnsBadRequestWithoutPublishing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, additionalControllers: [typeof(PostController)]);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var request = new PostEditRequest
+        {
+            Title = "Past schedule", Slug = "past-schedule", Abstract = "Abstract",
+            EditorContent = "Content", ContentType = "html", LanguageCode = "en-us",
+            PostStatus = PostStatus.Draft, Action = PostSaveAction.Schedule,
+            ScheduledPublishLocalTime = new DateTime(2020, 1, 2, 12, 0, 0), ClientTimeZoneId = "UTC"
+        };
+        using var response = await client.PostAsJsonAsync("/api/post/createoredit", request, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        Assert.Equal(400, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.False(problem.RootElement.TryGetProperty("errors", out _));
+        Assert.False(await db.Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Fact]
@@ -164,18 +196,21 @@ public partial class ActivityLogHttpTests
         using var visible = await client.PostAsync(preview, null, ct);
         visible.EnsureSuccessStatusCode();
         Assert.True(visible.Headers.CacheControl?.NoStore);
-        using var stale = await client.PostAsJsonAsync(url + "/restore", new RestorePostRequest(RestoreMode.Draft, null), ct);
+        Assert.Null(saved.ScheduledPublishTimeUtc);
+        using var stale = await client.PostAsJsonAsync(url + "/restore", new RestorePostRequest(null), ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        using var invalid = await client.PostAsJsonAsync(url + "/restore",
-            new RestorePostRequest(RestoreMode.Reschedule, saved.DeletedAtUtc, DateTime.UtcNow.AddHours(-1), "UTC"), ct);
+        using var invalid = await client.PostAsJsonAsync(url + "/restore", new Dictionary<string, string>(), ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var missing = await client.PostAsJsonAsync<RestorePostRequest?>(url + "/restore", null, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         using var valid = await client.PostAsJsonAsync(url + "/restore",
-            new RestorePostRequest(RestoreMode.Reschedule, saved.DeletedAtUtc, DateTime.UtcNow.AddDays(1), "UTC"), ct);
+            new RestorePostRequest(saved.DeletedAtUtc), ct);
         Assert.Equal(HttpStatusCode.NoContent, valid.StatusCode);
         saved = await db.Post.AsNoTracking().SingleAsync(ct);
         Assert.Null(saved.DeletedAtUtc);
         Assert.Null(saved.DeletedByAccountId);
-        Assert.True(saved.ScheduledPublishTimeUtc > DateTime.UtcNow);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Null(saved.ScheduledPublishTimeUtc);
     }
 
     [Fact]
@@ -210,7 +245,7 @@ public partial class ActivityLogHttpTests
         Assert.Equal(2, await db.Post.CountAsync(p => p.IsDeleted, ct));
         Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
 
-        using var restore = await client.PostAsync($"/api/post/{first.Id}/restore", null, ct);
+        using var restore = await client.PostAsJsonAsync($"/api/post/{first.Id}/restore", new RestorePostRequest(null), ct);
         Assert.Equal(HttpStatusCode.NoContent, restore.StatusCode);
         using var destroy = await client.DeleteAsync($"/api/post/{first.Id}/destroy", ct);
         Assert.Equal(HttpStatusCode.Conflict, destroy.StatusCode);
@@ -221,15 +256,16 @@ public partial class ActivityLogHttpTests
         var saved = await db.Post.AsNoTracking().SingleAsync(ct);
         Assert.Equal(first.Id, saved.Id);
         Assert.False(saved.IsDeleted);
-        Assert.Equal(PostStatus.Scheduled, saved.PostStatus);
-        Assert.Equal(first.ScheduledPublishTimeUtc, saved.ScheduledPublishTimeUtc);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Null(saved.ScheduledPublishTimeUtc);
         Assert.Equal(2, (await fixture.Store.ReadLogsAsync(ct)).Count());
     }
 
     [Theory]
     [InlineData("PUT", "/api/schedule/{0}/reschedule")]
-    [InlineData("PUT", "/api/schedule/cancel/{0}")]
-    [InlineData("PUT", "/api/schedule/postpone/{0}?hours=2")]
+    [InlineData("PUT", "/api/schedule/{0}/cancel")]
+    [InlineData("PUT", "/api/schedule/{0}/publish")]
+    [InlineData("PUT", "/api/schedule/{0}/recycle")]
     [InlineData("PUT", "/api/post/{0}/publish")]
     [InlineData("PUT", "/api/post/{0}/unpublish")]
     [InlineData("DELETE", "/api/post/{0}/recycle")]
@@ -246,11 +282,25 @@ public partial class ActivityLogHttpTests
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var post = B4HttpPost("Scheduled article", "scheduled-article", DateTime.UtcNow.AddMinutes(-1));
         post.IsDeleted = recycled;
+        var manual = route is "/api/post/{0}/publish" or "/api/post/{0}/unpublish";
+        if (manual || recycled) post.ScheduledPublishTimeUtc = null;
+        if (route == "/api/post/{0}/unpublish")
+        {
+            post.PostStatus = PostStatus.Published;
+            post.PubDateUtc = DateTime.UtcNow.AddDays(-1);
+        }
+        var initialStatus = post.PostStatus;
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
         intercept.CommitCompetingWrite = async token =>
         {
-            if (recycled)
+            if (manual)
+            {
+                post.Title = "Winning edit";
+                post.LastModifiedUtc = post.LastModifiedUtc?.AddMinutes(1);
+                await db.SaveChangesAsync(token);
+            }
+            else if (recycled)
             {
                 post.IsDeleted = false;
                 await db.SaveChangesAsync(token);
@@ -266,9 +316,10 @@ public partial class ActivityLogHttpTests
         client.DefaultRequestHeaders.Add("X-B1-User", "admin");
         await AddPageToken(client, ct);
         using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(CultureInfo.InvariantCulture, route, post.Id));
-        if (route.EndsWith("/reschedule", StringComparison.Ordinal))
+        if (route.StartsWith("/api/schedule/", StringComparison.Ordinal))
             request.Content = JsonContent.Create(new ScheduleChangeRequest(post.ScheduledPublishTimeUtc,
                 post.LastModifiedUtc, DateTime.UtcNow.AddDays(1), "UTC"));
+        if (method == "POST") request.Content = JsonContent.Create(new RestorePostRequest(post.DeletedAtUtc));
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request, ct);
 
@@ -279,9 +330,10 @@ public partial class ActivityLogHttpTests
         Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("detail").GetString()));
         var saved = await db.Post.AsNoTracking().SingleAsync(ct);
         Assert.False(saved.IsDeleted);
-        Assert.Equal(recycled ? PostStatus.Scheduled : PostStatus.Published, saved.PostStatus);
+        Assert.Equal(recycled || manual ? initialStatus : PostStatus.Published, saved.PostStatus);
+        if (manual) Assert.Equal("Winning edit", saved.Title);
         var logs = await fixture.Store.ReadLogsAsync(ct);
-        if (recycled) Assert.Empty(logs);
+        if (recycled || manual) Assert.Empty(logs);
         else Assert.Equal("post.automatically-published", Assert.Single(logs).EventKey);
     }
 
@@ -415,7 +467,7 @@ public partial class ActivityLogHttpTests
         Author = "B4 author",
         PostContent = "B4 body not audited",
         ContentAbstract = "B4 abstract not audited",
-        PostStatus = PostStatus.Scheduled,
+        PostStatus = PostStatus.Draft,
         ScheduledPublishTimeUtc = due,
         CreateTimeUtc = due.AddDays(-1),
         LastModifiedUtc = due.AddHours(-1),

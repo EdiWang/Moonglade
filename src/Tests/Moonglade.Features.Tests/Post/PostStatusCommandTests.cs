@@ -22,12 +22,12 @@ public class PostStatusCommandTests
     [Theory]
     [InlineData(ScheduleAction.Cancel, PostStatus.Draft, false)]
     [InlineData(ScheduleAction.Publish, PostStatus.Published, false)]
-    [InlineData(ScheduleAction.Recycle, PostStatus.Scheduled, true)]
+    [InlineData(ScheduleAction.Recycle, PostStatus.Draft, true)]
     public async Task ScheduleActions_RequireTheOriginalActiveSchedule(ScheduleAction action, PostStatus expected, bool deleted)
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
-        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "scheduled");
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "scheduled");
         post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
@@ -38,21 +38,39 @@ public class PostStatusCommandTests
         Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(command, ct));
         Assert.Equal(expected, post.PostStatus);
         Assert.Equal(deleted, post.IsDeleted);
+        Assert.Null(post.ScheduledPublishTimeUtc);
         Assert.Equal(action == ScheduleAction.Publish, post.PubDateUtc.HasValue);
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
     }
 
     [Theory]
-    [InlineData(PostStatus.Draft)]
-    [InlineData(PostStatus.Scheduled)]
-    [InlineData(PostStatus.Published)]
-    public async Task PublishPostCommand_SetsCurrentPublishDateAndClearsSchedule(PostStatus previousStatus)
+    [InlineData(PostStatus.Draft, true, false)]
+    [InlineData(PostStatus.Draft, false, true)]
+    [InlineData(PostStatus.Published, false, false)]
+    public async Task PublishPostCommand_RejectsIneligiblePosts(PostStatus status, bool scheduled, bool deleted)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), status, "ineligible");
+        var time = scheduled ? DateTime.UtcNow.AddDays(1) : (DateTime?)null;
+        post.ScheduledPublishTimeUtc = time;
+        post.IsDeleted = deleted;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
+        await Assert.ThrowsAsync<PostChangedException>(() => handler.HandleAsync(new PublishPostCommand(post.Id), ct));
+        await db.Entry(post).ReloadAsync(ct);
+        Assert.Equal(status, post.PostStatus);
+        Assert.Equal(time, post.ScheduledPublishTimeUtc);
+        Assert.Equal(deleted, post.IsDeleted);
+    }
+
+    [Fact]
+    public async Task PublishPostCommand_SetsCurrentPublishDateForPlainDraft()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        var post = CreatePostEntity(postId, previousStatus, "test-post",
-            previousStatus == PostStatus.Published ? DateTime.UtcNow.AddDays(-1) : null);
-        post.ScheduledPublishTimeUtc = previousStatus == PostStatus.Scheduled ? DateTime.UtcNow.AddDays(1) : null;
+        var post = CreatePostEntity(postId, PostStatus.Draft, "test-post");
         db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var handler = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
@@ -122,11 +140,12 @@ public class PostStatusCommandTests
     }
 
     [Fact]
-    public async Task UnpublishPostCommand_ClearsPublishStateAndRouteLink()
+    public async Task UnpublishPostCommand_PreservesDateAndRouteOnRepublish()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        db.Post.Add(CreatePostEntity(postId, PostStatus.Published, "published-post", DateTime.UtcNow.AddDays(-1)));
+        var published = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        db.Post.Add(CreatePostEntity(postId, PostStatus.Published, "published-post", published));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = new UnpublishPostCommandHandler(db, Mock.Of<ILogger<UnpublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
@@ -137,27 +156,35 @@ public class PostStatusCommandTests
         var after = DateTime.UtcNow;
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Draft, post.PostStatus);
-        Assert.Null(post.PubDateUtc);
+        Assert.Equal(published, post.PubDateUtc);
         Assert.Null(post.ScheduledPublishTimeUtc);
-        Assert.Null(post.RouteLink);
+        Assert.Equal("2024/1/2/published-post", post.RouteLink);
         Assert.NotNull(post.LastModifiedUtc);
         Assert.InRange(post.LastModifiedUtc.Value, before, after);
+
+        var publish = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
+        await publish.HandleAsync(new PublishPostCommand(postId), TestContext.Current.CancellationToken);
+        await db.Entry(post).ReloadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(PostStatus.Published, post.PostStatus);
+        Assert.Equal(published, post.PubDateUtc);
+        Assert.Equal("2024/1/2/published-post", post.RouteLink);
     }
 
     [Fact]
-    public async Task CancelScheduleCommand_ScheduledPost_ReturnsPostToDraft()
+    public async Task ChangeScheduleCommand_Cancel_ClearsSchedule()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        var post = CreatePostEntity(postId, PostStatus.Scheduled, "scheduled-post");
+        var post = CreatePostEntity(postId, PostStatus.Draft, "scheduled-post");
         post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddHours(1);
         db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new CancelScheduleCommandHandler(db, Mock.Of<ILogger<CancelScheduleCommandHandler>>(), Mock.Of<IEventMediator>());
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
         var before = DateTime.UtcNow;
 
-        await handler.HandleAsync(new CancelScheduleCommand(postId), TestContext.Current.CancellationToken);
+        Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(new ChangeScheduleCommand(postId,
+            ScheduleAction.Cancel, post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null), TestContext.Current.CancellationToken));
 
         var after = DateTime.UtcNow;
         var savedPost = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
@@ -170,7 +197,7 @@ public class PostStatusCommandTests
     }
 
     [Fact]
-    public async Task CancelScheduleCommand_NonScheduledPost_DoesNotModifyPost()
+    public async Task ChangeScheduleCommand_CancelPublished_DoesNotModifyPost()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
@@ -178,9 +205,10 @@ public class PostStatusCommandTests
         db.Post.Add(CreatePostEntity(postId, PostStatus.Published, "published-post", pubDate));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new CancelScheduleCommandHandler(db, Mock.Of<ILogger<CancelScheduleCommandHandler>>(), Mock.Of<IEventMediator>());
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
 
-        await handler.HandleAsync(new CancelScheduleCommand(postId), TestContext.Current.CancellationToken);
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(new ChangeScheduleCommand(postId,
+            ScheduleAction.Cancel, null, db.Post.Local.Single().LastModifiedUtc, null), TestContext.Current.CancellationToken));
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Published, post.PostStatus);
@@ -189,35 +217,39 @@ public class PostStatusCommandTests
     }
 
     [Fact]
-    public async Task PostponePostCommand_ScheduledPost_AddsHoursToScheduledTime()
+    public async Task ChangeScheduleCommand_Reschedule_RequiresDifferentFutureTime()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
         var scheduledTime = DateTime.UtcNow.AddHours(1);
-        var post = CreatePostEntity(postId, PostStatus.Scheduled, "scheduled-post");
+        var post = CreatePostEntity(postId, PostStatus.Draft, "scheduled-post");
         post.ScheduledPublishTimeUtc = scheduledTime;
         db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new PostponePostCommandHandler(db, Mock.Of<ILogger<PostponePostCommandHandler>>(), Mock.Of<IEventMediator>());
-
-        await handler.HandleAsync(new PostponePostCommand(postId, 3), TestContext.Current.CancellationToken);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var ct = TestContext.Current.CancellationToken;
+        var command = new ChangeScheduleCommand(postId, ScheduleAction.Reschedule, scheduledTime, post.LastModifiedUtc, scheduledTime);
+        Assert.Equal(ScheduleResult.Unchanged, await handler.HandleAsync(command, ct));
+        Assert.Equal(ScheduleResult.InvalidTime, await handler.HandleAsync(command with { NewTimeUtc = scheduledTime.AddDays(-1) }, ct));
+        Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(command with { NewTimeUtc = scheduledTime.AddHours(3) }, ct));
 
         var savedPost = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(scheduledTime.AddHours(3), savedPost.ScheduledPublishTimeUtc);
     }
 
     [Fact]
-    public async Task PostponePostCommand_DraftPost_DoesNotModifyPost()
+    public async Task ChangeScheduleCommand_ReschedulePlainDraft_DoesNotModifyPost()
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
         db.Post.Add(CreatePostEntity(postId, PostStatus.Draft, "draft-post"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new PostponePostCommandHandler(db, Mock.Of<ILogger<PostponePostCommandHandler>>(), Mock.Of<IEventMediator>());
-
-        await handler.HandleAsync(new PostponePostCommand(postId, 3), TestContext.Current.CancellationToken);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(new ChangeScheduleCommand(postId,
+            ScheduleAction.Reschedule, null, db.Post.Local.Single().LastModifiedUtc, DateTime.UtcNow.AddDays(1)),
+            TestContext.Current.CancellationToken));
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Null(post.ScheduledPublishTimeUtc);
@@ -268,15 +300,14 @@ public class PostStatusCommandTests
     }
 
     [Theory]
-    [InlineData(RestoreMode.Automatic, PostStatus.Draft)]
-    [InlineData(RestoreMode.Publish, PostStatus.Published)]
-    [InlineData(RestoreMode.Reschedule, PostStatus.Scheduled)]
-    public async Task RestoreExpiredSchedule_UsesExplicitModeAndClearsDeletion(RestoreMode mode, PostStatus expected)
+    [InlineData(-2)]
+    [InlineData(2)]
+    public async Task RecycleScheduledDraft_ClearsScheduleAndRequiresExactRestoreVersion(int offsetHours)
     {
         using var db = CreateDbContext();
         var ct = TestContext.Current.CancellationToken;
-        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "past");
-        post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddHours(-2);
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "past");
+        post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddHours(offsetHours);
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
         var events = Mock.Of<IEventMediator>();
@@ -286,23 +317,21 @@ public class PostStatusCommandTests
             post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null, actor), ct);
         Assert.Equal(actor, post.DeletedByAccountId);
         Assert.Equal(DateTimeKind.Utc, post.DeletedAtUtc?.Kind);
+        Assert.Null(post.ScheduledPublishTimeUtc);
         var restore = new RestorePostCommandHandler(db, Mock.Of<ILogger<RestorePostCommandHandler>>(), events, TimeProvider.System);
         await Assert.ThrowsAsync<RecycleBinChangedException>(() =>
-            restore.HandleAsync(new RestorePostCommand(post.Id, RestoreMode.Original), ct));
-        var future = DateTime.UtcNow.AddDays(1);
-        Assert.Equal(expected, await restore.HandleAsync(new RestorePostCommand(post.Id, mode, future), ct));
+            restore.HandleAsync(new RestorePostCommand(post.Id, post.DeletedAtUtc?.AddSeconds(-1)), ct));
+        Assert.Equal(PostStatus.Draft, await restore.HandleAsync(new RestorePostCommand(post.Id, post.DeletedAtUtc), ct));
         Assert.False(post.IsDeleted);
         Assert.Null(post.DeletedAtUtc);
         Assert.Null(post.DeletedByAccountId);
-        Assert.Equal(expected == PostStatus.Scheduled ? future : (DateTime?)null, post.ScheduledPublishTimeUtc);
-        Assert.Equal(expected == PostStatus.Published, post.PubDateUtc.HasValue);
-        Assert.Equal(expected == PostStatus.Published, !string.IsNullOrEmpty(post.RouteLink));
+        Assert.Null(post.ScheduledPublishTimeUtc);
+        Assert.Null(post.PubDateUtc);
+        Assert.Null(post.RouteLink);
     }
 
-    [Theory]
-    [InlineData(RestoreMode.Original)]
-    [InlineData(RestoreMode.Draft)]
-    public async Task RestorePublished_PreservesOriginalOrClearsRouteForNewDraft(RestoreMode mode)
+    [Fact]
+    public async Task RestorePublished_PreservesOriginalRouteAndDateThroughRepublish()
     {
         using var db = CreateDbContext();
         var ct = TestContext.Current.CancellationToken;
@@ -313,21 +342,19 @@ public class PostStatusCommandTests
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
         var handler = new RestorePostCommandHandler(db, Mock.Of<ILogger<RestorePostCommandHandler>>(), Mock.Of<IEventMediator>(), TimeProvider.System);
-        await handler.HandleAsync(new RestorePostCommand(post.Id, mode), ct);
-        Assert.Equal(mode == RestoreMode.Draft ? null : "original", post.RouteLink);
-        Assert.Equal(mode == RestoreMode.Draft ? (DateTime?)null : published, post.PubDateUtc);
-        if (mode == RestoreMode.Draft)
-        {
-            var publish = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
-            await publish.HandleAsync(new PublishPostCommand(post.Id), ct);
-            Assert.True(post.PubDateUtc > published);
-            Assert.NotEqual("original", post.RouteLink);
-        }
+        Assert.Equal(PostStatus.Draft, await handler.HandleAsync(new RestorePostCommand(post.Id), ct));
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
+        Assert.Equal("original", post.RouteLink);
+        Assert.Equal(published, post.PubDateUtc);
+        var publish = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
+        await publish.HandleAsync(new PublishPostCommand(post.Id), ct);
+        Assert.Equal(PostStatus.Published, post.PostStatus);
+        Assert.Equal(published, post.PubDateUtc);
+        Assert.Equal("original", post.RouteLink);
     }
 
     [Theory]
     [InlineData(RecycleBinAction.Restore)]
-    [InlineData(RecycleBinAction.RestoreDraft)]
     [InlineData(RecycleBinAction.Destroy)]
     public async Task RecycleBinSelection_SkipsChangedAndActivePosts(RecycleBinAction action)
     {
@@ -335,7 +362,7 @@ public class PostStatusCommandTests
         using var db = CreateDbContext();
         var now = DateTime.UtcNow;
         var published = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "original", now.AddDays(-2));
-        var expired = CreatePostEntity(Guid.NewGuid(), PostStatus.Scheduled, "expired");
+        var expired = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "expired");
         expired.ScheduledPublishTimeUtc = now.AddHours(-1);
         var changed = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "changed");
         var active = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "active");
@@ -362,12 +389,13 @@ public class PostStatusCommandTests
         Assert.Null(expired.DeletedAtUtc);
         Assert.Null(expired.ScheduledPublishTimeUtc);
         Assert.Equal(PostStatus.Draft, expired.PostStatus);
-        Assert.Equal(action == RecycleBinAction.Restore, published.RouteLink != null);
-        Assert.Equal(action == RecycleBinAction.Restore ? PostStatus.Published : PostStatus.Draft, published.PostStatus);
+        Assert.Equal($"{now.AddDays(-2):yyyy/M/d}/original", published.RouteLink);
+        Assert.Equal(now.AddDays(-2), published.PubDateUtc);
+        Assert.Equal(PostStatus.Draft, published.PostStatus);
     }
 
     [Fact]
-    public async Task RestorePostCommand_PublicRouteCollision_SuffixesRestoredPost()
+    public async Task PublishPostCommand_RecycledRouteCollision_SuffixesNewPublisher()
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
@@ -375,28 +403,24 @@ public class PostStatusCommandTests
         var deleted = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "shared", published);
         deleted.IsDeleted = true;
         deleted.DeletedAtUtc = published.AddMinutes(10);
-        var active = CreatePostEntity(Guid.NewGuid(), PostStatus.Published, "shared", published.AddHours(1));
+        var active = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "shared", published.AddHours(1));
+        active.RouteLink = null;
         db.Post.AddRange(deleted, active);
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
-        var handler = new RestorePostCommandHandler(db, Mock.Of<ILogger<RestorePostCommandHandler>>(),
-            Mock.Of<IEventMediator>(), TimeProvider.System);
-
-        var status = await handler.HandleAsync(new RestorePostCommand(deleted.Id, RestoreMode.Original), ct);
-
-        Assert.Equal(PostStatus.Published, status);
+        var handler = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
+        await handler.HandleAsync(new PublishPostCommand(active.Id), ct);
         var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var owner = saved[active.Id];
         Assert.False(owner.IsDeleted);
         Assert.Equal(PostStatus.Published, owner.PostStatus);
-        Assert.Equal("shared", owner.Slug);
-        Assert.Equal("2024/1/2/shared", owner.RouteLink);
-        var restored = saved[deleted.Id];
-        Assert.False(restored.IsDeleted);
-        Assert.Equal(PostStatus.Published, restored.PostStatus);
-        Assert.Equal(published, restored.PubDateUtc);
-        Assert.Matches(@"^shared-[^/\s]+$", restored.Slug);
-        Assert.Equal($"2024/1/2/{restored.Slug}", restored.RouteLink);
+        Assert.Matches(@"^shared-[^/\s]+$", owner.Slug);
+        Assert.Equal($"2024/1/2/{owner.Slug}", owner.RouteLink);
+        var reserved = saved[deleted.Id];
+        Assert.True(reserved.IsDeleted);
+        Assert.Equal(published, reserved.PubDateUtc);
+        Assert.Equal("shared", reserved.Slug);
+        Assert.Equal("2024/1/2/shared", reserved.RouteLink);
     }
 
     private static PostEntity CreatePostEntity(Guid id, PostStatus status, string slug, DateTime? pubDateUtc = null)

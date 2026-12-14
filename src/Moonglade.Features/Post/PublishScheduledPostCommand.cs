@@ -22,7 +22,8 @@ public class PublishScheduledPostCommandHandler(
         while (true)
         {
             scheduledPosts = await db.Post
-                .Where(p => p.PostStatus == PostStatus.Scheduled && !p.IsDeleted && p.ScheduledPublishTimeUtc <= dueCutoffUtc)
+                .ScheduledDrafts()
+                .Where(p => p.ScheduledPublishTimeUtc <= dueCutoffUtc)
                 .ToListAsync(ct);
 
             if (scheduledPosts.Count == 0) return 0;
@@ -30,7 +31,7 @@ public class PublishScheduledPostCommandHandler(
             publicationTime ??= timeProvider.GetUtcNow().UtcDateTime;
             foreach (var post in scheduledPosts)
             {
-                PostEntityHelper.SetStatus(post, PostStatus.Published, publicationTime);
+                PostEntityHelper.Publish(post, publicationTime.Value);
             }
 
             try

@@ -22,9 +22,6 @@
      data-no="@SharedLocalizer["No"]"
      data-selected-count="@SharedLocalizer["Selected ({0})"]"
      data-bulk-result="@SharedLocalizer["Posts changed: {0}"]"
-     data-batch-summary="@SharedLocalizer["Completed {0} · Skipped {1} · Unconfirmed {2}"]"
-     data-undo="@SharedLocalizer["Undo"]"
-     data-dismiss-undo="@SharedLocalizer["Close"]"
      data-moved-count="@SharedLocalizer["Moved to Recycle Bin: {0}"]"
      data-post-deleted="@SharedLocalizer["Post moved to recycle bin"]"
      data-recycle="@SharedLocalizer["Move to Recycle Bin"]"
@@ -214,7 +211,7 @@
         </div>
     </div>
 
-    <partial name="_PostPreviewPane" model="Moonglade.Data.PostStatus.Published" />
+    <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Published" />
 </div>
 
 <!-- Filter Offcanvas -->

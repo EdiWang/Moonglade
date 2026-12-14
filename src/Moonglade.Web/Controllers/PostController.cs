@@ -48,27 +48,35 @@ public class PostController(
     [HttpPost("{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> Preview([NotEmpty] Guid id, CancellationToken ct) =>
-        RenderPreview(id, PostStatus.Published, ct);
+        RenderPreview(id, PostListKind.Published, ct);
 
     [HttpPost("drafts/{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> DraftPreview([NotEmpty] Guid id, CancellationToken ct) =>
-        RenderPreview(id, PostStatus.Draft, ct);
+        RenderPreview(id, PostListKind.Draft, ct);
 
     [HttpPost("scheduled/{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> ScheduledPreview([NotEmpty] Guid id, CancellationToken ct) =>
-        RenderPreview(id, PostStatus.Scheduled, ct);
+        RenderPreview(id, PostListKind.Scheduled, ct);
 
     [HttpPost("recyclebin/{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> RecycleBinPreview([NotEmpty] Guid id, CancellationToken ct) =>
-        RenderPreview(id, PostStatus.Deleted, ct);
+        RenderPreview(id, PostListKind.Deleted, ct);
 
-    private async Task<IActionResult> RenderPreview(Guid id, PostStatus status, CancellationToken ct)
+    private async Task<IActionResult> RenderPreview(Guid id, PostListKind kind, CancellationToken ct)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
-        if (post == null || (status == PostStatus.Deleted ? !post.IsDeleted : post.IsDeleted || post.PostStatus != status)) return NotFound();
+        var matches = kind switch
+        {
+            PostListKind.Deleted => post is { IsDeleted: true },
+            PostListKind.Published => post is { IsDeleted: false, PostStatus: PostStatus.Published },
+            PostListKind.Draft => post is { IsDeleted: false, PostStatus: PostStatus.Draft },
+            PostListKind.Scheduled => post is { IsDeleted: false, PostStatus: PostStatus.Draft, ScheduledPublishTimeUtc: not null },
+            _ => false
+        };
+        if (!matches) return NotFound();
 
         return new ViewResult
         {
@@ -113,7 +121,6 @@ public class PostController(
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
 
-        if (result.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
         var eventKey = command.Action == BulkPostAction.Recycle ? ActivityEvents.PostDeleted : ActivityEvents.PostUpdated;
         foreach (var id in result.ChangedIds)
         {
@@ -127,7 +134,7 @@ public class PostController(
     [PostWriteConflict]
     public async Task<IActionResult> CreateOrEdit(PostEditRequest model)
     {
-        if (model.PostStatus == PostStatus.Scheduled)
+        if (model.Action == PostSaveAction.Schedule)
         {
             var resolution = ScheduledPublishTimeResolver.Resolve(
                 model.ScheduledPublishLocalTime,
@@ -158,6 +165,10 @@ public class PostController(
                 CreatePostOperationContext()), HttpContext.RequestAborted);
             return Ok(result);
         }
+        catch (InvalidScheduleTimeException)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Choose a future publish time."]);
+        }
         catch (InvalidPostTagsException)
         {
             return InvalidTags();
@@ -170,7 +181,6 @@ public class PostController(
     {
         var command = new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId);
         await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
-        if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
 
         await LogPostActivityAsync(ActivityEvents.PostDeleted, postId);
 
@@ -241,7 +251,7 @@ public class PostController(
     public async Task<IActionResult> GetPost([NotEmpty] Guid id)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), HttpContext.RequestAborted);
-        if (post == null) return NotFound();
+        if (post == null || post.IsDeleted) return NotFound();
 
         var response = new PostEditDetail
         {
@@ -279,7 +289,7 @@ public class PostController(
     [HttpGet("drafts")]
     public async Task<IActionResult> Drafts()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft), HttpContext.RequestAborted);
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), HttpContext.RequestAborted);
 
         return Ok(new
         {

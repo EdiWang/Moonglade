@@ -1713,9 +1713,6 @@
   <data name="Saving..." xml:space="preserve">
     <value>正在儲存...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>已取消定時發佈，文章已移至草稿</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>傳送</value>
   </data>
@@ -2901,7 +2898,8 @@
   <data name="Missing publish time" xml:space="preserve"><value>尚未設定發佈時間</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>延遲 24 小時</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>即將發佈</value></data>
-  <data name="Move to drafts" xml:space="preserve"><value>移至草稿</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>未排程</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>取消定時發佈</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>無法載入排程文章。</value></data>
   <data name="Refresh" xml:space="preserve"><value>重新整理</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>搜尋排程文章</value></data>
@@ -2930,10 +2928,8 @@
   <data name="Recycle Bin is empty" xml:space="preserve"><value>資源回收筒是空的</value></data>
   <data name="Search deleted posts" xml:space="preserve"><value>搜尋已刪除的文章</value></data>
   <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>資源回收筒內容已變更，請確認清單後重試。</value></data>
-  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>原訂發佈時間已過，還原後文章可能立即公開。</value></data>
   <data name="This action cannot be undone." xml:space="preserve"><value>此操作無法復原。</value></data>
-  <data name="Published posts become public again. If a URL is taken, a suffix is added." xml:space="preserve"><value>已發佈的文章將重新公開。如原網址已被佔用，系統會自動加上後綴。</value></data>
-  <data name="This post will resume its original schedule." xml:space="preserve"><value>還原後，這篇文章將依原排程發佈。</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>還原的文章會儲存為草稿，不會定時發佈。</value></data>
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>將永久刪除資源回收筒中的所有文章，包括篩選後隱藏的文章。</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>輸入 DELETE 確認</value></data>
   <data name="View published posts" xml:space="preserve"><value>查看已發佈的文章</value></data>
@@ -2943,16 +2939,13 @@
   <data name="Just now" xml:space="preserve"><value>剛剛</value></data>
   <data name="Older" xml:space="preserve"><value>更早</value></data>
   <data name="Oldest deleted first" xml:space="preserve"><value>最早刪除優先</value></data>
-  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>此草稿再次發佈時，將依新的發佈日期產生網址。</value></data>
   <data name="Recently deleted" xml:space="preserve"><value>最近刪除優先</value></data>
-  <data name="Restore as draft" xml:space="preserve"><value>還原為草稿</value></data>
   <data name="Unknown" xml:space="preserve"><value>未知</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>刪除時間未知</value></data>
   <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>成功 {0} · 已略過 {1} · 未確認 {2}</value></data>
   <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>已移至資源回收筒 {0} 篇</value></data>
   <data name="Select all results" xml:space="preserve"><value>全選篩選結果</value></data>
   <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 點選可連續選取</value></data>
-  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>未來的排程將繼續生效，排程已過或缺少發佈時間的文章將還原為草稿。</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>已變更的文章將被略過。</value></data>
   <data name="New Page" xml:space="preserve"><value>新增頁面</value></data>
   <data name="Search by title or URL" xml:space="preserve"><value>按標題或網址搜尋</value></data>

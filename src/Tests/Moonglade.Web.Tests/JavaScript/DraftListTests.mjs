@@ -9,6 +9,20 @@ function draft(id, days) {
     return { id, title: id, createTimeUtc: daysAgo(days) };
 }
 
+test('draft schedule filters include overdue and future drafts and respect pins and search', () => {
+    const posts = prepareDrafts([
+        draft('Plain', 2),
+        { ...draft('Future', 3), scheduledPublishTimeUtc: daysAgo(-1) },
+        { ...draft('Overdue', 1), scheduledPublishTimeUtc: daysAgo(1) }
+    ]);
+    const ids = (schedule, search = '') => draftList(posts, search, 'title', now, 'en-US', ['Overdue'], false, schedule)
+        .flatMap(group => group.posts.map(post => post.id));
+    assert.deepEqual(ids(), ['Overdue', 'Future', 'Plain']);
+    assert.deepEqual(ids('scheduled'), ['Overdue', 'Future']);
+    assert.deepEqual(ids('unscheduled'), ['Plain']);
+    assert.deepEqual(ids('scheduled', 'future'), ['Future']);
+});
+
 test('drafts group by local calendar day without overlapping time ranges', () => {
     const days = [0, 1, 2, 7, 8, 30, 31];
     const posts = prepareDrafts(days.map(n => draft(String(n), n)));

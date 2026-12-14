@@ -1,4 +1,3 @@
-import { offerUndo } from './admin.recyclebin.batch.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { parseUtcDate, getLocalizedString } from './utils.module.mjs';
@@ -244,15 +243,13 @@ Alpine.data('postManager', () => withPagination(20, {
         if (this.saving || !this.selected.length || (this.bulkAction !== 'Recycle' && !this.targets.length)) return;
         this.saving = true;
         try {
-            const ids = [...this.selected];
-            const response = await fetch2('/api/post/bulk', 'POST', {
-                postIds: ids,
+            const changed = await fetch2('/api/post/bulk', 'POST', {
+                postIds: [...this.selected],
                 action: this.bulkAction,
                 targetIds: this.targets.map(Number)
-            }, { rawResponse: true });
-            if (this.bulkAction === 'Recycle') offerUndo(response, ids, () => this.loadData());
+            });
             this.bulkDialog.hide();
-            if (this.bulkAction !== 'Recycle') success(getLocalizedString('bulkResult').replace('{0}', await response.json()));
+            success(getLocalizedString(this.bulkAction === 'Recycle' ? 'movedCount' : 'bulkResult').replace('{0}', changed));
             await this.loadData(this.$refs.postList.scrollTop);
         } catch (err) {
             error(err);
@@ -295,8 +292,8 @@ Alpine.data('postManager', () => withPagination(20, {
             confirmIcon: 'bi-trash',
             onConfirm: async () => {
                 try {
-                    const response = await fetch2(`/api/post/${post.id}/recycle`, 'DELETE', null, { rawResponse: true });
-                    offerUndo(response, [post.id], () => this.loadData());
+                    await fetch2(`/api/post/${post.id}/recycle`, 'DELETE');
+                    success(getLocalizedString('postDeleted'));
                     await this.loadData(this.$refs.postList.scrollTop);
                 } catch (err) {
                     error(err);

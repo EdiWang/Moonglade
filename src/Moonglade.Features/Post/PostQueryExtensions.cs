@@ -10,12 +10,12 @@ public static class PostQueryExtensions
         status switch
         {
             PostStatus.Draft => query.Where(p => p.PostStatus == PostStatus.Draft && !p.IsDeleted),
-            PostStatus.Scheduled => query.Where(p => p.PostStatus == PostStatus.Scheduled && !p.IsDeleted),
             PostStatus.Published => query.Where(p => p.PostStatus == PostStatus.Published && !p.IsDeleted),
-            PostStatus.Deleted => query.Where(p => p.IsDeleted),
-            PostStatus.Default => query,
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
         };
+
+    public static IQueryable<PostEntity> ScheduledDrafts(this IQueryable<PostEntity> query) =>
+        query.FilterByStatus(PostStatus.Draft).Where(p => p.ScheduledPublishTimeUtc != null);
 
     public static IQueryable<PostSegment> SelectToSegment(this IQueryable<PostEntity> query, bool includeMetadata = false) =>
         query.Select(p => new PostSegment

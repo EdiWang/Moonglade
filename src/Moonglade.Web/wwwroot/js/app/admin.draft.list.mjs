@@ -20,6 +20,7 @@ export function prepareDrafts(posts) {
         return {
             ...post,
             edited,
+            scheduled: parseUtcDate(post.scheduledPublishTimeUtc),
             title: post.title || post.slug,
             metadata: [categories.join(', '), tags.map(tag => '#' + tag).join('  ')].filter(Boolean).join('  ·  ') || post.slug,
             search: [post.title, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
@@ -27,9 +28,11 @@ export function prepareDrafts(posts) {
     }).sort((a, b) => b.edited - a.edited || a.id.localeCompare(b.id));
 }
 
-export function draftList(posts, search, sort, now, locale, pinned = [], inactive = false) {
+export function draftList(posts, search, sort, now, locale, pinned = [], inactive = false, schedule = 'all') {
     const words = search.trim().toLowerCase().split(/\s+/);
-    const matches = posts.filter(post => words.every(word => post.search.includes(word)));
+    const matches = posts.filter(post =>
+        (schedule === 'all' || (schedule === 'scheduled') === !!post.scheduled) &&
+        words.every(word => post.search.includes(word)));
     if (sort === 'oldest') matches.reverse();
     if (sort === 'title') matches.sort((a, b) => a.title.localeCompare(b.title, locale));
 
@@ -49,7 +52,10 @@ export function draftList(posts, search, sort, now, locale, pinned = [], inactiv
         else if (minutes >= 60) age = relative.format(-Math.floor(minutes / 60), 'hour');
         else if (minutes) age = relative.format(-minutes, 'minute');
         else age = relative.format(0, 'second');
-        groups.get(key).posts.push({ ...post, age, timestamp: timestamp.format(post.edited) });
+        groups.get(key).posts.push({
+            ...post, age, timestamp: timestamp.format(post.edited),
+            scheduleLabel: post.scheduled ? timestamp.format(post.scheduled) : ''
+        });
     }
     return Array.from(groups.values()).filter(group => group.posts.length);
 }

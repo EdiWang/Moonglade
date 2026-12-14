@@ -28,7 +28,7 @@ public class StartupApplicationTests
         {
             Id = Guid.NewGuid(),
             Title = "Preserved scheduled post",
-            PostStatus = PostStatus.Scheduled,
+            PostStatus = PostStatus.Draft,
             ScheduledPublishTimeUtc = scheduledTime,
             CreateTimeUtc = scheduledTime.AddDays(-1)
         };
@@ -72,7 +72,7 @@ public class StartupApplicationTests
         var saved = await db.Post.SingleAsync(ct);
         Assert.Equal(post.Id, saved.Id);
         Assert.Equal("Preserved scheduled post", saved.Title);
-        Assert.Equal(PostStatus.Scheduled, saved.PostStatus);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
         Assert.Equal(scheduledTime, saved.ScheduledPublishTimeUtc);
         Assert.Null(saved.PubDateUtc);
         Assert.Null(saved.RouteLink);

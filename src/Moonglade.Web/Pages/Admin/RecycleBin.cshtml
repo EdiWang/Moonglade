@@ -62,7 +62,7 @@
 
     <div x-show="posts.length">
         <div class="bin-switches">
-            @foreach (var (status, label) in new[] { ("All", "All"), ("Published", "Published"), ("Draft", "Drafts"), ("Scheduled", "Scheduled") })
+            @foreach (var (status, label) in new[] { ("All", "All"), ("Published", "Published"), ("Draft", "Drafts") })
             {
                 <button class="btn btn-sm" :aria-pressed="filters.status === '@status'" x-on:click="filters.status = '@status'">
                     @SharedLocalizer[label] <span class="ms-1" x-text="view.counts.@status"></span>
@@ -111,7 +111,6 @@
                 <button class="btn btn-sm btn-accent" x-on:click="openBatch('restore', $el)">
                     <i class="bi-arrow-counterclockwise"></i> @SharedLocalizer["Restore"]
                 </button>
-                <button class="btn btn-sm btn-outline-secondary" x-on:click="openBatch('draft', $el)">@SharedLocalizer["Restore as draft"]</button>
                 @if (isOwner)
                 {
                     <button class="btn btn-sm btn-outline-danger ms-2" x-on:click="openBatch('delete', $el)">
@@ -156,13 +155,6 @@
                                         <div class="bin-meta">
                                             <span class="status text-success-emphasis" x-show="post.status === 'Published'"><i class="bi-globe2"></i> @SharedLocalizer["Published"]</span>
                                             <span class="status" x-show="post.status === 'Draft'"><i class="bi-file-earmark-text"></i> @SharedLocalizer["Draft"]</span>
-                                            <span class="status text-primary-emphasis" x-show="post.status === 'Scheduled'">
-                                                <i class="bi-calendar-event"></i> @SharedLocalizer["Scheduled"] <span x-text="post.scheduleLabel"></span>
-                                            </span>
-                                            <span class="status text-warning-emphasis bg-warning-subtle" x-show="post.status === 'Scheduled' && post.scheduled && post.scheduled <= now">
-                                                @SharedLocalizer["Scheduled time reached"]
-                                            </span>
-                                            <span class="status" x-show="post.status === 'Scheduled' && !post.scheduled">@SharedLocalizer["Missing publish time"]</span>
                                             <span class="text-truncate" x-show="density !== 'compact' && expanded !== post.id" x-text="post.metadata" :title="post.metadata"></span>
                                         </div>
                                         <div class="bin-details" :id="'info-' + post.id" x-show="expanded === post.id || density === 'comfortable'">
@@ -203,7 +195,7 @@
                     </section>
                 </template>
             </div>
-            <partial name="_PostPreviewPane" model="Moonglade.Data.PostStatus.Deleted" />
+            <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Deleted" />
         </div>
     </div>
 </div>

@@ -15,53 +15,10 @@
                     <ul class="my-2 small overflow-auto text-break" style="max-height: 12rem">
                         <template x-for="post in batch" :key="post.id"><li x-text="post.title"></li></template>
                     </ul>
-                    <div x-show="action === 'restore'">
-                        <div class="d-flex flex-wrap gap-3 mb-2">
-                            <span>@SharedLocalizer["Published"] · <strong x-text="totals.Published"></strong></span>
-                            <span>@SharedLocalizer["Drafts"] · <strong x-text="totals.Draft"></strong></span>
-                            <span>@SharedLocalizer["Scheduled"] · <strong x-text="totals.Scheduled"></strong></span>
-                        </div>
-                        <p x-show="totals.Published" class="text-warning-emphasis">@SharedLocalizer["Published posts become public again. If a URL is taken, a suffix is added."]</p>
-                        <p x-show="mode === 'Automatic' && batch.some(p => p.status === 'Scheduled')">@SharedLocalizer["Future schedules resume. Expired or missing schedules become drafts."]</p>
-                        <p x-show="mode === 'Draft' && batch.some(p => p.status === 'Published')">@SharedLocalizer["Publishing this draft later will generate a URL using the new publication date."]</p>
-                    </div>
                     <div class="text-muted small mb-2">@SharedLocalizer["Changed posts will be skipped."]</div>
                     <div role="status" x-show="saving" x-text="processed + ' / ' + batch.length"></div>
                 </div>
-                <div x-show="action === 'restore' && !batch.length" aria-live="polite">
-                    <div class="alert alert-warning py-2" x-show="effect === 'overdue'">@SharedLocalizer["Scheduled time reached"] · <span x-text="target?.scheduleLabel"></span></div>
-                    <div class="alert alert-warning py-2" x-show="effect === 'missing'">@SharedLocalizer["Missing publish time"]</div>
-                    <label class="form-check mb-2" x-show="effect === 'public' || effect === 'scheduled'">
-                        <input type="radio" name="restoreMode" class="form-check-input" value="Original" x-model="mode" :disabled="saving" />
-                        <span x-show="effect === 'public'">@SharedLocalizer["Published posts become public again. If a URL is taken, a suffix is added."]</span>
-                        <span x-show="effect === 'scheduled'">@SharedLocalizer["This post will resume its original schedule."] <time x-text="target?.scheduleLabel"></time></span>
-                    </label>
-                    <label class="form-check mb-2">
-                        <input type="radio" name="restoreMode" class="form-check-input" value="Draft" x-model="mode" :disabled="saving" />
-                        @SharedLocalizer["Restore as draft"]
-                        <span class="d-block text-muted small" x-show="effect === 'public'">@SharedLocalizer["Publishing this draft later will generate a URL using the new publication date."]</span>
-                    </label>
-                    <label class="form-check mb-2" x-show="target?.status === 'Scheduled'">
-                        <input type="radio" name="restoreMode" class="form-check-input" value="Reschedule" x-model="mode" :disabled="saving" />
-                        @SharedLocalizer["Reschedule"]
-                    </label>
-                    <div class="ms-4 mb-3" x-show="mode === 'Reschedule'">
-                        <label for="restoreTime" class="form-label">@SharedLocalizer["New publish time"] · <span x-text="zone"></span></label>
-                        <input type="datetime-local" class="form-control" id="restoreTime" x-model="proposed" x-on:input="validation = ''" :disabled="saving" />
-                        <div class="d-flex gap-2 mt-2">
-                            <template x-for="hours in [1, 3, 24]">
-                                <button class="btn btn-sm btn-outline-secondary" x-on:click="adjust(hours)" :disabled="saving">
-                                    +<span x-text="hours"></span> @SharedLocalizer["h"]
-                                </button>
-                            </template>
-                        </div>
-                        <div class="text-danger small mt-2" role="alert" x-show="validation" x-text="validation"></div>
-                    </div>
-                    <label class="form-check" x-show="effect === 'overdue' || effect === 'missing'">
-                        <input type="radio" name="restoreMode" class="form-check-input" value="Publish" x-model="mode" :disabled="saving" />
-                        @SharedLocalizer["Publish Now"]
-                    </label>
-                </div>
+                <p x-show="action === 'restore'">@SharedLocalizer["Restored posts are saved as drafts without a schedule."]</p>
                 <div x-show="action === 'empty'">
                     <p>@SharedLocalizer["This will permanently delete all posts in the recycle bin, including those hidden by filters."]</p>
                     <p class="fw-semibold">@SharedLocalizer["Posts"] · <span x-text="posts.length"></span></p>
@@ -77,12 +34,9 @@
             <div class="modal-footer">
                 <button type="button" x-ref="cancel" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
                 <button type="button" class="btn" :class="action === 'restore' ? 'btn-accent' : 'btn-danger'"
-                        :disabled="saving || (mode === 'Reschedule' && !proposed) || ((action === 'empty' || (action === 'delete' && batch.length > 0)) && confirmation !== 'DELETE')" x-on:click="commit()">
+                        :disabled="saving || ((action === 'empty' || (action === 'delete' && batch.length > 0)) && confirmation !== 'DELETE')" x-on:click="commit()">
                     <span class="spinner-border spinner-border-sm" x-show="saving"></span>
-                    <span x-show="action === 'restore' && (mode === 'Original' || mode === 'Automatic')">@SharedLocalizer["Restore"]</span>
-                    <span x-show="action === 'restore' && mode === 'Draft'">@SharedLocalizer["Restore as draft"]</span>
-                    <span x-show="action === 'restore' && mode === 'Reschedule'">@SharedLocalizer["Reschedule"]</span>
-                    <span x-show="action === 'restore' && mode === 'Publish'">@SharedLocalizer["Publish Now"]</span>
+                    <span x-show="action === 'restore'">@SharedLocalizer["Restore"]</span>
                     <span x-show="action === 'delete'">@SharedLocalizer["Delete permanently"]</span>
                     <span x-show="action === 'empty'">@SharedLocalizer["Empty Recycle Bin"]</span>
                 </button>

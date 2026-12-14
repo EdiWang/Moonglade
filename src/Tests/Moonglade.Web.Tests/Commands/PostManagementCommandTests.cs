@@ -54,8 +54,9 @@ public class PostManagementCommandTests
         var handler = CreateSavePostHandler(wakeUp: wakeUp);
         var postId = Guid.NewGuid();
         var scheduledTime = DateTime.UtcNow.AddHours(2);
-        var model = CreatePostEditModel(PostStatus.Scheduled);
+        var model = CreatePostEditModel(PostStatus.Draft);
         model.PostId = postId;
+        model.Action = PostSaveAction.Schedule;
         model.ScheduledPublishTimeUtc = scheduledTime;
 
         _commandMediator.SetResult<UpdatePostCommand, PostCommandResult>(new PostCommandResult
@@ -91,7 +92,8 @@ public class PostManagementCommandTests
         var wakeUp = new ScheduledPublishWakeUp();
         var wakeToken = wakeUp.GetWakeToken();
         var handler = CreateSavePostHandler(wakeUp: wakeUp);
-        var model = CreatePostEditModel(PostStatus.Scheduled);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
         model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddHours(2);
         var postId = Guid.NewGuid();
         _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(new PostCommandResult { Id = postId });
@@ -211,7 +213,9 @@ public class PostManagementCommandTests
             LastModifiedUtc = savedAt
         });
 
-        var result = await handler.HandleAsync(new SavePostCommand(CreatePostEditModel(PostStatus.Published), null,
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Publish;
+        var result = await handler.HandleAsync(new SavePostCommand(model, null,
             CreateContext()), TestContext.Current.CancellationToken);
 
         Assert.Equal(postId, result.PostId);

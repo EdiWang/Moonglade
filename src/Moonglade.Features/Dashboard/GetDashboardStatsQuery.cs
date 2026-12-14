@@ -44,10 +44,9 @@ public class GetDashboardStatsQueryHandler(BlogDbContext db) : IQueryHandler<Get
             .Select(g => new DashboardPostStatusCount(g.Key, g.Count()))
             .ToDictionaryAsync(g => g.Status, g => g.Count, ct);
 
-        var scheduledCount = postCounts.GetValueOrDefault(PostStatus.Scheduled);
+        var scheduledCount = await db.Post.ScheduledDrafts().CountAsync(ct);
         var nextScheduledPost = scheduledCount == 0 ? null : await db.Post.AsNoTracking()
-            .FilterByStatus(PostStatus.Scheduled)
-            .Where(p => p.ScheduledPublishTimeUtc != null)
+            .ScheduledDrafts()
             .OrderBy(p => p.ScheduledPublishTimeUtc)
             .ThenBy(p => p.Id)
             .Select(p => new DashboardScheduledPost(p.Title, p.ScheduledPublishTimeUtc.GetValueOrDefault()))

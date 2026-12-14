@@ -49,7 +49,11 @@ public class SavePostCommandHandler(
         var isNewPost = model.PostId == Guid.Empty;
         var postTitle = model.Title;
 
-        var wakeScheduledPublisher = PrepareScheduledPost(model);
+        var publishing = model.Action == PostSaveAction.Publish;
+        var status = publishing ? PostStatus.Published : model.PostStatus;
+        if (model.Action == PostSaveAction.Schedule &&
+            !(model.ScheduledPublishTimeUtc > timeProvider.GetUtcNow().UtcDateTime))
+            throw new InvalidScheduleTimeException();
 
         var postEntity = isNewPost ?
             await commandMediator.SendAsync(new CreatePostCommand(model), ct) :
@@ -58,7 +62,7 @@ public class SavePostCommandHandler(
                 ExpectedModifiedUtc = request.PreviousLastModifiedUtc?.UtcDateTime
             }, ct);
 
-        if (wakeScheduledPublisher)
+        if (model.Action == PostSaveAction.Schedule)
         {
             AfterSave(postEntity.Id, "scheduled publisher wake-up", wakeUp.WakeUp);
         }
@@ -67,7 +71,7 @@ public class SavePostCommandHandler(
         var activityDetails = ActivityLogDetails.Create(
             ("PostId", postEntity.Id),
             ("Slug", postEntity.RouteLink),
-            ("PostStatus", model.PostStatus));
+            ("PostStatus", status));
         await ActivityLogDispatcher.SendAsync(
             commandMediator,
             logger,
@@ -86,7 +90,7 @@ public class SavePostCommandHandler(
             traceIdentifier: request.Context.TraceIdentifier,
             ct: CancellationToken.None);
 
-        if (model.PostStatus == PostStatus.Published)
+        if (status == PostStatus.Published)
         {
             AfterSave(postEntity.Id, "publication notification handoff", () =>
                 ProcessPublishedPost(request.PreviousLastModifiedUtc, postEntity, request.Context, settings.AdvancedSettings));
@@ -106,30 +110,6 @@ public class SavePostCommandHandler(
             logger.LogError("Post {PostId} was saved, but {Operation} failed. Failure type: {FailureType}",
                 postId, operation, ex.GetType().Name);
         }
-    }
-
-    private bool PrepareScheduledPost(PostEditModel model)
-    {
-        if (model.PostStatus != PostStatus.Scheduled)
-        {
-            model.ScheduledPublishTimeUtc = null;
-            return false;
-        }
-
-        if (!model.ScheduledPublishTimeUtc.HasValue)
-        {
-            throw new InvalidOperationException("A scheduled post must have a UTC publish time.");
-        }
-
-        if (model.ScheduledPublishTimeUtc < timeProvider.GetUtcNow().UtcDateTime)
-        {
-            model.PostStatus = PostStatus.Published;
-            model.ScheduledPublishTimeUtc = null;
-            return false;
-        }
-
-        logger.LogInformation("Post scheduled for publish at {ScheduledPublishTimeUtc} UTC.", model.ScheduledPublishTimeUtc);
-        return true;
     }
 
     private void ProcessPublishedPost(DateTimeOffset? lastModifiedUtc, PostCommandResult postEntity, PostOperationContext context, AdvancedSettings settings)

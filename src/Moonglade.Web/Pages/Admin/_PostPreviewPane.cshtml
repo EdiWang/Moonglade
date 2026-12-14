@@ -1,5 +1,5 @@
-@using Moonglade.Data
-@model PostStatus
+@using Moonglade.Features.Post
+@model PostListKind
 
 <div class="preview-resizer" x-cloak x-show="previewPost" role="separator" aria-orientation="vertical"
      tabindex="0" :aria-valuenow="previewWidth" aria-valuemin="38" aria-valuemax="60" aria-label="@SharedLocalizer["Preview"]"
@@ -10,7 +10,7 @@
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(-1)" :disabled="previewPost?.id === previewItems[0]?.id" aria-label="@SharedLocalizer["Previous post"]"><i class="bi-chevron-up"></i></button>
             <button class="btn btn-sm btn-outline-secondary preview-nav" x-on:click="movePreview(1)" :disabled="previewPost?.id === previewItems.at(-1)?.id" aria-label="@SharedLocalizer["Next post"]"><i class="bi-chevron-down"></i></button>
-            @if (Model == PostStatus.Deleted)
+            @if (Model == PostListKind.Deleted)
             {
                 <button class="btn btn-sm btn-accent" :disabled="saving || isLoading || failed" x-on:click="openAction('restore', previewPost, $el)">
                     <i class="bi-arrow-counterclockwise"></i> @SharedLocalizer["Restore"]
@@ -19,7 +19,7 @@
             else
             {
                 <a class="btn btn-sm btn-accent" :href="'/admin/post/edit/' + previewPost?.id" x-on:click="rememberPosition()">@SharedLocalizer["Edit"]</a>
-                @if (Model != PostStatus.Published)
+                @if (Model != PostListKind.Published)
                 {
                     <a class="btn btn-sm" :href="'/admin/post/preview/' + previewPost?.id" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
                 }
@@ -29,7 +29,7 @@
                     <a class="btn btn-sm" :href="previewPost ? getPostUrl(previewPost) : '#'" target="_blank" rel="noopener" aria-label="@SharedLocalizer["Open in new tab"]"><i class="bi-box-arrow-up-right"></i></a>
                     <button class="btn btn-sm" x-on:click="copyUrl(previewPost)" aria-label="@SharedLocalizer["Copy URL"]"><i class="bi-copy"></i></button>
                 }
-                @if (Model == PostStatus.Scheduled)
+                @if (Model == PostListKind.Scheduled)
                 {
                     <button class="btn btn-sm btn-outline-secondary" x-on:click="openReschedule(previewPost)">@SharedLocalizer["Reschedule"]</button>
                 }
@@ -38,22 +38,23 @@
         </div>
         <h5 class="text-break" x-text="previewPost?.title"></h5>
         <div class="small text-muted text-break">
-            @if (Model == PostStatus.Deleted)
+            @if (Model == PostListKind.Deleted)
             {
                 <strong x-text="previewPost?.statusLabel"></strong>
-                <span x-text="previewPost?.scheduleLabel || previewPost?.publishedLabel"></span>
+                <span x-text="previewPost?.publishedLabel"></span>
                 <div>@SharedLocalizer["Deleted on"] <span x-text="previewPost?.deletedLabel || labels.unknownDate"></span>
                     · @SharedLocalizer["Deleted by"] <span x-text="previewPost?.actorName"></span></div>
                 <div x-show="previewPost?.editedLabel">@SharedLocalizer["Last Modified"] <span x-text="previewPost?.editedLabel"></span></div>
                 <div x-text="previewPost?.metadata"></div>
             }
-            else if (Model == PostStatus.Scheduled)
+            else if (Model == PostListKind.Scheduled)
             {
                 <span>@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.timestamp"></span></span>
                 <div x-text="previewPost?.metadata"></div>
             }
-            else if (Model == PostStatus.Draft)
+            else if (Model == PostListKind.Draft)
             {
+                <div x-show="previewPost?.scheduleLabel">@SharedLocalizer["Scheduled for"] <span x-text="previewPost?.scheduleLabel"></span></div>
                 <span>@SharedLocalizer["Last edited"] <span x-text="previewPost?.timestamp"></span></span>
                 <span class="ms-2" x-text="wordLabel(previewPost?.id)"></span>
                 <div x-text="previewPost?.metadata"></div>

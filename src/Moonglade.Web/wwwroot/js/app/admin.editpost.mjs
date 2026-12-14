@@ -7,7 +7,7 @@ import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
-import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=3';
+import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
 import { createFormMixin } from './admin.editpost.form.mjs?v=4';
 
 const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
@@ -162,6 +162,7 @@ Alpine.data('postEditor', () => ({
             author: this.formData.author,
             editorContent: this.formData.editorContent,
             postStatus: this.formData.postStatus,
+            action: 'Save',
             enableComment: this.formData.enableComment,
             feedIncluded: this.formData.feedIncluded,
             featured: this.formData.featured,
@@ -173,14 +174,13 @@ Alpine.data('postEditor', () => ({
             tags: this.tagInput.values.join(','),
             selectedCatIds: this.categoryInput.values,
             publishDate: this.formData.publishDate,
-            scheduledPublishLocalTime: this.formData.scheduledPublishLocalTime || null,
             clientTimeZoneId: this.formData.clientTimeZoneId,
             lastModifiedUtc: this.formData.lastModifiedUtc || null,
             contentType: this.formData.contentType
         };
     },
 
-    createPostSnapshot({ postId, lastModifiedUtc, ...snapshot } = this.createPostRequestData()) {
+    createPostSnapshot({ postId, lastModifiedUtc, action, scheduledPublishLocalTime, ...snapshot } = this.createPostRequestData()) {
         return JSON.stringify(snapshot);
     },
 
@@ -208,7 +208,7 @@ Alpine.data('postEditor', () => ({
     },
 
     confirmUpdate(action) {
-        const scheduled = this.formData.postStatus === 'Scheduled';
+        const scheduled = this.isScheduledPost();
         const title = this.getString(scheduled ? 'updateScheduled' : 'updatePublished');
         const message = scheduled
             ? this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString())
@@ -243,7 +243,7 @@ Alpine.data('postEditor', () => ({
 
         const payload = this.createPostRequestData();
         if (action === 'publish') {
-            payload.postStatus = this.enableSchedule ? 'Scheduled' : 'Published';
+            payload.action = this.enableSchedule ? 'Schedule' : 'Publish';
             payload.scheduledPublishLocalTime = this.enableSchedule ? this.publishTime : null;
             payload.feedIncluded = this.publishFeedIncluded;
         }
@@ -265,15 +265,16 @@ Alpine.data('postEditor', () => ({
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
             if (action === 'publish') {
                 this.retryPublish = false;
-                this.formData.postStatus = payload.postStatus;
+                this.formData.postStatus = payload.action === 'Publish' ? 'Published' : 'Draft';
+                this.formData.scheduledPublishTimeUtc = null;
                 this.formData.scheduledPublishLocalTime = payload.scheduledPublishLocalTime;
                 this.formData.feedIncluded = payload.feedIncluded;
                 this.updateScheduleInfo();
             }
             if (resp.slug && this.formData.slug === payload.slug) this.formData.slug = resp.slug;
-            this.lastSavedSnapshot = resp.slug
-                ? this.createPostSnapshot({ ...payload, slug: resp.slug })
-                : snapshot;
+            this.lastSavedSnapshot = this.createPostSnapshot({
+                ...payload, slug: resp.slug || payload.slug, postStatus: this.formData.postStatus
+            });
             this.syncEditorContent();
             this.isFormDirty = this.hasUnsavedChanges();
 
@@ -307,7 +308,7 @@ Alpine.data('postEditor', () => ({
     },
 
     isDraftPost() {
-        return this.formData.postStatus === 'Draft';
+        return this.formData.postStatus === 'Draft' && !this.isScheduledPost();
     },
 
     syncAutoSaveAvailability() {

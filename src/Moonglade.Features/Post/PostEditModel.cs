@@ -1,6 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Moonglade.Features.Post;
+
+[JsonConverter(typeof(JsonStringEnumConverter<PostSaveAction>))]
+public enum PostSaveAction { Save, Publish, Schedule }
+
+public sealed class InvalidScheduleTimeException : Exception;
 
 public class PostEditModel
 {
@@ -29,8 +35,11 @@ public class PostEditModel
     [DataType(DataType.MultilineText)]
     public string EditorContent { get; set; }
 
-    [Required]
+    [EnumDataType(typeof(PostStatus))]
     public PostStatus PostStatus { get; set; }
+
+    [EnumDataType(typeof(PostSaveAction))]
+    public PostSaveAction Action { get; set; }
 
     [Required]
     [RegularExpression("^(html|markdown)$")]

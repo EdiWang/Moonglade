@@ -46,7 +46,7 @@ export function createQuickOpen() {
                     if (version !== searchVersion) return;
                     this.matches = results.map(item => ({
                         ...item,
-                        label: getLocalizedString(item.status.toLowerCase()),
+                        label: getLocalizedString(item.scheduledPublishTimeUtc ? 'scheduled' : item.status.toLowerCase()),
                         date: parseUtcDate(item.updatedUtc)?.toLocaleDateString(),
                         url: item.status === 'Published' ? this.getPostUrl(item) : '/admin/post/preview/' + item.id
                     }));

@@ -94,3 +94,13 @@ After script 16, stop all hosts, back up the database and rehearse on a restored
 `UX_BlogPage_Slug` covers published, draft and recycled pages. Recycling reserves the address until permanent deletion. Historical NULLs have no address and remain untouched. Duplicate addresses, non-NULL slugs outside `[a-z0-9][a-z0-9-]*` (including uppercase letters or a leading hyphen) or an incompatible index abort the transaction. No URLs are rewritten. On PostgreSQL, roll back or close the failed session. Review affected page IDs with the site owner and resolve conflicts manually before retrying.
 
 Verify the unique index, page IDs, slugs and deletion metadata, then rerun to confirm preservation. The old application can read the schema but may fail on duplicate writes. For rollback, stop all hosts and restore the backup and matching application together.
+
+## Draft Scheduling (18)
+
+After script 17, stop every host and publishing worker, back up the database and rehearse on a restored copy. Run [PostgreSQL script 18](PostgreSql/18.draft-scheduling.sql) or [SQL Server script 18](SqlServer/18.draft-scheduling.sql) before starting the draft scheduling release. Fresh installations skip this script.
+
+This data-only upgrade converts scheduled posts to drafts. Active schedules retain their exact UTC timestamps, including overdue times **eligible for publication when workers restart**. Recycled posts lose their schedules.
+
+Check publication dates, live URLs and deletion metadata. Published posts reserve their UTC day and slug even in the Recycle Bin. For duplicate addresses or stored routes, the live post wins; among recycled copies the lowest canonical GUID wins. Only conflicting recycled copies receive a new slug (up to 119 original characters plus a hyphen and eight hexadecimal characters) and matching `yyyy/M/d/slug` route. Review changed addresses before restarting. Rerun to verify converted rows and later schedule edits remain intact.
+
+A conflicting recycled route without a usable date and slug aborts the transaction. On PostgreSQL, roll back or close the failed session before retrying. The previous application cannot interpret draft schedules correctly. To roll back, stop all hosts and restore the backup and matching application together.

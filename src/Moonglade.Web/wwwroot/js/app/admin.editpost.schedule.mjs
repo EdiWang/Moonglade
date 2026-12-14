@@ -9,8 +9,12 @@ export function createScheduleMixin() {
         scheduleInfoHtml: '',
         minScheduleDate: '',
 
+        isScheduledPost() {
+            return !!(this.formData.scheduledPublishTimeUtc || this.formData.scheduledPublishLocalTime);
+        },
+
         initScheduleState() {
-            if (this.formData.postStatus === 'Scheduled') {
+            if (this.isScheduledPost()) {
                 this.enableSchedule = true;
 
                 if (this.formData.scheduledPublishTimeUtc) {
@@ -25,7 +29,7 @@ export function createScheduleMixin() {
         openPublishModal() {
             if (this.isSaving) return;
             if (!this.retryPublish) {
-                this.enableSchedule = this.formData.postStatus === 'Scheduled';
+                this.enableSchedule = this.isScheduledPost();
                 this.publishTime = this.formData.scheduledPublishLocalTime || '';
                 this.publishFeedIncluded = this.formData.feedIncluded;
             }
@@ -51,9 +55,7 @@ export function createScheduleMixin() {
         },
 
         updateScheduleInfo() {
-            const status = this.formData.postStatus;
-
-            if (status === 'Scheduled') {
+            if (this.isScheduledPost()) {
                 let displayTime;
 
                 if (this.formData.scheduledPublishLocalTime) {

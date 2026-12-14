@@ -2,7 +2,8 @@ using LiteBus.Queries.Abstractions;
 
 namespace Moonglade.Features.Post;
 
-public record QuickOpenPost(Guid Id, string Title, PostStatus Status, string Slug, DateTime? PubDateUtc, DateTime UpdatedUtc);
+public record QuickOpenPost(Guid Id, string Title, PostStatus Status, string Slug, DateTime? PubDateUtc, DateTime UpdatedUtc,
+    DateTime? ScheduledPublishTimeUtc);
 
 public record QuickOpenPostsQuery(string Search) : IQuery<List<QuickOpenPost>>;
 
@@ -10,8 +11,7 @@ public class QuickOpenPostsQueryHandler(BlogDbContext db) : IQueryHandler<QuickO
 {
     public Task<List<QuickOpenPost>> HandleAsync(QuickOpenPostsQuery request, CancellationToken ct)
     {
-        var query = db.Post.AsNoTracking().Where(p => !p.IsDeleted &&
-            (p.PostStatus == PostStatus.Published || p.PostStatus == PostStatus.Draft || p.PostStatus == PostStatus.Scheduled));
+        var query = db.Post.AsNoTracking().Where(p => !p.IsDeleted);
 
         foreach (var word in (request.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -22,7 +22,8 @@ public class QuickOpenPostsQueryHandler(BlogDbContext db) : IQueryHandler<QuickO
         return query.OrderByDescending(p => p.LastModifiedUtc ?? p.CreateTimeUtc)
             .ThenBy(p => p.Id)
             .Take(12)
-            .Select(p => new QuickOpenPost(p.Id, p.Title, p.PostStatus, p.Slug, p.PubDateUtc, p.LastModifiedUtc ?? p.CreateTimeUtc))
+            .Select(p => new QuickOpenPost(p.Id, p.Title, p.PostStatus, p.Slug, p.PubDateUtc,
+                p.LastModifiedUtc ?? p.CreateTimeUtc, p.ScheduledPublishTimeUtc))
             .ToListAsync(ct);
     }
 }

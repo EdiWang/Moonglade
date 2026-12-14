@@ -41,7 +41,7 @@ public class CreatePostCommandHandler(
 
         post.Keywords = ContentProcessor.GetKeywords(request.Payload.Keywords);
 
-        PostEntityHelper.SetStatus(post, request.Payload.PostStatus, utcNow, request.Payload.ScheduledPublishTimeUtc);
+        PostEntityHelper.ApplySaveAction(post, request.Payload, utcNow);
 
         PostEntityHelper.SetCategories(post, request.Payload.SelectedCatIds);
 

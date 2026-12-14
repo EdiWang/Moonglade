@@ -21,17 +21,17 @@
      data-draft="@SharedLocalizer["Draft"]"
      data-published="@SharedLocalizer["Published"]"
      data-scheduled="@SharedLocalizer["Scheduled"]"
+     data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"
      data-all="@SharedLocalizer["All Drafts"]"
      data-today="@SharedLocalizer["Today"]"
      data-yesterday="@SharedLocalizer["Yesterday"]"
      data-week="@SharedLocalizer["Previous 7 days"]"
      data-month="@SharedLocalizer["Previous 30 days"]"
      data-earlier="@SharedLocalizer["Earlier"]"
-     data-batch-summary="@SharedLocalizer["Completed {0} · Skipped {1} · Unconfirmed {2}"]"
-     data-undo="@SharedLocalizer["Undo"]"
-     data-dismiss-undo="@SharedLocalizer["Close"]"
-     data-moved-count="@SharedLocalizer["Moved to Recycle Bin: {0}"]"
      data-post-deleted="@SharedLocalizer["Post moved to recycle bin"]"
+     data-publish="@SharedLocalizer["Publish Now"]"
+     data-post-published="@SharedLocalizer["Post published"]"
+     data-confirm-publish="@SharedLocalizer["Are you sure you want to publish this post now?"]"
      data-recycle="@SharedLocalizer["Move to Recycle Bin"]"
      data-confirm-delete="@SharedLocalizer["Are you sure you want to delete this draft?"]">
 </div>
@@ -59,8 +59,13 @@
             <div class="admin-toolbar-group ms-auto">
                 <span class="small text-muted me-2" role="status" x-show="posts.length" x-cloak>
                     @SharedLocalizer["Drafts"]
-                    <span x-text="inactive || searchText.trim() ? previewItems.length + ' / ' + posts.length : posts.length"></span>
+                    <span x-text="inactive || searchText.trim() || schedule !== 'all' ? previewItems.length + ' / ' + posts.length : posts.length"></span>
                 </span>
+                <select class="form-select form-select-sm w-auto" aria-label="@SharedLocalizer["Scheduled Publish Time"]" x-model="schedule">
+                    <option value="all">@SharedLocalizer["All"]</option>
+                    <option value="unscheduled">@SharedLocalizer["Unscheduled"]</option>
+                    <option value="scheduled">@SharedLocalizer["Scheduled"]</option>
+                </select>
                 <button class="btn btn-sm btn-outline-secondary" :class="{ active: inactive }" :aria-pressed="inactive"
                         x-on:click="inactive = !inactive" title="@SharedLocalizer["Not edited for at least 90 days"]">
                     <i class="bi-clock-history"></i> @SharedLocalizer["Inactive (90+ days)"]
@@ -114,7 +119,7 @@
     </div>
     <div class="admin-panel text-center py-5" x-show="!isLoading && !failed && posts.length && !groups.length && !resume">
         <p>@SharedLocalizer["No matching drafts"]</p>
-        <button class="btn btn-sm btn-outline-accent" x-on:click="searchText = ''; inactive = false; $refs.search.focus()">@SharedLocalizer["Clear"]</button>
+        <button class="btn btn-sm btn-outline-accent" x-on:click="searchText = ''; inactive = false; schedule = 'all'; $refs.search.focus()">@SharedLocalizer["Clear"]</button>
     </div>
 
     <div x-show="!isLoading && !failed">
@@ -127,6 +132,7 @@
                 <div id="resumeBody" x-show="!collapsed">
                     <h5 class="mt-3 mb-2">
                         <a class="draft-title" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()" x-text="post.title"></a>
+                        <span class="badge text-bg-primary" x-show="post.scheduled" x-text="label('scheduledFor').replace('{0}', post.scheduleLabel)"></span>
                     </h5>
                     <p class="draft-abstract mb-2" x-show="post.contentAbstract" x-text="post.contentAbstract"></p>
                     <div class="d-flex gap-3 small text-muted mb-3">
@@ -168,8 +174,13 @@
                                         <i :class="group.key === 'pinned' ? 'bi-pin-angle-fill' : 'bi-pin-angle'"></i>
                                     </button>
                                     <div class="overflow-hidden">
-                                        <a class="draft-title post-title text-truncate d-block" :title="post.title" :href="'/admin/post/edit/' + post.id"
-                                           x-on:click="if (previewPost && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); preview(post) } else rememberPosition()" x-text="post.title"></a>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <a class="draft-title post-title text-truncate" :title="post.title" :href="'/admin/post/edit/' + post.id"
+                                               x-on:click="if (previewPost && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); preview(post) } else rememberPosition()" x-text="post.title"></a>
+                                            <span class="badge text-bg-primary" x-show="post.scheduled" :title="label('scheduledFor').replace('{0}', post.scheduleLabel)">
+                                                <i class="bi-calendar-event"></i> @SharedLocalizer["Scheduled"]
+                                            </span>
+                                        </div>
                                         <p class="draft-abstract small my-1" x-show="density === 'comfortable' && post.contentAbstract" x-text="post.contentAbstract"></p>
                                         <div class="text-muted small text-truncate" x-show="density !== 'compact'" :title="post.metadata" x-text="post.metadata"></div>
                                     </div>
@@ -187,7 +198,7 @@
                     </section>
                 </template>
             </div>
-            <partial name="_PostPreviewPane" model="Moonglade.Data.PostStatus.Draft" />
+            <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Draft" />
         </div>
     </div>
 </div>

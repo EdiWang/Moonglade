@@ -55,7 +55,9 @@ public class PostControllerTests
         var draft = Create(PostStatus.Draft, "draft-storage");
         var deleted = Create(PostStatus.Published, "removed-storage");
         deleted.IsDeleted = true;
-        db.Post.AddRange(post, draft, deleted, Create(PostStatus.Scheduled, "future-storage"), Create(PostStatus.Published, "other"));
+        var scheduled = Create(PostStatus.Draft, "future-storage");
+        scheduled.ScheduledPublishTimeUtc = now.AddDays(1);
+        db.Post.AddRange(post, draft, deleted, scheduled, Create(PostStatus.Published, "other"));
         db.Category.Add(new CategoryEntity { Id = 100, Slug = "cloud", DisplayName = "Cloud" });
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
@@ -67,7 +69,11 @@ public class PostControllerTests
         client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
 
         var matches = await client.GetFromJsonAsync<QuickOpenPost[]>("/api/post/quick-open?search=cloud%20STORAGE", ct);
-        Assert.Equal([PostStatus.Draft, PostStatus.Scheduled, PostStatus.Published], matches!.Select(m => m.Status).Order());
+        Assert.Equal([PostStatus.Draft, PostStatus.Draft, PostStatus.Published], matches!.Select(m => m.Status).Order());
+        var timed = Assert.Single(matches!, m => m.Id == scheduled.Id);
+        Assert.Equal(PostStatus.Draft, timed.Status);
+        Assert.Equal(scheduled.ScheduledPublishTimeUtc, timed.ScheduledPublishTimeUtc);
+        Assert.Null(Assert.Single(matches!, m => m.Id == draft.Id).ScheduledPublishTimeUtc);
         using var preview = await client.PostAsync($"/api/post/{post.Id}/preview", null, ct);
         preview.EnsureSuccessStatusCode();
         Assert.Equal("text/html", preview.Content.Headers.ContentType?.MediaType);
@@ -120,6 +126,8 @@ public class PostControllerTests
         foreach (var id in new[] { post.Id, Guid.Empty })
         {
             invalidEdit.PostId = id;
+            invalidEdit.PostStatus = id == Guid.Empty ? PostStatus.Draft : PostStatus.Published;
+            invalidEdit.Action = id == Guid.Empty ? PostSaveAction.Publish : PostSaveAction.Save;
             using var invalid = await client.PostAsJsonAsync("/api/post/createoredit", invalidEdit, ct);
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
             Assert.NotEmpty((await invalid.Content.ReadFromJsonAsync<ProblemDetails>(ct))!.Detail!);
@@ -515,7 +523,8 @@ public class PostControllerTests
 
         var result = await controller.CreateOrEdit(new PostEditRequest
         {
-            PostStatus = PostStatus.Scheduled,
+            PostStatus = PostStatus.Draft,
+            Action = PostSaveAction.Schedule,
             ScheduledPublishLocalTime = new DateTime(2030, 3, 10, 2, 30, 0, DateTimeKind.Unspecified),
             ClientTimeZoneId = "America/New_York"
         });
@@ -601,7 +610,8 @@ public class PostControllerTests
 
         var result = await controller.CreateOrEdit(new PostEditRequest
         {
-            PostStatus = PostStatus.Scheduled,
+            PostStatus = PostStatus.Draft,
+            Action = PostSaveAction.Schedule,
             ScheduledPublishLocalTime = new DateTime(2030, 1, 1, 12, 0, 0, DateTimeKind.Unspecified),
             ClientTimeZoneId = "UTC"
         });

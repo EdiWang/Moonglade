@@ -29,10 +29,11 @@ public class UpdatePostCommandHandler(
             .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new PostChangedException(postId);
 
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
-        if ((post.PostStatus == PostStatus.Scheduled || postEditModel.PostStatus == PostStatus.Scheduled) &&
-            (post.IsDeleted || post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10))
+        if ((post.ScheduledPublishTimeUtc.HasValue || postEditModel.Action == PostSaveAction.Schedule) &&
+            post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
             throw new PostChangedException(postId);
 
+        PostEntityHelper.ApplySaveAction(post, postEditModel, utcNow);
         await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, ct);
         UpdatePostDetails(post, postEditModel, utcNow);
         PostEntityHelper.SetCategories(post, postEditModel.SelectedCatIds);
@@ -58,7 +59,10 @@ public class UpdatePostCommandHandler(
         post.ContentAbstract = postEditModel.Abstract.Trim();
 
         post.Author = postEditModel.Author?.Trim();
-        post.Slug = postEditModel.Slug.ToLower().Trim();
+        var slug = postEditModel.Slug.ToLowerInvariant().Trim();
+        if (post.PubDateUtc is { } date && (post.Slug != slug || post.RouteLink == null))
+            post.RouteLink = UrlHelper.GenerateRouteLink(date, slug);
+        post.Slug = slug;
         post.Title = postEditModel.Title.Trim();
         post.LastModifiedUtc = utcNow;
         post.IsFeedIncluded = postEditModel.FeedIncluded;
@@ -68,9 +72,6 @@ public class UpdatePostCommandHandler(
         post.ContainsAiAssistedContent = postEditModel.ContainsAiAssistedContent;
         post.ContentType = postEditModel.ContentType;
 
-        // Preserve the publication date when editing a published post so its URL stays stable.
-        var publishDateUtc = post.PostStatus == PostStatus.Published ? post.PubDateUtc : utcNow;
-        PostEntityHelper.SetStatus(post, postEditModel.PostStatus, publishDateUtc, postEditModel.ScheduledPublishTimeUtc);
         post.Keywords = ContentProcessor.GetKeywords(postEditModel.Keywords);
     }
 }

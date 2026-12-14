@@ -1713,9 +1713,6 @@
   <data name="Saving..." xml:space="preserve">
     <value>Wird gespeichert...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>Planung abgebrochen, Beitrag in Entwürfe verschoben</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>Senden</value>
   </data>
@@ -2901,7 +2898,8 @@
   <data name="Missing publish time" xml:space="preserve"><value>Veröffentlichungszeit fehlt</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>Um 24 Stunden verschieben</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Veröffentlichung in Kürze</value></data>
-  <data name="Move to drafts" xml:space="preserve"><value>In Entwürfe verschieben</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>Nicht geplant</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>Planung aufheben</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Geplante Beiträge konnten nicht geladen werden.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>Geplante Beiträge durchsuchen</value></data>
@@ -2930,10 +2928,8 @@
   <data name="Recycle Bin is empty" xml:space="preserve"><value>Der Papierkorb ist leer</value></data>
   <data name="Search deleted posts" xml:space="preserve"><value>Gelöschte Beiträge suchen</value></data>
   <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>Der Papierkorb hat sich geändert. Prüfen Sie die Liste und versuchen Sie es erneut.</value></data>
-  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>Der geplante Zeitpunkt ist verstrichen. Nach der Wiederherstellung kann der Beitrag sofort veröffentlicht werden.</value></data>
   <data name="This action cannot be undone." xml:space="preserve"><value>Diese Aktion kann nicht rückgängig gemacht werden.</value></data>
-  <data name="Published posts become public again. If a URL is taken, a suffix is added." xml:space="preserve"><value>Veröffentlichte Beiträge sind wieder öffentlich sichtbar. Ist eine URL bereits vergeben, wird ein Suffix angehängt.</value></data>
-  <data name="This post will resume its original schedule." xml:space="preserve"><value>Für diesen Beitrag gilt wieder der ursprüngliche Zeitplan.</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>Wiederhergestellte Beiträge werden als Entwürfe ohne Veröffentlichungstermin gespeichert.</value></data>
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Alle Beiträge im Papierkorb werden endgültig gelöscht, auch die durch Filter ausgeblendeten Beiträge.</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>Zur Bestätigung DELETE eingeben</value></data>
   <data name="View published posts" xml:space="preserve"><value>Veröffentlichte Beiträge anzeigen</value></data>
@@ -2943,16 +2939,13 @@
   <data name="Just now" xml:space="preserve"><value>Gerade eben</value></data>
   <data name="Older" xml:space="preserve"><value>Älter</value></data>
   <data name="Oldest deleted first" xml:space="preserve"><value>Zuerst gelöscht</value></data>
-  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>Beim erneuten Veröffentlichen wird die URL mit dem neuen Veröffentlichungsdatum erstellt.</value></data>
   <data name="Recently deleted" xml:space="preserve"><value>Zuletzt gelöscht</value></data>
-  <data name="Restore as draft" xml:space="preserve"><value>Als Entwurf wiederherstellen</value></data>
   <data name="Unknown" xml:space="preserve"><value>Unbekannt</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>Löschdatum unbekannt</value></data>
   <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>Erfolgreich {0} · Übersprungen {1} · Unbestätigt {2}</value></data>
   <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>In den Papierkorb verschoben: {0}</value></data>
   <data name="Select all results" xml:space="preserve"><value>Alle Ergebnisse auswählen</value></data>
   <data name="Shift-click to select a range" xml:space="preserve"><value>Mit Umschalt + Klick einen Bereich auswählen</value></data>
-  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>Künftige Termine bleiben bestehen. Beiträge mit fehlendem oder abgelaufenem Termin werden als Entwürfe wiederhergestellt.</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>Geänderte Beiträge werden übersprungen.</value></data>
   <data name="New Page" xml:space="preserve"><value>Neue Seite</value></data>
   <data name="Search by title or URL" xml:space="preserve"><value>Nach Titel oder URL suchen</value></data>

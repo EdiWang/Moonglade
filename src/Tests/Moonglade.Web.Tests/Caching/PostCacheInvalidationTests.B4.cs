@@ -25,13 +25,13 @@ public partial class PostCacheInvalidationTests
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var first = await db.Post.SingleAsync(TestContext.Current.CancellationToken);
         SetScheduled(first, B4Cutoff.UtcDateTime.AddTicks(-1));
-        var second = B4Post("second-post", PostStatus.Scheduled, B4Cutoff.UtcDateTime);
+        var second = B4Post("second-post", PostStatus.Draft, B4Cutoff.UtcDateTime);
         PostEntity[] ineligible =
         [
-            B4Post("future", PostStatus.Scheduled, B4Cutoff.UtcDateTime.AddTicks(1)),
-            B4Post("null-schedule", PostStatus.Scheduled),
-            B4Post("deleted", PostStatus.Scheduled, B4Cutoff.UtcDateTime),
-            B4Post("draft", PostStatus.Draft, B4Cutoff.UtcDateTime),
+            B4Post("future", PostStatus.Draft, B4Cutoff.UtcDateTime.AddTicks(1)),
+            B4Post("null-schedule", PostStatus.Draft),
+            B4Post("deleted", PostStatus.Draft, B4Cutoff.UtcDateTime),
+            B4Post("draft", PostStatus.Draft),
             B4Post("already-published", PostStatus.Published, B4Cutoff.UtcDateTime)
         ];
         ineligible[2].IsDeleted = true;
@@ -110,7 +110,7 @@ public partial class PostCacheInvalidationTests
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var first = await db.Post.SingleAsync(TestContext.Current.CancellationToken);
         SetScheduled(first, B4Cutoff.UtcDateTime);
-        var second = B4Post("second-failure-policy", PostStatus.Scheduled, B4Cutoff.UtcDateTime);
+        var second = B4Post("second-failure-policy", PostStatus.Draft, B4Cutoff.UtcDateTime);
         db.Add(second);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         // SQLite trigger DDL cannot parameterize its predicate; the only substitution is a generated Guid.
@@ -232,7 +232,7 @@ public partial class PostCacheInvalidationTests
 
     private static void SetScheduled(PostEntity post, DateTime schedule)
     {
-        post.PostStatus = PostStatus.Scheduled;
+        post.PostStatus = PostStatus.Draft;
         post.ScheduledPublishTimeUtc = schedule;
         post.PubDateUtc = null;
         post.RouteLink = null;

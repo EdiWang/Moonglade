@@ -4,9 +4,8 @@ import { getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
-import { adjustSchedule } from './admin.scheduled.list.mjs';
 import { applyBatch, summary } from './admin.recyclebin.batch.mjs';
-import { selectRows, selectionRange, restoreTotals, prepareDeletedPosts, deletedPostView, restoreEffect, previousDays } from './admin.recyclebin.list.mjs';
+import { selectRows, selectionRange, prepareDeletedPosts, deletedPostView, previousDays } from './admin.recyclebin.list.mjs';
 
 const densityKey = 'admin.recyclebin.density';
 
@@ -21,10 +20,6 @@ Alpine.data('deletedPosts', () => ({
     report: '',
     skipped: false,
     actors: [],
-    mode: 'Original',
-    proposed: '',
-    validation: '',
-    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     posts: [],
     categories: [],
     tags: [],
@@ -40,7 +35,6 @@ Alpine.data('deletedPosts', () => ({
     now: new Date(),
     action: '',
     target: null,
-    effect: '',
     confirmation: '',
 
     init() {
@@ -179,25 +173,19 @@ Alpine.data('deletedPosts', () => ({
         return rows.filter(row => ids.has(row.id)).length;
     },
 
-    get totals() {
-        return restoreTotals(this.batch, this.mode === 'Draft', this.now);
-    },
-
     openBatch(operation, trigger) {
         if (!this.selected.length || this.isLoading || this.saving || this.action || this.failed) return;
         const ids = new Set(this.selected);
         this.batch = this.view.rows.filter(p => ids.has(p.id));
         if (!this.batch.length) return;
         this.processed = 0;
-        this.openAction(operation === 'delete' ? 'delete' : 'restore', null, trigger);
-        this.mode = operation === 'draft' ? 'Draft' : 'Automatic';
+        this.openAction(operation, null, trigger);
     },
 
     async commitBatch() {
         this.saving = true;
-        const operation = this.action === 'delete' ? 'delete' : this.mode === 'Draft' ? 'draft' : 'restore';
         try {
-            const result = await applyBatch(this.batch, operation, count => { this.processed = count; });
+            const result = await applyBatch(this.batch, this.action, count => { this.processed = count; });
             this.report = summary(result);
             document.querySelector('.admin-main-body').scrollTop = 0;
             this.skipped = !!(result.skipped || result.pending);
@@ -216,17 +204,8 @@ Alpine.data('deletedPosts', () => ({
         this.action = action;
         this.target = post;
         this.confirmation = '';
-        this.effect = post ? restoreEffect(post, new Date()) : '';
-        this.mode = ['overdue', 'missing'].includes(this.effect) ? 'Draft' : 'Original';
-        this.validation = '';
-        this.proposed = '';
-        if (action === 'restore' && this.effect === 'draft') this.commit();
+        if (action === 'restore' && post?.status === 'Draft') this.commit();
         else this.modal.show();
-    },
-
-    adjust(hours) {
-        this.proposed = adjustSchedule(new Date(), hours, new Date());
-        this.validation = '';
     },
 
     async commit() {
@@ -237,22 +216,11 @@ Alpine.data('deletedPosts', () => ({
             if (action === 'delete' && this.confirmation !== 'DELETE') return;
             return this.commitBatch();
         }
-        if (action === 'restore' && this.effect !== restoreEffect(target, new Date())) {
-            this.effect = restoreEffect(target, new Date());
-            this.mode = 'Draft';
-            this.$refs.cancel.focus();
-            return;
-        }
         const empty = action === 'empty';
         const restore = action === 'restore';
         const path = empty ? 'recyclebin?version=' + encodeURIComponent(version) :
             target.id + (restore ? '/restore' : '/destroy?deletedAt=' + encodeURIComponent(target.deletedAtUtc ?? ''));
-        const payload = restore ? { mode: this.mode, expectedDeletedAtUtc: target.deletedAtUtc } : null;
-        if (restore && this.mode === 'Reschedule') {
-            if (!this.proposed) return;
-            payload.scheduledPublishLocalTime = this.proposed;
-            payload.clientTimeZoneId = this.zone;
-        }
+        const payload = restore ? { deletedAtUtc: target.deletedAtUtc } : null;
         this.saving = true;
         try {
             await fetch2('/api/post/' + path, restore ? 'POST' : 'DELETE', payload, { includeStatus: true });
@@ -261,10 +229,6 @@ Alpine.data('deletedPosts', () => ({
             this.refresh();
             success(getLocalizedString(empty ? 'cleared' : restore ? 'postRestored' : 'postDeleted'));
         } catch (err) {
-            if (err.status === 400 && this.mode === 'Reschedule') {
-                this.validation = err.message;
-                return;
-            }
             error(err.message);
         } finally {
             this.saving = false;

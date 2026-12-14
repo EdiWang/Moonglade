@@ -3,11 +3,11 @@ using LiteBus.Events.Abstractions;
 
 namespace Moonglade.Features.Post;
 
-public enum RecycleBinAction { Restore, RestoreDraft, Destroy }
+public enum RecycleBinAction { Restore, Destroy }
 
 public record BulkRecycleBinCommand(DeletedPostVersion[] Posts, RecycleBinAction Action) : ICommand<BulkRecycleBinResult>;
 
-public record BulkRecycleBinResult(Guid[] ChangedIds, int Skipped, bool ResumedSchedule);
+public record BulkRecycleBinResult(Guid[] ChangedIds, int Skipped);
 
 public class BulkRecycleBinCommandHandler(BlogDbContext db, IEventMediator events, TimeProvider clock)
     : ICommandHandler<BulkRecycleBinCommand, BulkRecycleBinResult>
@@ -16,12 +16,7 @@ public class BulkRecycleBinCommandHandler(BlogDbContext db, IEventMediator event
     {
         var expected = request.Posts.ToDictionary(p => p.Id, p => p.DeletedAtUtc);
         var destroy = request.Action == RecycleBinAction.Destroy;
-        var mode = request.Action switch
-        {
-            RecycleBinAction.RestoreDraft => RestoreMode.Draft,
-            RecycleBinAction.Restore or RecycleBinAction.Destroy => RestoreMode.Automatic,
-            _ => throw new ArgumentOutOfRangeException(nameof(request))
-        };
+        if (!Enum.IsDefined(request.Action)) throw new ArgumentOutOfRangeException(nameof(request));
 
         while (expected.Count > 0)
         {
@@ -34,12 +29,12 @@ public class BulkRecycleBinCommandHandler(BlogDbContext db, IEventMediator event
             else
             {
                 var now = clock.GetUtcNow().UtcDateTime;
-                foreach (var post in posts) PostEntityHelper.Restore(post, mode, now);
+                foreach (var post in posts) PostEntityHelper.Restore(post, now);
             }
 
             try
             {
-                await PostEntityHelper.SaveWithRoutesAsync(db, posts, ct);
+                await db.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException ex)
             {
@@ -53,10 +48,9 @@ public class BulkRecycleBinCommandHandler(BlogDbContext db, IEventMediator event
             }
 
             await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-            return new(posts.Select(p => p.Id).ToArray(), request.Posts.Length - posts.Count,
-                !destroy && posts.Any(p => p.PostStatus == PostStatus.Scheduled));
+            return new(posts.Select(p => p.Id).ToArray(), request.Posts.Length - posts.Count);
         }
 
-        return new([], request.Posts.Length, false);
+        return new([], request.Posts.Length);
     }
 }

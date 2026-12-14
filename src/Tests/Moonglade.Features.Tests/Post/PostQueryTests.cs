@@ -39,13 +39,15 @@ public class PostQueryTests
     }
 
     [Theory]
-    [InlineData(PostStatus.Draft)]
-    [InlineData(PostStatus.Scheduled)]
-    public async Task StatusSegments_IncludeMetadataAndExcludeDeletedAndOtherStatuses(PostStatus status)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StatusSegments_IncludeMetadataAndExcludeDeletedAndOtherStatuses(bool scheduled)
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
+        const PostStatus status = PostStatus.Draft;
         var post = CreatePost(Guid.NewGuid(), "target", status, null);
+        if (scheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
         post.PostCategory.Add(new PostCategoryEntity
         {
             Category = new CategoryEntity { Id = 100, DisplayName = "Cloud", Slug = "cloud" }
@@ -56,12 +58,36 @@ public class PostQueryTests
         await db.SaveChangesAsync(ct);
 
         var posts = await new ListPostSegmentByStatusQueryHandler(db)
-            .HandleAsync(new ListPostSegmentByStatusQuery(status), ct);
+            .HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
 
         var result = Assert.Single(posts);
         Assert.Equal(post.Id, result.Id);
+        Assert.Equal(post.ScheduledPublishTimeUtc, result.ScheduledPublishTimeUtc);
         Assert.Equal(["Cloud"], result.Categories);
         Assert.Equal(["Azure"], result.Tags);
+    }
+
+    [Fact]
+    public async Task PostLists_IncludeScheduledDraftsAndSeparateDeletedPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var plain = CreatePost(Guid.NewGuid(), "plain", PostStatus.Draft, null);
+        var timed = CreatePost(Guid.NewGuid(), "timed", PostStatus.Draft, null);
+        timed.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        var published = CreatePost(Guid.NewGuid(), "published", PostStatus.Published, DateTime.UtcNow);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
+        db.Post.AddRange(plain, timed, published, deleted);
+        await db.SaveChangesAsync(ct);
+
+        var handler = new ListPostSegmentByStatusQueryHandler(db);
+        async Task<Guid[]> Ids(PostListKind kind) =>
+            (await handler.HandleAsync(new ListPostSegmentByStatusQuery(kind), ct)).Select(p => p.Id).Order().ToArray();
+
+        Assert.Equal(new[] { plain.Id, timed.Id }.Order(), await Ids(PostListKind.Draft));
+        Assert.Equal([timed.Id], await Ids(PostListKind.Scheduled));
+        Assert.Equal([published.Id], await Ids(PostListKind.Published));
+        Assert.Equal([deleted.Id], await Ids(PostListKind.Deleted));
     }
 
     [Theory]
@@ -72,15 +98,15 @@ public class PostQueryTests
     {
         using var db = CreateDbContext();
         var expected = DateTime.UtcNow.AddMinutes(minutes);
-        var first = CreatePost(Guid.NewGuid(), "first", PostStatus.Scheduled, null);
+        var first = CreatePost(Guid.NewGuid(), "first", PostStatus.Draft, null);
         first.ScheduledPublishTimeUtc = expected;
-        var later = CreatePost(Guid.NewGuid(), "later", PostStatus.Scheduled, null);
+        var later = CreatePost(Guid.NewGuid(), "later", PostStatus.Draft, null);
         later.ScheduledPublishTimeUtc = expected.AddHours(1);
-        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Scheduled, null, isDeleted: true);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
         deleted.ScheduledPublishTimeUtc = expected.AddHours(-1);
-        var draft = CreatePost(Guid.NewGuid(), "draft", PostStatus.Draft, null);
-        draft.ScheduledPublishTimeUtc = expected.AddHours(-2);
-        db.Post.AddRange(first, later, deleted, draft, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Scheduled, null));
+        var published = CreatePost(Guid.NewGuid(), "published", PostStatus.Published, expected.AddDays(-1));
+        published.ScheduledPublishTimeUtc = expected.AddHours(-2);
+        db.Post.AddRange(first, later, deleted, published, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Draft, null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new GetNextScheduledPostTimeQueryHandler(db).HandleAsync(new GetNextScheduledPostTimeQuery(),
@@ -93,9 +119,9 @@ public class PostQueryTests
     public async Task NextScheduledTime_WithoutEligibleSchedules_ReturnsNull()
     {
         using var db = CreateDbContext();
-        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Scheduled, null, isDeleted: true);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
         deleted.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);
-        db.Post.AddRange(deleted, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Scheduled, null));
+        db.Post.AddRange(deleted, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Draft, null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new GetNextScheduledPostTimeQueryHandler(db).HandleAsync(new GetNextScheduledPostTimeQuery(),

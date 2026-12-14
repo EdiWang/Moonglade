@@ -15,11 +15,11 @@ public class PublishPostCommandHandler(
     public async Task HandleAsync(PublishPostCommand request, CancellationToken ct)
     {
         var post = await db.Post.FindAsync([request.Id], ct);
-        if (post == null) return;
+        if (post == null || post.ScheduledPublishTimeUtc.HasValue) throw new PostChangedException(request.Id);
 
         var utcNow = DateTime.UtcNow;
 
-        PostEntityHelper.SetStatus(post, PostStatus.Published, utcNow);
+        PostEntityHelper.Publish(post, utcNow);
         post.LastModifiedUtc = utcNow;
 
         if (await PostEntityHelper.SaveWithRoutesAsync(db, [post], ct) > 0)

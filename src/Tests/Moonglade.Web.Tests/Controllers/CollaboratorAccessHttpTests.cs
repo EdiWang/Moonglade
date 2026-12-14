@@ -39,7 +39,7 @@ public class CollaboratorAccessHttpTests
         ("DELETE", $"/api/post/{Id}/recycle"), ("POST", "/api/post/keep-alive"), ("GET", "/api/post/list/recyclebin"),
         ("POST", $"/api/post/recyclebin/{Id}/preview"), ("POST", $"/api/post/scheduled/{Id}/preview"), ("PUT", $"/api/schedule/{Id}/reschedule"),
         ("PUT", $"/api/schedule/{Id}/publish"), ("PUT", $"/api/schedule/{Id}/cancel"), ("PUT", $"/api/schedule/{Id}/recycle"),
-        ("GET", "/api/schedule/list"), ("PUT", $"/api/schedule/cancel/{Id}"), ("PUT", $"/api/schedule/postpone/{Id}"),
+        ("GET", "/api/schedule/list"),
         ("POST", "/api/post/recyclebin/restore"),
         ("POST", $"/api/post/{Id}/restore"), ("POST", $"/api/post/page/{Id}/restore"),
         ("GET", "/api/page/segment/list"), ("GET", $"/api/page/{Id}"), ("POST", "/api/page"),

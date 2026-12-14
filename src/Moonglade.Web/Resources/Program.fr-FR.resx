@@ -1608,9 +1608,6 @@
   <data name="Saving..." xml:space="preserve">
     <value>Enregistrement...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>Programmation annulée, article déplacé dans les brouillons</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>
@@ -2950,7 +2947,8 @@
   <data name="Missing publish time" xml:space="preserve"><value>Date de publication manquante</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>Reporter de 24 heures</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Publication imminente</value></data>
-  <data name="Move to drafts" xml:space="preserve"><value>Déplacer vers les brouillons</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>Non programmé</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>Annuler la programmation</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Impossible de charger les publications programmées.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Actualiser</value></data>
   <data name="Search scheduled posts" xml:space="preserve"><value>Rechercher une publication programmée</value></data>
@@ -2979,10 +2977,8 @@
   <data name="Recycle Bin is empty" xml:space="preserve"><value>La corbeille est vide</value></data>
   <data name="Search deleted posts" xml:space="preserve"><value>Rechercher des articles supprimés</value></data>
   <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>Le contenu de la corbeille a changé. Vérifiez la liste et réessayez.</value></data>
-  <data name="The scheduled time has passed. This post may be published immediately after recovery." xml:space="preserve"><value>La date de publication prévue est passée. Cet article pourrait être publié dès sa restauration.</value></data>
   <data name="This action cannot be undone." xml:space="preserve"><value>Cette action est irréversible.</value></data>
-  <data name="Published posts become public again. If a URL is taken, a suffix is added." xml:space="preserve"><value>Les articles publiés redeviennent publics. Si une URL est déjà utilisée, un suffixe est ajouté.</value></data>
-  <data name="This post will resume its original schedule." xml:space="preserve"><value>Cet article retrouvera sa date de publication prévue.</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>Les articles restaurés sont enregistrés comme brouillons sans date de publication prévue.</value></data>
   <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Tous les articles de la corbeille seront définitivement supprimés, y compris ceux masqués par les filtres.</value></data>
   <data name="Type DELETE to confirm" xml:space="preserve"><value>Saisissez DELETE pour confirmer</value></data>
   <data name="View published posts" xml:space="preserve"><value>Voir les articles publiés</value></data>
@@ -2992,16 +2988,13 @@
   <data name="Just now" xml:space="preserve"><value>À l’instant</value></data>
   <data name="Older" xml:space="preserve"><value>Plus anciens</value></data>
   <data name="Oldest deleted first" xml:space="preserve"><value>Suppressions les plus anciennes</value></data>
-  <data name="Publishing this draft later will generate a URL using the new publication date." xml:space="preserve"><value>La publication de ce brouillon générera une URL avec la nouvelle date de publication.</value></data>
   <data name="Recently deleted" xml:space="preserve"><value>Suppressions récentes</value></data>
-  <data name="Restore as draft" xml:space="preserve"><value>Restaurer en brouillon</value></data>
   <data name="Unknown" xml:space="preserve"><value>Inconnu</value></data>
   <data name="Unknown deletion date" xml:space="preserve"><value>Date de suppression inconnue</value></data>
   <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>Réussites {0} · Ignorés {1} · Non confirmés {2}</value></data>
   <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>Articles mis à la corbeille : {0}</value></data>
   <data name="Select all results" xml:space="preserve"><value>Sélectionner tous les résultats</value></data>
   <data name="Shift-click to select a range" xml:space="preserve"><value>Maj + clic pour sélectionner une plage</value></data>
-  <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>Les publications à venir reprennent. Les articles sans date ou dont la date est passée redeviennent des brouillons.</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>Les articles modifiés seront ignorés.</value></data>
   <data name="New Page" xml:space="preserve"><value>Nouvelle page</value></data>
   <data name="Search by title or URL" xml:space="preserve"><value>Rechercher par titre ou URL</value></data>

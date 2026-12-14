@@ -219,8 +219,8 @@
                     class="btn btn-outline-accent"
                     id="btn-save"
                     x-bind:disabled="isSaving">
-                <span x-show="formData.postStatus === 'Draft'" x-cloak>@SharedLocalizer["Save"]</span>
-                <span x-show="formData.postStatus === 'Published' || formData.postStatus === 'Scheduled'" x-cloak>@SharedLocalizer["Update"]</span>
+                <span x-show="isDraftPost()" x-cloak>@SharedLocalizer["Save"]</span>
+                <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
             </button>
 
             <button type="submit"
@@ -231,7 +231,7 @@
                     x-bind:disabled="isSaving">
                 <i class="bi-eye me-1"></i>
                 <span x-show="isDraftPost()">@SharedLocalizer["Preview"]</span>
-                <span x-show="formData.postStatus === 'Scheduled'">@SharedLocalizer["Update and preview"]</span>
+                <span x-show="isScheduledPost()">@SharedLocalizer["Update and preview"]</span>
             </button>
 
             <button x-show="formData.postStatus !== 'Published'" x-cloak

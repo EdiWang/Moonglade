@@ -29,7 +29,7 @@ public class ScheduleController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> List()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Scheduled), HttpContext.RequestAborted);
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostListKind.Scheduled), HttpContext.RequestAborted);
         return Ok(posts);
     }
 
@@ -51,7 +51,6 @@ public class ScheduleController(
         var command = new ChangeScheduleCommand(postId, operation,
             request.ExpectedScheduleUtc?.UtcDateTime, request.ExpectedModifiedUtc?.UtcDateTime, newTime, ActivityActor.FromPrincipal(User).AccountId);
         var result = await CommandMediator.SendAsync(command, ct);
-        if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
         if (result == ScheduleResult.Conflict)
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: localizer["The post changed. Reload the page to see its current state."]);
@@ -69,38 +68,6 @@ public class ScheduleController(
         };
         await LogActivityAsync(eventKey, $"Post #{postId}", ActivityLogDetails.Create(("PostId", postId)),
             targetId: postId.ToString());
-        return NoContent();
-    }
-
-    [HttpPut("cancel/{postId:guid}")]
-    [PostWriteConflict]
-    public async Task<IActionResult> Cancel([NotEmpty] Guid postId)
-    {
-        await CommandMediator.SendAsync(new CancelScheduleCommand(postId));
-
-        await LogActivityAsync(
-            ActivityEvents.PostScheduleCancelled,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
-
-        return NoContent();
-    }
-
-    [HttpPut("postpone/{postId:guid}")]
-    [PostWriteConflict]
-    public async Task<IActionResult> Postpone([NotEmpty] Guid postId, [FromQuery][Range(1, 24)] int hours = 24)
-    {
-        await CommandMediator.SendAsync(new PostponePostCommand(postId, hours));
-
-        await LogActivityAsync(
-            ActivityEvents.PostSchedulePostponed,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(
-                ("PostId", postId),
-                ("Hours", hours)),
-            targetId: postId.ToString());
-
         return NoContent();
     }
 }
