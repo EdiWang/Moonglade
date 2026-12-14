@@ -1,5 +1,10 @@
 import { parseUtcDate } from './utils.module.mjs';
 
+export function draftFilter(search) {
+    const filter = new URLSearchParams(search).get('filter');
+    return filter === 'scheduled' || filter === 'unscheduled' ? filter : 'all';
+}
+
 function dayNumber(date) {
     return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 }

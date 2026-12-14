@@ -2,12 +2,15 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" x-on:submit.prevent="submitSchedule()">
             <div class="modal-header">
-                <h5 id="rescheduleTitle" class="modal-title">@SharedLocalizer["Reschedule"]</h5>
+                <h5 id="rescheduleTitle" class="modal-title">
+                    <span x-show="editing?.date">@SharedLocalizer["Reschedule"]</span>
+                    <span x-show="!editing?.date">@SharedLocalizer["Schedule Publish"]</span>
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" :disabled="saving" aria-label="@SharedLocalizer["Close"]"></button>
             </div>
             <div class="modal-body">
                 <h6 class="text-break" x-text="editing?.title"></h6>
-                <div class="small text-muted mb-3">@SharedLocalizer["Scheduled for"] <span x-text="editing?.timestamp"></span></div>
+                <div class="small text-muted mb-3" x-show="editing?.date">@SharedLocalizer["Scheduled for"] <span x-text="editing?.timestamp"></span></div>
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <template x-for="hours in [1, 3, 24]" :key="hours">
                         <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjust(hours)">
@@ -33,7 +36,10 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" :disabled="saving">@SharedLocalizer["Cancel"]</button>
-                <button type="submit" class="btn btn-accent" :disabled="!canReschedule">@SharedLocalizer["Reschedule"]</button>
+                <button type="submit" class="btn btn-accent" :disabled="!canReschedule">
+                    <span x-show="editing?.date">@SharedLocalizer["Reschedule"]</span>
+                    <span x-show="!editing?.date">@SharedLocalizer["Schedule Publish"]</span>
+                </button>
             </div>
         </form>
     </div>

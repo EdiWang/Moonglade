@@ -1,29 +1,20 @@
-import { Alpine } from './alpine-init.mjs';
 import { writeSchedule } from './admin.schedule.action.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString, toLocalDateTimeInputValue } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
-import { createQuickOpen } from './admin.post.quick-open.mjs';
-import { createPostPreview } from './admin.post.preview.mjs';
-import { dateRange, createScheduleFormatter, prepareSchedule, adjustSchedule, sameDayPosts, nextRefreshDelay } from './admin.scheduled.list.mjs';
+import { dateRange, createScheduleFormatter, adjustSchedule, sameDayPosts } from './admin.scheduled.list.mjs';
 
-const densityKey = 'admin.scheduled.density';
 const collapseKey = 'admin.scheduled.collapsed';
 
-Alpine.data('scheduledManager', () => ({
-    ...createQuickOpen(),
-    ...createPostPreview('/api/post/scheduled/'),
-    previewItems: [],
-    density: 'standard',
+export const createScheduleTools = () => ({
     editing: null,
     proposed: '',
     validation: '',
     revision: 0,
     dialog: null,
-    posts: [],
+    scheduledPosts: [],
     view: { groups: [], next: null, count: 0 },
-    searchText: history.state?.scheduleSearch ?? '',
     filters: history.state?.scheduleFilters ?? { category: '', tag: '', from: '', to: '', period: 0 },
     month: new Date(history.state?.scheduleMonth ?? Date.now()),
     filtersOpen: false,
@@ -31,14 +22,10 @@ Alpine.data('scheduledManager', () => ({
     tags: [],
     updated: '',
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    collapsed: false,
-    isLoading: true,
-    failed: false,
+    nextCollapsed: false,
     saving: false,
-    timer: null,
 
-    init() {
-        this.initFinder();
+    initSchedule() {
         this.filtersOpen = this.filtered;
         const labels = document.getElementById('localizedStrings').dataset;
         this.formatSchedule = createScheduleFormatter(labels.locale, labels);
@@ -50,28 +37,10 @@ Alpine.data('scheduledManager', () => ({
         });
         this.$refs.reschedule.addEventListener('shown.bs.modal', () => this.$refs.localTime.focus());
         try {
-            const density = localStorage.getItem(densityKey);
-            if (['comfortable', 'compact'].includes(density)) this.density = density;
-            this.collapsed = localStorage.getItem(collapseKey) === 'true';
+            this.nextCollapsed = localStorage.getItem(collapseKey) === 'true';
         } catch {
             // Browser storage is optional.
         }
-        this.$watch('searchText', () => this.applyFilters());
-        this.onVisibility = () => {
-            clearTimeout(this.timer);
-            if (!document.hidden && !this.saving) this.loadPosts();
-        };
-        document.addEventListener('visibilitychange', this.onVisibility);
-        this.loadPosts(history.state?.scrollTop ?? 0);
-    },
-
-    destroy() {
-        this.destroyFinder();
-        this.closePreview();
-        this.dialog.dispose();
-        this.revision++;
-        clearTimeout(this.timer);
-        document.removeEventListener('visibilitychange', this.onVisibility);
     },
 
     get filtered() {
@@ -79,18 +48,9 @@ Alpine.data('scheduledManager', () => ({
         return !!(category || tag || from || to);
     },
 
-    applyFilters() {
-        this.refresh();
-        history.replaceState({
-            ...history.state, scheduleSearch: this.searchText, scheduleFilters: { ...this.filters },
-            scheduleMonth: this.month.getTime(), scrollTop: 0
-        }, '');
-        document.querySelector('.admin-main-body').scrollTop = 0;
-    },
-
     changeMonth(offset) {
         this.month = new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
-        this.applyFilters();
+        this.refresh();
     },
 
     changeDate(input, field) {
@@ -109,7 +69,7 @@ Alpine.data('scheduledManager', () => ({
             this.month = new Date(anchor + 'T12:00');
             this.filtersOpen = true;
         }
-        this.applyFilters();
+        this.refresh();
     },
 
     selectDay(key) {
@@ -128,72 +88,33 @@ Alpine.data('scheduledManager', () => ({
         this.setDates('', '');
     },
 
-    refresh() {
+    refreshSchedule() {
         const now = new Date();
         if (this.filters.period) Object.assign(this.filters, dateRange(now, this.filters.period));
-        this.view = this.formatSchedule(this.posts, this.searchText, now, this.filters, this.month);
+        this.view = this.formatSchedule(this.scheduledPosts, this.searchText, now, this.filters, this.month);
         this.previewItems = this.view.groups.flatMap(group => group.posts);
-        if (this.previewPost) {
-            const current = this.previewItems.find(item => item.id === this.previewPost.id);
-            if (!current) this.closePreview();
-            else if (current.lastModifiedUtc !== this.previewPost.lastModifiedUtc) this.preview(current);
-            else this.previewPost = current;
-        }
     },
 
     toggleNext() {
-        this.collapsed = !this.collapsed;
+        this.nextCollapsed = !this.nextCollapsed;
+        this.observeCounts();
         try {
-            localStorage.setItem(collapseKey, String(this.collapsed));
+            localStorage.setItem(collapseKey, String(this.nextCollapsed));
         } catch {
             // Retain the preference for this visit.
         }
     },
 
-    setDensity(value) {
-        this.density = value;
-        try {
-            localStorage.setItem(densityKey, value);
-        } catch {
-            // Keep the selection for this visit.
-        }
-    },
-
-    queueRefresh() {
-        clearTimeout(this.timer);
-        if (document.hidden) return;
-        const delay = this.failed ? 30000 : nextRefreshDelay(this.posts, new Date());
-        this.timer = setTimeout(() => {
-            if (!document.hidden && !this.saving) this.loadPosts();
-        }, delay);
-    },
-
-    async loadPosts(scrollTop) {
-        clearTimeout(this.timer);
-        const revision = ++this.revision;
-        this.isLoading = true;
-        try {
-            const posts = prepareSchedule(await fetch2('/api/schedule/list', 'GET'));
-            if (revision !== this.revision) return;
-            this.posts = posts;
-            const options = (field, selected) => [...new Set(posts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-            this.categories = options('categories', this.filters.category);
-            this.tags = options('tags', this.filters.tag);
-            this.updated = new Date().toLocaleTimeString(getLocalizedString('locale'));
-            this.failed = false;
-        } catch {
-            if (revision !== this.revision) return;
-            this.failed = true;
-        }
-        this.isLoading = false;
-        this.refresh();
-        this.queueRefresh();
-        if (scrollTop != null) this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = scrollTop);
+    updateScheduleOptions() {
+        const options = (field, selected) => [...new Set(this.scheduledPosts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        this.categories = options('categories', this.filters.category);
+        this.tags = options('tags', this.filters.tag);
+        this.updated = new Date().toLocaleTimeString(getLocalizedString('locale'));
     },
 
     openReschedule(post) {
         if (!post || this.saving) return;
-        this.editing = post;
+        this.editing = post.scheduled ? { ...post, date: post.scheduled, timestamp: post.scheduleLabel } : post;
         this.proposed = toLocalDateTimeInputValue(post.scheduledPublishTimeUtc);
         this.validation = '';
         this.dialog.show();
@@ -232,7 +153,7 @@ Alpine.data('scheduledManager', () => ({
 
     get nearby() {
         if (!this.editing || !this.proposed) return [];
-        return sameDayPosts(this.posts, this.editing.id, this.proposed);
+        return sameDayPosts(this.scheduledPosts, this.editing.id, this.proposed);
     },
 
     localTime(date) {
@@ -244,12 +165,12 @@ Alpine.data('scheduledManager', () => ({
         const post = this.editing;
         this.validation = '';
         try {
-            await this.write(post, 'reschedule', {
+            await this.write(post, post.date ? 'reschedule' : 'schedule', {
                 scheduledPublishLocalTime: this.proposed,
                 clientTimeZoneId: this.zone
             });
             this.dialog.hide();
-            success(getLocalizedString('rescheduled'));
+            success(getLocalizedString(post.date ? 'rescheduled' : 'saved'));
         } catch (err) {
             this.validation = err.message || String(err);
         }
@@ -261,7 +182,13 @@ Alpine.data('scheduledManager', () => ({
         this.revision++;
         this.isLoading = false;
         try {
-            await writeSchedule(post, action, changes);
+            if (post.scheduledPublishTimeUtc || action === 'schedule') {
+                await writeSchedule(post, action, changes);
+            } else {
+                await fetch2('/api/post/' + post.id + '/' + action, action === 'publish' ? 'PUT' : 'DELETE', null, { includeStatus: true });
+            }
+            if (['publish', 'recycle'].includes(action) && this.pinned.includes(post.id))
+                this.savePins(this.pinned.filter(id => id !== post.id));
             await this.loadPosts();
         } catch (err) {
             if (err.status === 409) await this.loadPosts();
@@ -281,7 +208,9 @@ Alpine.data('scheduledManager', () => ({
         };
         const [message, icon] = actions[action];
         const title = getLocalizedString(action);
-        const details = [getLocalizedString('scheduledFor').replace('{0}', post.timestamp)];
+        const details = [];
+        if (post.scheduledPublishTimeUtc) details.push(getLocalizedString('scheduledFor').replace('{0}', post.scheduleLabel || post.timestamp));
+        if (action === 'recycle') details.push(getLocalizedString('confirmDelete'));
         if (action === 'publish') details.push(getLocalizedString('confirmPublish'));
         showConfirmModal({
             title,
@@ -302,4 +231,4 @@ Alpine.data('scheduledManager', () => ({
             }
         });
     }
-}));
+});

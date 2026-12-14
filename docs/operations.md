@@ -12,7 +12,9 @@ Pending setup redirects page requests to the setup page and returns HTTP 503 for
 
 Apply [database upgrade 18](../database/README.md) before starting the new version on an existing installation. Review **Scheduled** first: overdue posts can publish immediately on startup. Cancel or change any schedule that should not run.
 
-**Drafts** includes all unpublished posts. Filter by **Scheduled** or **Unscheduled**, or open **Scheduled** for the calendar. Saving a scheduled draft updates what will go live without changing the deadline. Use **Publish now** to publish early or cancel the schedule to keep the draft private. A new or changed schedule must be in the future.
+In **Posts → Drafts**, use **All**, **Unscheduled** or **Scheduled** to switch views. The counts show how many drafts are in each view. **Scheduled** shows the publication calendar, countdown and upcoming posts. Old Scheduled bookmarks and **Manage schedule** on the dashboard open this view.
+
+Use a draft's actions menu to schedule it or publish it now. Saving a scheduled draft updates what will go live without changing the deadline. Use **Reschedule** to change the deadline or **Cancel schedule** to keep the draft private. A new or changed schedule must be in the future.
 
 **Unpublish** takes a post offline without releasing its address. Republishing uses the original publication date and URL unless you change the slug. Moving a post to the Recycle Bin cancels its schedule. There is no temporary Undo for posts. Restore always returns a private, unscheduled draft; publish it explicitly to bring it back online. Permanent deletion releases the address. These rules do not change standalone pages.
 

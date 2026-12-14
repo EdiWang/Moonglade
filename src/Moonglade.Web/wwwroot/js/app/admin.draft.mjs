@@ -1,25 +1,26 @@
 import { Alpine } from './alpine-init.mjs';
-import { writeSchedule } from './admin.schedule.action.mjs';
+import { createScheduleTools } from './admin.scheduled.mjs';
+import { nextRefreshDelay, prepareSchedule } from './admin.scheduled.list.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { getLocalizedString } from './utils.module.mjs';
-import { success, error } from './toastService.mjs';
-import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
+import { error } from './toastService.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
-import { draftList, prepareDrafts } from './admin.draft.list.mjs';
+import { draftFilter, draftList, prepareDrafts } from './admin.draft.list.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
 
 const densityKey = 'admin.drafts.density';
 const pinKey = 'admin.drafts.pins.' + getLocalizedString('account');
 const collapseKey = 'admin.drafts.collapsed';
 
-Alpine.data('draftManager', () => ({
+Alpine.data('draftManager', () => Object.assign(createScheduleTools(), {
     ...createQuickOpen(),
     ...createPostPreview('/api/post/drafts/'),
     pinned: [],
     inactive: history.state?.draftInactive ?? false,
-    schedule: history.state?.draftSchedule ?? 'all',
+    schedule: draftFilter(location.search),
     density: 'standard',
     previewItems: [],
+    filterTotal: 0,
     counts: {},
     countObserver: null,
     posts: [],
@@ -34,6 +35,7 @@ Alpine.data('draftManager', () => ({
 
     init() {
         this.initFinder();
+        this.initSchedule();
         this.countObserver = new IntersectionObserver(entries => {
             const ids = new Set();
             for (const entry of entries) {
@@ -56,57 +58,113 @@ Alpine.data('draftManager', () => ({
             // Browser storage is optional.
         }
         this.$watch('previewPost', post => {
+            this.observeCounts();
             if (post && (this.counts[post.id] === undefined || this.counts[post.id] === false)) {
                 this.loadCounts([post.id]);
             }
         });
         this.$watch('searchText', () => this.refresh());
         this.$watch('inactive', () => this.refresh());
-        this.$watch('schedule', () => this.refresh());
         this.$watch('sort', () => this.refresh());
-        this.timer = setInterval(() => this.refresh(false), 60000);
-        this.loadPosts();
+        this.onVisibility = () => {
+            clearTimeout(this.timer);
+            if (!document.hidden && !this.saving) this.loadPosts();
+        };
+        document.addEventListener('visibilitychange', this.onVisibility);
+        this.loadPosts(history.state?.scrollTop ?? 0);
     },
 
     destroy() {
         this.destroyFinder();
         this.closePreview();
         this.countObserver.disconnect();
-        clearInterval(this.timer);
+        this.dialog.dispose();
+        this.revision++;
+        clearTimeout(this.timer);
+        document.removeEventListener('visibilitychange', this.onVisibility);
     },
 
-    async loadPosts() {
+    selectFilter(filter) {
+        if (this.schedule === filter) return;
         this.closePreview();
-        this.counts = {};
+        this.schedule = filter;
+        this.refresh();
+    },
+
+    queueRefresh() {
+        clearTimeout(this.timer);
+        if (document.hidden) return;
+        const delay = this.failed ? 30000 : nextRefreshDelay(this.scheduledPosts, new Date());
+        this.timer = setTimeout(() => {
+            if (!document.hidden && !this.saving) this.loadPosts();
+        }, delay);
+    },
+
+    async loadPosts(scrollTop) {
+        clearTimeout(this.timer);
+        const revision = ++this.revision;
         this.isLoading = true;
-        this.failed = false;
         try {
             const data = await fetch2('/api/post/drafts', 'GET');
+            if (revision !== this.revision) return;
+            const versions = new Map(this.posts.map(p => [p.id, p.lastModifiedUtc]));
+            const counts = {};
+            for (const post of data.posts) {
+                if (versions.get(post.id) === post.lastModifiedUtc && typeof this.counts[post.id] === 'number')
+                    counts[post.id] = this.counts[post.id];
+            }
+            this.counts = counts;
             this.posts = prepareDrafts(data.posts);
-            this.refresh(false);
+            this.scheduledPosts = prepareSchedule(data.posts.filter(post => post.scheduledPublishTimeUtc));
+            this.updateScheduleOptions();
+            this.failed = false;
         } catch {
+            if (revision !== this.revision) return;
             this.failed = true;
-        } finally {
-            this.isLoading = false;
         }
-        this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = history.state?.scrollTop ?? 0);
+        this.isLoading = false;
+        this.refresh(false);
+        this.queueRefresh();
+        if (scrollTop != null) this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = scrollTop);
     },
 
     refresh(reset = true) {
-        this.groups = draftList(this.posts, this.searchText, this.sort, new Date(), getLocalizedString('locale'), this.pinned, this.inactive, this.schedule);
-        this.previewItems = this.groups.flatMap(group => group.posts);
-        this.resume = this.inactive || this.searchText.trim() || this.schedule !== 'all' ? null : this.previewItems.find(post => post.id === this.posts[0]?.id);
-        if (this.previewPost && !this.previewItems.some(post => post.id === this.previewPost.id)) this.closePreview();
+        if (this.schedule === 'scheduled') {
+            this.filterTotal = this.scheduledPosts.length;
+            this.refreshSchedule();
+        } else {
+            this.filterTotal = this.schedule === 'all' ? this.posts.length : this.posts.length - this.scheduledPosts.length;
+            this.groups = draftList(this.posts, this.searchText, this.sort, new Date(), getLocalizedString('locale'), this.pinned, this.inactive, this.schedule);
+            this.previewItems = this.groups.flatMap(group => group.posts);
+            const latest = this.posts.find(post => this.schedule === 'all' || !post.scheduled);
+            this.resume = this.inactive || this.searchText.trim() ? null : this.previewItems.find(post => post.id === latest?.id);
+        }
+        if (this.previewPost) {
+            const current = this.previewItems.find(item => item.id === this.previewPost.id);
+            if (!current) this.closePreview();
+            else if (current.lastModifiedUtc !== this.previewPost.lastModifiedUtc) this.preview(current);
+            else this.previewPost = current;
+        }
+        this.observeCounts();
+        if (reset) {
+            const url = new URL(location.href);
+            if (this.schedule === 'all') url.searchParams.delete('filter');
+            else url.searchParams.set('filter', this.schedule);
+            history.replaceState({
+                ...history.state, draftSearch: this.searchText, draftSort: this.sort, draftInactive: this.inactive,
+                scheduleFilters: { ...this.filters }, scheduleMonth: this.month.getTime(), scrollTop: 0
+            }, '', url);
+            document.querySelector('.admin-main-body').scrollTop = 0;
+        }
+    },
+
+    observeCounts() {
         this.$nextTick(() => {
             this.countObserver.disconnect();
             document.querySelectorAll('[data-count-id]').forEach(element => {
                 if (this.counts[element.dataset.countId] === undefined) this.countObserver.observe(element);
             });
         });
-        if (reset) {
-            history.replaceState({ ...history.state, draftSearch: this.searchText, draftSort: this.sort, draftInactive: this.inactive, draftSchedule: this.schedule, scrollTop: 0 }, '');
-            document.querySelector('.admin-main-body').scrollTop = 0;
-        }
     },
 
     async loadCounts(ids) {
@@ -168,37 +226,5 @@ Alpine.data('draftManager', () => ({
         }
     },
 
-    label: getLocalizedString,
-
-    confirmAction(post, action) {
-        const publish = action === 'publish';
-        if (publish && !post.scheduled) return;
-        const title = getLocalizedString(action);
-        showConfirmModal({
-            title,
-            body: escapeHtml(getLocalizedString(publish ? 'confirmPublish' : 'confirmDelete')) + '<br><strong>' + escapeHtml(post.title) + '</strong>' +
-                (post.scheduled ? '<br>' + escapeHtml(getLocalizedString('scheduledFor').replace('{0}', post.scheduleLabel)) : ''),
-            confirmText: title,
-            confirmClass: publish ? 'btn-accent' : 'btn-outline-danger',
-            confirmIcon: publish ? 'bi-send' : 'bi-trash',
-            onConfirm: async () => {
-                try {
-                    if (post.scheduled) {
-                        await writeSchedule(post, action);
-                    } else {
-                        await fetch2('/api/post/' + post.id + '/recycle', 'DELETE');
-                    }
-                    if (this.pinned.includes(post.id)) this.savePins(this.pinned.filter(id => id !== post.id));
-                    this.posts = this.posts.filter(item => item.id !== post.id);
-                    this.refresh(false);
-                    success(getLocalizedString(publish ? 'postPublished' : 'postDeleted'));
-                } catch (err) {
-                    if (err.status === 409) await this.loadPosts();
-                    error(err.message || String(err));
-                } finally {
-                    hideConfirmModal();
-                }
-            }
-        });
-    }
+    label: getLocalizedString
 }));

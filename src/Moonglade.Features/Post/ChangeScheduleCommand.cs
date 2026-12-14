@@ -3,7 +3,7 @@ using LiteBus.Events.Abstractions;
 
 namespace Moonglade.Features.Post;
 
-public enum ScheduleAction { Reschedule, Publish, Cancel, Recycle }
+public enum ScheduleAction { Reschedule, Publish, Cancel, Recycle, Schedule }
 
 public enum ScheduleResult { Changed, Unchanged, Conflict, InvalidTime }
 
@@ -15,7 +15,11 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
 {
     public async Task<ScheduleResult> HandleAsync(ChangeScheduleCommand request, CancellationToken ct)
     {
-        var post = await db.Post.ScheduledDrafts().SingleOrDefaultAsync(p => p.Id == request.Id, ct);
+        var drafts = db.Post.FilterByStatus(PostStatus.Draft);
+        var eligible = request.Action == ScheduleAction.Schedule
+            ? drafts.Where(p => p.ScheduledPublishTimeUtc == null)
+            : drafts.Where(p => p.ScheduledPublishTimeUtc != null);
+        var post = await eligible.SingleOrDefaultAsync(p => p.Id == request.Id, ct);
         if (post == null || post.ScheduledPublishTimeUtc != request.ExpectedScheduleUtc ||
             post.LastModifiedUtc != request.ExpectedModifiedUtc)
             return ScheduleResult.Conflict;
@@ -23,6 +27,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
         var now = clock.GetUtcNow().UtcDateTime;
         switch (request.Action)
         {
+            case ScheduleAction.Schedule:
             case ScheduleAction.Reschedule:
                 if (request.NewTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now)
                     return ScheduleResult.InvalidTime;

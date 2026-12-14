@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftList, prepareDrafts } from '../../../Moonglade.Web/wwwroot/js/app/admin.draft.list.mjs';
+import { draftFilter, draftList, prepareDrafts } from '../../../Moonglade.Web/wwwroot/js/app/admin.draft.list.mjs';
 
 const now = new Date(2026, 2, 10, 0, 5);
 const daysAgo = days => new Date(2026, 2, 10 - days, 0, 1).toISOString();
@@ -8,6 +8,14 @@ const daysAgo = days => new Date(2026, 2, 10 - days, 0, 1).toISOString();
 function draft(id, days) {
     return { id, title: id, createTimeUtc: daysAgo(days) };
 }
+
+test('draft filter reads supported query values and defaults to all', () => {
+    assert.equal(draftFilter('?filter=scheduled'), 'scheduled');
+    assert.equal(draftFilter('?q=scheduled&filter=unscheduled'), 'unscheduled');
+    for (const search of ['', '?q=scheduled', '?filter=', '?filter=all', '?filter=published']) {
+        assert.equal(draftFilter(search), 'all');
+    }
+});
 
 test('draft schedule filters include overdue and future drafts and respect pins and search', () => {
     const posts = prepareDrafts([

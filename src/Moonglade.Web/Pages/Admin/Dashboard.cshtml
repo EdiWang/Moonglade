@@ -85,7 +85,7 @@
                             <i class="bi-clock me-1" aria-hidden="true"></i>
                             @SharedLocalizer[stats.NextScheduledPost is null ? "Scheduled" : "Next scheduled post"]
                         </h2>
-                        <a asp-page="/Admin/Scheduled">@SharedLocalizer["Manage schedule"] <i class="bi-arrow-right" aria-hidden="true"></i></a>
+                        <a asp-page="/Admin/Draft" asp-route-filter="scheduled">@SharedLocalizer["Manage schedule"] <i class="bi-arrow-right" aria-hidden="true"></i></a>
                     </div>
                     @if (stats.NextScheduledPost is { } next)
                     {
@@ -182,7 +182,7 @@
             <i class="bi-pencil" aria-hidden="true"></i>
             @SharedLocalizer["Drafts"] <strong>@stats.DraftPostCount.ToString("N0")</strong>
         </a>
-        <a asp-page="/Admin/Scheduled">
+        <a asp-page="/Admin/Draft" asp-route-filter="scheduled">
             <i class="bi-clock" aria-hidden="true"></i>
             @SharedLocalizer["Scheduled"] <strong>@stats.ScheduledPostCount.ToString("N0")</strong>
         </a>

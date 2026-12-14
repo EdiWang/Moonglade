@@ -73,6 +73,72 @@ public partial class ActivityLogHttpTests
     }
 
     [Fact]
+    public async Task Schedule_RequiresCurrentDraftAndWakesOnlyAfterSaving()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            additionalControllers: [typeof(ScheduleController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Plain draft", "plain-draft", DateTime.UtcNow.AddDays(-1));
+        post.ScheduledPublishTimeUtc = null;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var scheduler = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>();
+        var wake = scheduler.GetWakeToken();
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        var route = $"/api/schedule/{post.Id}/schedule";
+        var target = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(4).AddHours(10), DateTimeKind.Unspecified);
+        var request = new ScheduleChangeRequest(null, post.LastModifiedUtc, target, "Asia/Taipei");
+        foreach (var field in new[] { "expectedScheduleUtc", "expectedModifiedUtc" })
+        {
+            var body = JsonSerializer.SerializeToNode(request, JsonSerializerOptions.Web)!.AsObject();
+            Assert.True(body.Remove(field));
+            using var missing = await client.PutAsJsonAsync(route, body, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        }
+        foreach (var invalid in new[]
+        {
+            request with { ScheduledPublishLocalTime = null },
+            request with { ScheduledPublishLocalTime = target.AddDays(-10) },
+            request with { ClientTimeZoneId = "Invalid/Zone" }
+        })
+        {
+            using var rejected = await client.PutAsJsonAsync(route, invalid, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        }
+        foreach (var stale in new[]
+        {
+            request with { ExpectedScheduleUtc = post.LastModifiedUtc },
+            request with { ExpectedModifiedUtc = null },
+            request with { ExpectedModifiedUtc = post.LastModifiedUtc?.AddMinutes(-1) }
+        })
+        {
+            using var conflict = await client.PutAsJsonAsync(route, stale, ct);
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        }
+        Assert.False(wake.IsCancellationRequested);
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+
+        using var response = await client.PutAsJsonAsync(route, request, ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(wake.IsCancellationRequested);
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(DateTime.SpecifyKind(target.AddHours(-8), DateTimeKind.Utc), saved.ScheduledPublishTimeUtc);
+        Assert.True(saved.LastModifiedUtc > post.LastModifiedUtc);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal(post.PostContent, saved.PostContent);
+
+        var nextWake = scheduler.GetWakeToken();
+        using var replay = await client.PutAsJsonAsync(route, request, ct);
+        Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
+        Assert.False(nextWake.IsCancellationRequested);
+        Assert.Equal("post.updated", Assert.Single(await fixture.Store.ReadLogsAsync(ct)).EventKey);
+    }
+
+    [Fact]
     public async Task Reschedule_ValidatesWallTimeUpdatesVersionAndProtectsAgainstStaleClients()
     {
         var ct = TestContext.Current.CancellationToken;

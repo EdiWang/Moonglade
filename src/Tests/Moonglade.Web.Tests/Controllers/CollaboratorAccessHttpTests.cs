@@ -39,7 +39,7 @@ public class CollaboratorAccessHttpTests
         ("DELETE", $"/api/post/{Id}/recycle"), ("POST", "/api/post/keep-alive"), ("GET", "/api/post/list/recyclebin"),
         ("POST", $"/api/post/recyclebin/{Id}/preview"), ("POST", $"/api/post/scheduled/{Id}/preview"), ("PUT", $"/api/schedule/{Id}/reschedule"),
         ("PUT", $"/api/schedule/{Id}/publish"), ("PUT", $"/api/schedule/{Id}/cancel"), ("PUT", $"/api/schedule/{Id}/recycle"),
-        ("GET", "/api/schedule/list"),
+        ("GET", "/api/schedule/list"), ("PUT", $"/api/schedule/{Id}/schedule"),
         ("POST", "/api/post/recyclebin/restore"),
         ("POST", $"/api/post/{Id}/restore"), ("POST", $"/api/post/page/{Id}/restore"),
         ("GET", "/api/page/segment/list"), ("GET", $"/api/page/{Id}"), ("POST", "/api/page"),
@@ -97,6 +97,19 @@ public class CollaboratorAccessHttpTests
         ("HEAD", "/image/sample.svg"), ("POST", $"/api/comment/{Id}"), ("POST", "/webmention"),
         ("POST", "/api/postview"), ("POST", "/api/language/set")
     ];
+
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("collaborator")]
+    public async Task LegacyScheduled_RedirectsToFilteredDrafts(string user)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(ct: ct, enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, user, ct);
+        using var response = await client.GetAsync("/admin/post/scheduled", ct);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/admin/post/draft?filter=scheduled", response.Headers.Location?.OriginalString);
+    }
 
     [Fact]
     public async Task DirectRoutes_EnforceContentAndOwnerPermissionsWithValidAntiforgery()

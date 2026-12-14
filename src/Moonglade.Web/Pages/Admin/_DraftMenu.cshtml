@@ -13,7 +13,15 @@
         <a class="dropdown-item" :href="'/admin/post/preview/' + post.id" target="_blank" rel="noopener">
             <i class="bi-box-arrow-up-right me-2"></i>@SharedLocalizer["Open in new tab"]
         </a>
-        <button class="dropdown-item" x-show="post.scheduled" x-on:click="confirmAction(post, 'publish')">
+        <button class="dropdown-item" x-on:click="openReschedule(post)">
+            <i class="bi-calendar2-event me-2"></i>
+            <span x-show="!post.scheduledPublishTimeUtc">@SharedLocalizer["Schedule Publish"]</span>
+            <span x-show="post.scheduledPublishTimeUtc">@SharedLocalizer["Reschedule"]</span>
+        </button>
+        <button class="dropdown-item" x-show="post.scheduledPublishTimeUtc" x-on:click="confirmAction(post, 'cancel')">
+            <i class="bi-arrow-return-left me-2"></i>@SharedLocalizer["Cancel schedule"]
+        </button>
+        <button class="dropdown-item" x-on:click="confirmAction(post, 'publish')">
             <i class="bi-send me-2"></i>@SharedLocalizer["Publish Now"]
         </button>
         <button class="dropdown-item text-danger" x-on:click="confirmAction(post, 'recycle')">

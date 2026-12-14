@@ -39,7 +39,7 @@ public class ScheduleController(
         [FromBody] ScheduleChangeRequest request, CancellationToken ct)
     {
         DateTime? newTime = null;
-        if (operation == ScheduleAction.Reschedule)
+        if (operation is ScheduleAction.Schedule or ScheduleAction.Reschedule)
         {
             var resolution = ScheduledPublishTimeResolver.Resolve(request.ScheduledPublishLocalTime, request.ClientTimeZoneId);
             if (!resolution.Succeeded)

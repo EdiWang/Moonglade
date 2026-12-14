@@ -216,6 +216,85 @@ public class PostStatusCommandTests
         Assert.NotNull(post.RouteLink);
     }
 
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task Schedule_RequiresFutureUtc()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var now = new DateTime(2030, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "plain");
+        post.LastModifiedUtc = null;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), new FixedClock(now));
+        var command = new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, null, null, now.AddTicks(1));
+        foreach (var invalid in new DateTime?[]
+        {
+            null, now.AddTicks(-1), now, DateTime.SpecifyKind(now.AddHours(1), DateTimeKind.Unspecified),
+            DateTime.SpecifyKind(now.AddHours(1), DateTimeKind.Local)
+        })
+        {
+            Assert.Equal(ScheduleResult.InvalidTime, await handler.HandleAsync(command with { NewTimeUtc = invalid }, ct));
+            Assert.Null(post.ScheduledPublishTimeUtc);
+            Assert.Null(post.LastModifiedUtc);
+        }
+
+        Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(command, ct));
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(now.AddTicks(1), saved.ScheduledPublishTimeUtc);
+        Assert.Equal(now, saved.LastModifiedUtc);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Null(saved.PubDateUtc);
+        Assert.False(saved.IsDeleted);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Published, false, false)]
+    [InlineData(PostStatus.Draft, true, false)]
+    [InlineData(PostStatus.Draft, false, true)]
+    public async Task Schedule_RejectsIneligiblePosts(PostStatus status, bool deleted, bool scheduled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), status, "ineligible");
+        post.IsDeleted = deleted;
+        if (scheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var command = new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, post.ScheduledPublishTimeUtc,
+            post.LastModifiedUtc, DateTime.UtcNow.AddDays(2));
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(command.ExpectedScheduleUtc, saved.ScheduledPublishTimeUtc);
+        Assert.Equal(command.ExpectedModifiedUtc, saved.LastModifiedUtc);
+    }
+
+    [Theory]
+    [InlineData(ScheduleAction.Publish)]
+    [InlineData(ScheduleAction.Recycle)]
+    [InlineData(ScheduleAction.Cancel)]
+    public async Task ExistingActions_RejectPlainDraft(ScheduleAction action)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "plain");
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var command = new ChangeScheduleCommand(post.Id, action, null, post.LastModifiedUtc, null);
+        Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.False(saved.IsDeleted);
+        Assert.Equal(command.ExpectedModifiedUtc, saved.LastModifiedUtc);
+    }
+
     [Fact]
     public async Task ChangeScheduleCommand_Reschedule_RequiresDifferentFutureTime()
     {
