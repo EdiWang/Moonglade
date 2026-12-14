@@ -140,27 +140,6 @@ export function createWidgetDraft() {
             widget.items = type === 'ButtonLink' ? [this.newItem(type)] : [];
         },
         normalizeRegion(region) { this.regionWidgets(region).forEach((widget, index) => widget.sortOrder = index); },
-        moveWidget(direction) {
-            const widget = this.selectedWidget;
-            if (!widget) return;
-            const region = this.regionWidgets(widget.region);
-            const index = region.findIndex(item => item.id === widget.id);
-            const destination = index + direction;
-            if (destination < 0 || destination >= region.length) return;
-            this.moveWidgetTo(widget.id, widget.region, direction < 0 ? region[destination].id : (region[destination + 1]?.id ?? null));
-        },
-        canMoveWidget(direction) {
-            const widget = this.selectedWidget;
-            if (!widget) return false;
-            const region = this.regionWidgets(widget.region);
-            const destination = region.findIndex(item => item.id === widget.id) + direction;
-            return destination >= 0 && destination < region.length;
-        },
-        placeWidget(region) {
-            const widget = this.selectedWidget;
-            if (!widget || !widgetRegions.includes(region) || widget.region === region) return;
-            this.moveWidgetTo(widget.id, region);
-        },
         moveWidgetTo(id, region, beforeId = null) {
             const widget = this.widgets.find(item => item.id === id && !item.deleted);
             if (!widget || !widgetRegions.includes(region) || beforeId === id) return;

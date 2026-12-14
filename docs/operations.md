@@ -141,7 +141,7 @@ Disabled or invalid SMTP configuration leaves the site online and pending mail i
 
 ## Widget Placement
 
-In `/admin/widgets`, select a widget in the sidebar structure and edit its content inline. Add by type, drag widgets within or between regions, choose placement, or use Move up/Move down within a region. The regions are Before Profile, After Profile (API: `BeforeTags`), Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
+In `/admin/widgets`, add a widget by type or select one in **Sidebar structure** to edit its content. To reorder widgets or move them between regions, drag the handle beside a widget in **Sidebar structure**. The regions are Before Profile, After Profile (API: `BeforeTags`), Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
 
 **Hot Tags** shows up to 1–20 tags ranked by post count. New widgets default to 10. The default title `Tags` follows the visitor's language; custom titles appear as entered. Clear **Show on blog** to hide the widget without losing its count or placement.
 

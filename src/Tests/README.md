@@ -139,7 +139,7 @@ Follow [Integrated Acceptance](#integrated-acceptance) with separate fresh and l
 
 - Rehearse [upgrade 12 and recovery](../../database/README.md#widget-regionorder-upgrade-12) with the [synthetic widgets and expected order](../../docs/fixtures/widget-composer-fixtures.json). Verify native backup restoration. Check IDs, content, enabled state, UTC values, region and order, including ties and empty collections. Repeat the script with hosts stopped before and after an admin reorder.
 - Exercise complete collection saves in real transactions, last-save-wins, authorization, antiforgery and nonpersisting preview. Compare preview with public rendering. Check public URLs, cache invalidation and activity.
-- Use the real composer at 1440 and 1920 CSS pixels, including short windows, all five resource cultures, light and dark themes, sidebar variants, long, empty and disabled content, and keyboard alternatives for moving widgets. Bring the tab to the foreground to check native keyboard scrolling.
+- Use the real composer at 1440 and 1920 CSS pixels, including short windows, all five resource cultures, light and dark themes, sidebar variants, and long, empty and disabled content. Drag widgets within and between regions in Sidebar structure, including into an empty region. Bring the tab to the foreground to check native keyboard scrolling.
 
 ## Owner Account Release Acceptance
 

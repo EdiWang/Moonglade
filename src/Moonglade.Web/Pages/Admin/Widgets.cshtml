@@ -170,20 +170,6 @@
                             <input id="widget-enabled" class="form-check-input" type="checkbox" x-model="widget.isEnabled" />
                             <label for="widget-enabled" class="form-check-label">@SharedLocalizer["Show on blog"]</label>
                         </div>
-                        <div class="mb-3">
-                            <label for="widget-region" class="form-label">@SharedLocalizer["Placement"]</label>
-                            <select id="widget-region" class="form-select" :value="widget.region" x-on:change="changeRegion($event.target.value)" :aria-invalid="!!fieldError('region')" aria-describedby="widget-region-error">
-                                @foreach (var region in regions)
-                                {
-                                    <option value="@region.Region">@SharedLocalizer[region.Label]</option>
-                                }
-                            </select>
-                            <div id="widget-region-error" class="widget-field-error" x-text="fieldError('region')"></div>
-                        </div>
-                        <div class="widget-move-actions mb-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(-1)" :disabled="!canMoveWidget(-1)"><i class="bi-arrow-up me-1" aria-hidden="true"></i>@SharedLocalizer["Move up"]</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(1)" :disabled="!canMoveWidget(1)"><i class="bi-arrow-down me-1" aria-hidden="true"></i>@SharedLocalizer["Move down"]</button>
-                        </div>
                         <div class="mb-4">
                             <label for="widget-type" class="form-label">@SharedLocalizer["Widget Type"]</label>
                             <select id="widget-type" class="form-select" :value="widget.widgetType" x-on:change.stop="changeType($event.target.value, $event.target)">

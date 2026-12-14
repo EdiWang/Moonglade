@@ -116,14 +116,14 @@ test('all three types are created with stable IDs and no baseline mutation', () 
     assert.equal(draft.dirty, true);
 });
 
-test('widget placement and movement keep selections and stable IDs with unlimited band capacity', () => {
+test('widget drops preserve selection and stable IDs in a large region', () => {
     const draft = loaded(Array.from({ length: 12 }, (_, index) => row(index + 1, { region: 'BeforeProfile', sortOrder: index })));
     const last = draft.widgets.at(-1);
     draft.selectWidget(last.id);
-    draft.moveWidget(-1);
+    draft.moveWidgetTo(last.id, 'BeforeProfile', draft.widgets[10].id);
     assert.equal(draft.regionWidgets('BeforeProfile')[10].id, last.id);
     assert.equal(draft.selectedId, last.id);
-    draft.placeWidget('BeforeTags');
+    draft.moveWidgetTo(last.id, 'BeforeTags');
     assert.equal(draft.regionWidgets('BeforeTags')[0].id, last.id);
     assert.equal(draft.regionWidgets('BeforeProfile').length, 11);
     assert.deepEqual(draft.regionWidgets('BeforeProfile').map(widget => widget.sortOrder), Array.from({ length: 11 }, (_, i) => i));
@@ -135,7 +135,7 @@ test('new widgets append after sparse and maximum stored order values', () => {
     assert.equal(draft.orderedWidgets.at(-1).id, added.id);
     assert.equal(added.sortOrder, 2147483647);
     draft.selectWidget(row(1).id);
-    draft.placeWidget('BeforeTags');
+    draft.moveWidgetTo(row(1).id, 'BeforeTags');
     assert.equal(draft.selectedWidget.sortOrder, 0);
 });
 
@@ -218,7 +218,7 @@ test('title and serialized content limits identify the affected widget and item'
     assert.ok(draft.issues.some(issue => issue.itemKey === draft.selectedWidget.items[0].key && issue.field === 'name'));
 });
 
-test('cross-region drops and movement controls share ordering and retain widget and item identity', () => {
+test('drops between and within regions retain widget and item identity', () => {
     const draft = loaded([row(1), row(2), row(3)]);
     const first = draft.widgets[0];
     const itemKey = first.items[0]?.key;
@@ -226,8 +226,7 @@ test('cross-region drops and movement controls share ordering and retain widget 
     assert.equal(draft.regionWidgets('BeforeTags')[0], first);
     draft.moveWidgetTo(first.id, 'AfterCategories', draft.widgets[2].id);
     assert.deepEqual(draft.regionWidgets('AfterCategories').map(widget => widget.id), [draft.widgets[1].id, first.id, draft.widgets[2].id]);
-    draft.selectWidget(first.id);
-    draft.moveWidget(1);
+    draft.moveWidgetTo(first.id, 'AfterCategories');
     assert.deepEqual(draft.regionWidgets('AfterCategories').map(widget => widget.sortOrder), [0, 1, 2]);
     assert.equal(draft.regionWidgets('AfterCategories').at(-1), first);
     assert.equal(first.items[0]?.key, itemKey);
