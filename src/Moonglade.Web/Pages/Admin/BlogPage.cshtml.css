@@ -1,0 +1,58 @@
+.page-workspace.inspecting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1rem var(--pane-width);
+    align-items: start;
+    min-height: 100%;
+}
+
+.page-list tbody tr {
+    cursor: pointer;
+}
+
+.inspecting .page-list {
+    padding: .5rem;
+}
+
+.inspecting .table-active {
+    --bs-table-active-bg: color-mix(in srgb, var(--accent-color1) 10%, var(--bs-body-bg));
+}
+
+.pane-handle {
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+}
+
+.pane-handle:hover, .pane-handle:focus-visible {
+    background: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+}
+
+.page-inspector {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 160px);
+    min-height: 22rem;
+    overflow: hidden;
+}
+
+.preview-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.preview-viewport {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.preview-viewport iframe {
+    flex: none;
+    transform-origin: top center;
+}

@@ -43,6 +43,7 @@ public class CollaboratorAccessHttpTests
         ("POST", "/api/post/recyclebin/restore"),
         ("POST", $"/api/post/{Id}/restore"), ("POST", $"/api/post/page/{Id}/restore"),
         ("GET", "/api/page/segment/list"), ("GET", $"/api/page/{Id}"), ("POST", "/api/page"),
+        ("PATCH", $"/api/page/{Id}/properties"), ("POST", "/admin/page/preview?handler=Render"),
         ("PUT", $"/api/page/{Id}"), ("DELETE", $"/api/page/{Id}"),
         ("GET", "/api/category/list"), ("GET", "/api/category/100"), ("POST", "/api/category"),
         ("PUT", "/api/category/100"), ("DELETE", "/api/category/100"),

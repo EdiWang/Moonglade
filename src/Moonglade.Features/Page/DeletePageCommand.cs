@@ -4,7 +4,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Page;
 
-public record DeletePageCommand(Guid Id, bool SoftDelete = false) : ICommand<OperationCode>;
+public sealed class PageChangedException : Exception;
+
+public record DeletePageCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null,
+    DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand<OperationCode>
+{
+    public DateTime? DeletedAtUtc { get; internal set; }
+}
 
 public class DeletePageCommandHandler(
     BlogDbContext db,
@@ -15,10 +21,16 @@ public class DeletePageCommandHandler(
     {
         var page = await db.BlogPage.FindAsync([request.Id], ct);
         if (page == null) return OperationCode.ObjectNotFound;
+        if (page.IsDeleted == request.SoftDelete || request.CheckDeletion && page.DeletedAtUtc != request.ExpectedDeletion)
+            throw new PageChangedException();
 
         if (request.SoftDelete)
         {
             page.IsDeleted = true;
+            var now = DateTime.UtcNow;
+            // PostgreSQL stores microseconds. Use the persisted precision for Undo on both providers.
+            page.DeletedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+            page.DeletedByAccountId = request.ActorId;
         }
         else
         {
@@ -29,6 +41,7 @@ public class DeletePageCommandHandler(
 
         if (await db.SaveChangesAsync(ct) > 0)
         {
+            if (request.SoftDelete) request.DeletedAtUtc = page.DeletedAtUtc;
             await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
         }
 

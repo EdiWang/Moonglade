@@ -20,13 +20,13 @@
         <a class="btn btn-sm btn-accent" asp-page="./EditPage">
             <i class="bi-plus-lg" aria-hidden="true"></i> @SharedLocalizer["New Page"]
         </a>
-        <input type="search" class="form-control form-control-sm w-25" x-model="search"
+        <input type="search" class="form-control form-control-sm w-25" x-model="search" :disabled="propertiesDirty || savingProperties"
                placeholder="@SharedLocalizer["Search by title or URL"]" aria-label="@SharedLocalizer["Search by title or URL"]" />
         <div class="btn-group btn-group-sm" role="group" aria-label="@SharedLocalizer["Status"]">
             @foreach (var (value, label) in new[] { ("all", "All"), ("published", "Published"), ("unpublished", "Unpublished") })
             {
                 <button type="button" class="btn btn-outline-secondary" :class="{ active: status === '@value' }"
-                        :aria-pressed="status === '@value'" x-on:click="status = '@value'">
+                        :aria-pressed="status === '@value'" :disabled="propertiesDirty || savingProperties" x-on:click="status = '@value'">
                     @SharedLocalizer[label] <span class="ms-1" x-text="counts['@value']"></span>
                 </button>
             }
@@ -38,6 +38,12 @@
             <option value="newest">@SharedLocalizer["Newest created first"]</option>
             <option value="oldest">@SharedLocalizer["Oldest created first"]</option>
         </select>
+        <button type="button" class="btn btn-sm btn-outline-secondary" x-ref="paneToggle"
+                aria-controls="page-inspector" :aria-pressed="!!selectedPage" :class="{ active: selectedPage }"
+                :disabled="isLoading || loadFailed || !results.length" x-on:click="selectedPage ? closePane() : inspect(results[0])"
+                aria-label="@SharedLocalizer["Preview pane"]" title="@SharedLocalizer["Preview pane"]">
+            <i class="bi-layout-split" aria-hidden="true"></i>
+        </button>
         @if (isOwner)
         {
             <div class="dropdown">

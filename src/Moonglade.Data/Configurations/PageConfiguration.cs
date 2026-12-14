@@ -15,5 +15,6 @@ public class PageConfiguration : IEntityTypeConfiguration<PageEntity>
         builder.Property(e => e.MetaDescription).HasMaxLength(256);
         builder.Property(e => e.HtmlContent).IsRequired();
         builder.Property(e => e.IsDeleted).IsConcurrencyToken();
+        builder.Property(e => e.DeletedAtUtc).IsConcurrencyToken();
     }
 }

@@ -2965,4 +2965,18 @@
   <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>このページを完全に削除します。この操作は取り消せません。</value></data>
   <data name="Restoring this page makes it public again." xml:space="preserve"><value>復元すると、このページは再び公開されます。</value></data>
   <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>復元後もこのページは非公開のままです。</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>プレビューを読み込めませんでした。</value></data>
+  <data name="Live" xml:space="preserve"><value>公開中</value></data>
+  <data name="Live preview" xml:space="preserve"><value>ライブプレビュー</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>ナビゲーションにこのページへのリンクはありません。</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>ページを読み込めませんでした。再読み込みしてください。</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>プレビューウィンドウ</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>非公開で復元</value></data>
+  <data name="Save draft" xml:space="preserve"><value>下書きを保存</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>保存すると公開ページにすぐに反映されます。</value></data>
+  <data name="Site preview" xml:space="preserve"><value>サイトプレビュー</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>ページが変更されました。再読み込みしてからやり直してください。</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>このページを非公開にして変更を下書きとして保存しますか？</value></data>
+  <data name="Update live page" xml:space="preserve"><value>公開ページを更新</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>英小文字、数字、ハイフンを使用し、英小文字または数字で始めてください。</value></data>
 </root>

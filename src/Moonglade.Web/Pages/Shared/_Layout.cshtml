@@ -32,6 +32,7 @@
     }
 
     bool clientPreferDarkMode = Helper.IsClientPreferDarkMode(Context);
+    var embeddedPreview = ViewData["EmbeddedPagePreview"] is true;
 
     var themeCss = await Cache.GetOrCreateAsync(BlogCachePartition.General.ToString(), ThemeCache.GetCacheKey(snapshot.AppearanceSettings.ThemeId), async () =>
     {
@@ -113,12 +114,12 @@
         </script>
     </environment>
 
-    @if (!string.IsNullOrWhiteSpace(snapshot.AdvancedSettings.HeadScripts))
+    @if (!embeddedPreview && !string.IsNullOrWhiteSpace(snapshot.AdvancedSettings.HeadScripts))
     {
         @Html.Raw(snapshot.AdvancedSettings.HeadScripts)
     }
 </head>
-<body class="@ViewBag.BodyClass">
+<body class="@ViewBag.BodyClass" inert="@(embeddedPreview ? "inert" : null)">
     @if (snapshot.ContentSettings.ShowCalloutSection)
     {
         <section class="call-out">
@@ -252,12 +253,15 @@
     <partial name="_LightSwitch" />
     <partial name="_Toast" />
 
-    <script src="~/lib/twitter-bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script type="module" src="~/js/app/base.mjs"></script>
+    @if (!embeddedPreview)
+    {
+        <script src="~/lib/twitter-bootstrap/js/bootstrap.bundle.min.js"></script>
+        <script type="module" src="~/js/app/base.mjs"></script>
+    }
 
     @await RenderSectionAsync("scripts", false)
 
-    @if (!string.IsNullOrWhiteSpace(snapshot.AdvancedSettings.FootScripts))
+    @if (!embeddedPreview && !string.IsNullOrWhiteSpace(snapshot.AdvancedSettings.FootScripts))
     {
         @Html.Raw(snapshot.AdvancedSettings.FootScripts)
     }

@@ -11,10 +11,17 @@
 }
 
 <div id="localizedStrings" style="display:none"
+     data-account="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value"
+     data-page-saved="@SharedLocalizer["Page saved successfully."]"
+     data-discard="@SharedLocalizer["You have unsaved changes, are you sure to leave this page?"]"
+     data-preview-error="@SharedLocalizer["Could not load preview."]"
      data-recycle="@SharedLocalizer["Move to Recycle Bin"]"
      data-recycle-info="@SharedLocalizer["You can restore this page from the recycle bin."]"
      data-offline="@SharedLocalizer["Visitors will lose access to this page."]"
      data-page-deleted="@SharedLocalizer["Page moved to recycle bin"]"
+     data-page-restored="@SharedLocalizer["Page restored"]"
+     data-undo="@SharedLocalizer["Undo"]"
+     data-dismiss-undo="@SharedLocalizer["Close"]"
      data-copied="@SharedLocalizer["URL copied"]"
      data-copy-error="@SharedLocalizer["Could not copy URL"]">
 </div>
@@ -36,7 +43,10 @@
     <span>@SharedLocalizer["Loading pages..."]</span>
 </div>
 
-<div x-cloak x-show="!isLoading" class="admin-panel" x-on:pageshow.window="if ($event.persisted) loadPages()">
+<div x-cloak x-show="!isLoading" class="page-workspace" :class="{ inspecting: selectedPage }"
+     :style="{ '--pane-width': paneWidth + '%' }" x-on:pageshow.window="if ($event.persisted) loadPages()"
+     x-on:beforeunload.window="if (propertiesDirty) $event.preventDefault()">
+  <div class="admin-panel page-list">
     <div class="text-center py-4" x-show="loadFailed">
         <p role="alert">@SharedLocalizer["Could not load pages."]</p>
         <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="loadPages()">@SharedLocalizer["Retry"]</button>
@@ -53,33 +63,47 @@
     <table class="table table-hover align-middle admin-data-table mb-0" x-show="!loadFailed && results.length">
         <thead>
             <tr>
-                <th scope="col" class="w-50">@SharedLocalizer["Title"]</th>
+                <th scope="col" :class="{ 'w-50': !selectedPage }">@SharedLocalizer["Title"]</th>
                 <th scope="col">@SharedLocalizer["Status"]</th>
-                <th scope="col">@SharedLocalizer["Last Updated"]</th>
+                <th scope="col" x-show="!selectedPage">@SharedLocalizer["Navigation"]</th>
+                <th scope="col" x-show="!selectedPage">@SharedLocalizer["Last Updated"]</th>
                 <th scope="col" class="text-end">@SharedLocalizer["Actions"]</th>
             </tr>
         </thead>
         <tbody>
             <template x-for="page in results" :key="page.id">
-                <tr>
+                <tr :class="{ 'table-active': selectedPage?.id === page.id }"
+                    x-on:click="if (!$event.target.closest('a,button,.dropdown')) inspect(page)">
                     <td class="py-3">
-                        <a class="fw-semibold text-decoration-none" :id="`title-${page.id}`" :href="`/admin/page/edit/${page.id}`" x-text="page.title"></a>
-                        <div class="small text-body-secondary" translate="no" x-text="page.url"></div>
+                        <a class="fw-semibold text-decoration-none" :id="`title-${page.id}`" :href="editorUrl(page)" x-text="page.title"></a>
+                        <div class="small text-body-secondary" translate="no" x-text="selectedPage ? '/page/' + page.slug : page.url"></div>
                     </td>
                     <td>
                         <span x-show="page.isPublished" class="badge text-bg-success">@SharedLocalizer["Published"]</span>
                         <span x-show="!page.isPublished" class="badge text-bg-secondary">@SharedLocalizer["Unpublished"]</span>
                     </td>
-                    <td class="text-body-secondary text-nowrap small">
+                    <td x-show="!selectedPage">
+                        <button class="btn btn-sm btn-link p-0 text-decoration-none" type="button" x-show="page.menuPaths.length"
+                                :aria-describedby="`title-${page.id}`" x-on:click="inspect(page, 'usage')">
+                            <i class="bi-list-ul me-1" aria-hidden="true"></i><span x-text="page.menuPaths.length"></span>
+                        </button>
+                        <span x-show="!page.menuPaths.length" class="text-body-secondary">—</span>
+                    </td>
+                    <td x-show="!selectedPage" class="text-body-secondary text-nowrap small">
                         <time :datetime="page.updated" x-text="formatDate(page.updated)"></time>
                     </td>
                     <td class="text-end text-nowrap">
-                        <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" :aria-describedby="`title-${page.id}`"
+                        <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="inspect(page)"
+                                :aria-pressed="selectedPage?.id === page.id" aria-controls="page-inspector"
+                                :aria-describedby="`title-${page.id}`" aria-label="@SharedLocalizer["Preview"]" title="@SharedLocalizer["Preview"]">
+                            <i class="bi-eye" aria-hidden="true"></i>
+                        </button>
+                        <a x-show="!selectedPage" class="btn btn-sm btn-link text-body-secondary" target="_blank" rel="noopener" :aria-describedby="`title-${page.id}`"
+                           aria-label="@SharedLocalizer["Open in new tab"]" title="@SharedLocalizer["Open in new tab"]"
                            :href="page.isPublished ? page.url : `/admin/page/preview/${page.id}`">
-                            <span x-show="page.isPublished"><i class="bi-box-arrow-up-right me-1" aria-hidden="true"></i>@SharedLocalizer["View live page"]</span>
-                            <span x-show="!page.isPublished"><i class="bi-eye me-1" aria-hidden="true"></i>@SharedLocalizer["Preview"]</span>
+                            <i class="bi-box-arrow-up-right" aria-hidden="true"></i>
                         </a>
-                        <button type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="copyUrl(page)" :disabled="!page.isPublished"
+                        <button x-show="!selectedPage" type="button" class="btn btn-sm btn-link text-body-secondary" x-on:click="copyUrl(page)" :disabled="!page.isPublished"
                                 :aria-describedby="`title-${page.id}`" aria-label="@SharedLocalizer["Copy URL"]" title="@SharedLocalizer["Copy URL"]">
                             <i class="bi-link-45deg" aria-hidden="true"></i>
                         </button>
@@ -89,10 +113,13 @@
                                 <i class="bi-three-dots" aria-hidden="true"></i>
                             </button>
                             <div class="dropdown-menu dropdown-menu-end">
-                                <button type="button" class="dropdown-item" x-on:click="duplicate(page)" :disabled="duplicating">
+                                <button type="button" class="dropdown-item" x-on:click="inspect(page, 'properties')">
+                                    <i class="bi-sliders me-2" aria-hidden="true"></i>@SharedLocalizer["Quick edit"]
+                                </button>
+                                <button type="button" class="dropdown-item" x-on:click="duplicate(page)" :disabled="duplicating || propertiesDirty || savingProperties">
                                     <i class="bi-copy me-2" aria-hidden="true"></i>@SharedLocalizer["Duplicate"]
                                 </button>
-                                <button type="button" class="dropdown-item text-danger" x-on:click="showDeleteModal(page)">
+                                <button type="button" class="dropdown-item text-danger" :disabled="propertiesDirty || savingProperties" x-on:click="showDeleteModal(page)">
                                     <i class="bi-trash me-2" aria-hidden="true"></i>@SharedLocalizer["Move to Recycle Bin"]
                                 </button>
                             </div>
@@ -102,4 +129,88 @@
             </template>
         </tbody>
     </table>
+  </div>
+  <template x-if="selectedPage">
+      <div class="pane-handle" role="separator" tabindex="0" aria-orientation="vertical"
+           aria-label="@SharedLocalizer["Preview pane"]" aria-valuemin="38" aria-valuemax="60" :aria-valuenow="paneWidth"
+           x-on:pointerdown="startResize($event)" x-on:keydown.left.prevent="resizePane(paneWidth + 2)"
+           x-on:keydown.right.prevent="resizePane(paneWidth - 2)"></div>
+  </template>
+  <template x-if="selectedPage">
+      <aside class="page-inspector bg-body border rounded-3" id="page-inspector" aria-label="@SharedLocalizer["Preview pane"]">
+          <div class="p-3">
+              <div class="d-flex align-items-center gap-2">
+                  <h5 class="text-truncate mb-0 me-auto" x-text="selectedPage.title" :title="selectedPage.title"></h5>
+                  <a class="btn btn-sm btn-accent" :href="editorUrl(selectedPage)">@SharedLocalizer["Edit"]</a>
+                  <a target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"
+                     :href="selectedPage.isPublished ? selectedPage.url : `/admin/page/preview/${selectedPage.id}`"
+                     aria-label="@SharedLocalizer["Open in new tab"]" title="@SharedLocalizer["Open in new tab"]">
+                      <i class="bi-box-arrow-up-right" aria-hidden="true"></i>
+                  </a>
+                  <button type="button" class="btn-close ms-1" x-on:click="closePane()" aria-label="@SharedLocalizer["Close"]"></button>
+              </div>
+              <div class="small text-body-secondary text-break mt-2" x-text="selectedPage.url" translate="no"></div>
+              <div class="small mt-1">
+                  <span x-show="selectedPage.isPublished" class="text-success">@SharedLocalizer["Published"]</span>
+                  <span x-show="!selectedPage.isPublished">@SharedLocalizer["Unpublished"]</span>
+                  <span class="text-body-secondary"> · @SharedLocalizer["Last Updated"] <span x-text="formatDate(selectedPage.updated)"></span></span>
+              </div>
+          </div>
+          <div class="nav nav-tabs px-2">
+              @foreach (var (key, text) in new[] { ("preview", "Preview"), ("properties", "Page Properties"), ("usage", "Navigation") })
+              {
+                  <button type="button" class="nav-link" :class="{ active: paneTab === '@key' }" :aria-pressed="paneTab === '@key'"
+                          x-on:click="switchTab('@key')">@SharedLocalizer[text]</button>
+              }
+          </div>
+          <template x-if="paneTab === 'preview'">
+              <div class="preview-area bg-body-tertiary">
+                  <div class="d-flex justify-content-center gap-2 py-2">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" :class="{active: !mobile}" :aria-pressed="!mobile" x-on:click="mobile = false">
+                          <i class="bi-display" aria-hidden="true"></i> @SharedLocalizer["Desktop"]
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" :class="{active: mobile}" :aria-pressed="mobile" x-on:click="mobile = true">
+                          <i class="bi-phone" aria-hidden="true"></i> @SharedLocalizer["Mobile"]
+                      </button>
+                  </div>
+                  <div class="preview-viewport" x-data="pageViewport">
+                      <p role="status" class="text-center text-muted" x-show="!previewHtml && !previewFailed">@SharedLocalizer["Updating preview..."]</p>
+                      <button type="button" class="btn btn-link" x-show="previewFailed" x-on:click="refreshPreview()">@SharedLocalizer["Refresh preview"]</button>
+                      <template x-if="previewHtml">
+                          <iframe class="border-0 bg-body" title="@SharedLocalizer["Preview"]" sandbox="allow-same-origin" :srcdoc="previewHtml" :style="frameStyle"></iframe>
+                      </template>
+                  </div>
+              </div>
+          </template>
+          <form x-show="paneTab === 'properties'" class="p-3 overflow-auto" x-on:submit.prevent="saveProperties()">
+              <fieldset :disabled="savingProperties">
+                  <label for="quick-title" class="form-label">@SharedLocalizer["Title"]</label>
+                  <input id="quick-title" class="form-control mb-3" maxlength="128" required x-model="properties.title" />
+                  <label for="quick-description" class="form-label">@SharedLocalizer["Meta Description"]</label>
+                  <textarea id="quick-description" class="form-control mb-3" rows="4" maxlength="256" required x-model="properties.metaDescription"></textarea>
+                  <label class="form-check mb-3">
+                      <input type="checkbox" class="form-check-input" x-model="properties.hideSidebar" />
+                      @SharedLocalizer["Hide Sidebar"]
+                  </label>
+                  <button class="btn btn-sm btn-accent" :disabled="!propertiesDirty || !properties.title.trim() || !properties.metaDescription.trim()">
+                      <span x-show="selectedPage.isPublished">@SharedLocalizer["Update live page"]</span>
+                      <span x-show="!selectedPage.isPublished">@SharedLocalizer["Save changes"]</span>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="resetProperties()">@SharedLocalizer["Cancel"]</button>
+              </fieldset>
+          </form>
+          <div x-show="paneTab === 'usage'" class="p-3 overflow-auto">
+              <p x-show="!selectedPage.menuPaths.length" class="text-body-secondary">@SharedLocalizer["No navigation links point to this page."]</p>
+              <ul class="list-group mb-3">
+                  <template x-for="(path, index) in selectedPage.menuPaths" :key="index">
+                      <li class="list-group-item text-break" x-text="path"></li>
+                  </template>
+              </ul>
+              @if (User.IsInRole(BlogAuthSchemas.AdministratorRole))
+              {
+                  <a asp-page="./Menu" class="btn btn-sm btn-outline-accent">@SharedLocalizer["Menu Editor"]</a>
+              }
+          </div>
+      </aside>
+  </template>
 </div>

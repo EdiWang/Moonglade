@@ -162,6 +162,9 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 - `/admin/page` filters active pages by title or URL and publication status. Sorting defaults to last update, falling back to creation time. Titles open the editor; unpublished pages use the protected preview instead of the public route.
 - `POST /api/page/{id}/duplicate` creates an unpublished copy with a new slug and independent CSS, records a page creation and opens the copy for editing. It does not change navigation. Recycling preserves publication status, so restoring a previously published page returns it to public view.
+- The Pages inspector remembers its width and visibility per account. Its navigation tab counts enabled same-origin links, including dropdown children, not dropdown parents. `PATCH /api/page/{id}/properties` accepts only title, meta description, sidebar visibility and the expected update timestamp. Stale edits return 409. Keep HTML, CSS, slug and publication changes in the full editor.
+- The editor splits code and local preview. Site preview posts the unsaved form to `/admin/page/preview?handler=Render` without persisting it. Both the inspector and site preview use the public layout in a sandbox without script permission. Saving a live page updates it immediately; there is no separate draft version.
+- Pages track deletion time and account ID from [upgrade 16](../database/README.md). The 12-second Undo and recycle bin use the exact deletion timestamp, including null for legacy deletions. Restoring as unpublished overrides the previous publication state. Permanent deletion and clearing remain owner-only and cannot be undone.
 
 ### Quick Open and saved views
 

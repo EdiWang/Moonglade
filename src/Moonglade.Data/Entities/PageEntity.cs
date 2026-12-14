@@ -11,6 +11,8 @@ public class PageEntity
     public bool HideSidebar { get; set; }
     public bool IsPublished { get; set; }
     public bool IsDeleted { get; set; }
+    public DateTime? DeletedAtUtc { get; set; }
+    public Guid? DeletedByAccountId { get; set; }
     public DateTime CreateTimeUtc { get; set; }
     public DateTime? UpdateTimeUtc { get; set; }
 }

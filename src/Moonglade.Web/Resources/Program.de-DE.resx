@@ -2965,4 +2965,18 @@
   <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>Diese Seite wird endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.</value></data>
   <data name="Restoring this page makes it public again." xml:space="preserve"><value>Nach der Wiederherstellung ist diese Seite wieder öffentlich.</value></data>
   <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>Diese Seite bleibt nach der Wiederherstellung unveröffentlicht.</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>Vorschau konnte nicht geladen werden.</value></data>
+  <data name="Live" xml:space="preserve"><value>Veröffentlicht</value></data>
+  <data name="Live preview" xml:space="preserve"><value>Live-Vorschau</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>Kein Menüeintrag verweist auf diese Seite.</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>Die Seite konnte nicht geladen werden. Laden Sie sie erneut.</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>Vorschaufenster</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>Unveröffentlicht wiederherstellen</value></data>
+  <data name="Save draft" xml:space="preserve"><value>Entwurf speichern</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>Beim Speichern wird die öffentliche Seite sofort aktualisiert.</value></data>
+  <data name="Site preview" xml:space="preserve"><value>Website-Vorschau</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>Die Seite wurde geändert. Laden Sie sie neu und versuchen Sie es erneut.</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>Veröffentlichung aufheben und Ihre Änderungen als Entwurf speichern?</value></data>
+  <data name="Update live page" xml:space="preserve"><value>Öffentliche Seite aktualisieren</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche. Beginnen Sie mit einem Buchstaben oder einer Ziffer.</value></data>
 </root>

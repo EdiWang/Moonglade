@@ -13,8 +13,15 @@ public class ListPageSegmentsQueryHandler(BlogDbContext db) : IQueryHandler<List
             .Select(page => new PageSegment
             {
                 Id = page.Id,
+                MetaDescription = page.MetaDescription,
+                HideSidebar = page.HideSidebar,
                 CreateTimeUtc = page.CreateTimeUtc,
                 UpdateTimeUtc = page.UpdateTimeUtc,
+                DeletedAtUtc = page.DeletedAtUtc,
+                DeletedByAccountId = page.DeletedByAccountId,
+                DeletedByName = page.DeletedByAccountId == null ? null : db.BlogAccount
+                    .Where(account => account.Id == page.DeletedByAccountId)
+                    .Select(account => account.DisplayName).FirstOrDefault(),
                 Slug = page.Slug,
                 Title = page.Title,
                 IsPublished = page.IsPublished,

@@ -2965,4 +2965,18 @@
   <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>此頁面將永久刪除，操作無法復原。</value></data>
   <data name="Restoring this page makes it public again." xml:space="preserve"><value>還原後，此頁面將重新公開。</value></data>
   <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>還原後，此頁面仍未發佈。</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>無法載入預覽。</value></data>
+  <data name="Live" xml:space="preserve"><value>已發佈</value></data>
+  <data name="Live preview" xml:space="preserve"><value>即時預覽</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>導覽選單中沒有連至此頁面的連結。</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>無法載入此頁面，請重新載入再試。</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>預覽窗格</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>還原為未發佈</value></data>
+  <data name="Save draft" xml:space="preserve"><value>儲存草稿</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>儲存後，公開頁面會立即更新。</value></data>
+  <data name="Site preview" xml:space="preserve"><value>網站預覽</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>頁面已變更，請重新載入再試。</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>確定取消發佈此頁面，並將變更儲存為草稿嗎？</value></data>
+  <data name="Update live page" xml:space="preserve"><value>更新公開頁面</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>只可使用小寫英文字母、數字和連字號，並須以字母或數字開首。</value></data>
 </root>

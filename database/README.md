@@ -79,3 +79,9 @@ After script 14, stop all hosts, back up the database and rehearse on a restored
 Verify that the new `HotTags` widget appears last in `BeforeTags`, leaving other widgets intact. `GeneralSettings.hotTagAmount` values 1–20 become the widget count. Zero creates a hidden widget with count 10; a missing field or group means enabled with count 10. The old settings JSON is preserved but no longer controls the widget. An existing `HotTags` widget is left intact. Keep the `Migration15HotTags` record in blog configuration: it marks the conversion, not a runtime setting. Rerun the script to confirm it preserves edits and does not recreate deleted widgets.
 
 Invalid or duplicate counts abort the transaction. On PostgreSQL, roll back the failed transaction before correcting the source and retrying. For recovery, stop all hosts and restore the backup and matching application together; the previous application does not recognize `HotTags`.
+
+## Page Deletion Tracking (16)
+
+After script 15, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 16](PostgreSql/16.page-deletion-tracking.sql) or [SQL Server script 16](SqlServer/16.page-deletion-tracking.sql) before starting the Pages phase 2 release. Skip this script for fresh installations.
+
+The nullable deletion UTC timestamp and account ID remain unknown for historical deletions. There is no account foreign key, so removing a collaborator preserves recycled pages. Check page IDs, slugs, publication status and stylesheet references, then rerun to verify existing deletion metadata is preserved. Incompatible columns abort the transaction; on PostgreSQL roll back or close the failed session before retrying. The old application can read the additive schema but cannot maintain deletion versions. For recovery, stop all hosts and restore the backup and matching application together.

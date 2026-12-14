@@ -107,6 +107,36 @@ public class PageCommandTests
     }
 
     [Fact]
+    public async Task QuickEdit_ChangesOnlyPropertiesAndRejectsStaleUpdates()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var page = CreatePageEntity(Guid.NewGuid());
+        page.IsPublished = true;
+        db.BlogPage.Add(page);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var handler = new UpdatePagePropertiesCommandHandler(db, Mock.Of<IEventMediator>());
+        var changes = new PageProperties(" New title ", "New description", false, page.UpdateTimeUtc);
+        var request = new UpdatePagePropertiesCommand(page.Id, changes);
+
+        await handler.HandleAsync(request, ct);
+        db.ChangeTracker.Clear();
+        await Assert.ThrowsAsync<PageChangedException>(() => handler.HandleAsync(
+            request with { Properties = changes with { Title = "Stale title" } }, ct));
+
+        var saved = await db.BlogPage.AsNoTracking().SingleAsync(ct);
+        Assert.Equal("New title", saved.Title);
+        Assert.Equal("New description", saved.MetaDescription);
+        Assert.False(saved.HideSidebar);
+        Assert.True(saved.UpdateTimeUtc > page.UpdateTimeUtc);
+        Assert.True(saved.IsPublished);
+        Assert.Equal(page.Slug, saved.Slug);
+        Assert.Equal(page.HtmlContent, saved.HtmlContent);
+        Assert.Equal(page.CssId, saved.CssId);
+    }
+
+    [Fact]
     public async Task UpdatePageCommand_UpdatesExistingPageFields()
     {
         using var db = CreateDbContext();
@@ -201,6 +231,7 @@ public class PageCommandTests
         using var db = CreateDbContext();
         var pageId = Guid.NewGuid();
         var page = CreatePageEntity(pageId);
+        page.IsDeleted = true;
         db.BlogPage.Add(page);
         db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -212,6 +243,75 @@ public class PageCommandTests
         Assert.Equal(OperationCode.Done, result);
         Assert.Empty(await db.BlogPage.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Empty(await db.StyleSheet.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public async Task RecycleAndRestore_TracksActorAndVersionThenClearsMetadata(bool published, bool asUnpublished, bool expectedPublished)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var page = CreatePageEntity(Guid.NewGuid());
+        page.IsPublished = published;
+        var actor = Guid.NewGuid();
+        db.BlogPage.Add(page);
+        db.BlogAccount.Add(new BlogAccountEntity
+        {
+            Id = actor, DisplayName = "Editor", Email = "test@example.org", NormalizedEmail = "TEST@EXAMPLE.ORG"
+        });
+        await db.SaveChangesAsync(ct);
+
+        var delete = new DeletePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<DeletePageCommandHandler>>());
+        var command = new DeletePageCommand(page.Id, SoftDelete: true, ActorId: actor);
+        await delete.HandleAsync(command, ct);
+        var stamp = Assert.IsType<DateTime>(command.DeletedAtUtc);
+        Assert.Equal(DateTimeKind.Utc, stamp.Kind);
+        Assert.Equal(0, stamp.Ticks % TimeSpan.TicksPerMicrosecond);
+        db.ChangeTracker.Clear();
+        var item = Assert.Single(await new ListPageSegmentsQueryHandler(db).HandleAsync(new ListPageSegmentsQuery(DeletedOnly: true), ct));
+        Assert.Equal(stamp, item.DeletedAtUtc);
+        Assert.Equal(actor, item.DeletedByAccountId);
+        Assert.Equal("Editor", item.DeletedByName);
+        Assert.Equal(published, item.IsPublished);
+
+        var restore = new RestorePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<RestorePageCommandHandler>>());
+        await restore.HandleAsync(new RestorePageCommand(page.Id, asUnpublished, stamp, CheckDeletion: true), ct);
+        var saved = await db.BlogPage.AsNoTracking().SingleAsync(ct);
+        Assert.False(saved.IsDeleted);
+        Assert.Equal(expectedPublished, saved.IsPublished);
+        Assert.Null(saved.DeletedAtUtc);
+        Assert.Null(saved.DeletedByAccountId);
+    }
+
+    [Fact]
+    public async Task StalePageRecycleActions_PreservePageAndStyleWithoutPublishingEvents()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var page = CreatePageEntity(Guid.NewGuid());
+        db.BlogPage.Add(page);
+        db.StyleSheet.Add(CreateStyleSheet(page));
+        await db.SaveChangesAsync(ct);
+        var events = new Mock<IEventMediator>(MockBehavior.Strict);
+        var delete = new DeletePageCommandHandler(db, events.Object, Mock.Of<ILogger<DeletePageCommandHandler>>());
+        var restore = new RestorePageCommandHandler(db, events.Object, Mock.Of<ILogger<RestorePageCommandHandler>>());
+        await Assert.ThrowsAsync<PageChangedException>(() => delete.HandleAsync(new DeletePageCommand(page.Id), ct));
+        await Assert.ThrowsAsync<PageChangedException>(() => restore.HandleAsync(new RestorePageCommand(page.Id), ct));
+
+        page.IsDeleted = true;
+        page.DeletedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        var stale = page.DeletedAtUtc.Value.AddSeconds(-1);
+        await Assert.ThrowsAsync<PageChangedException>(() => delete.HandleAsync(new DeletePageCommand(page.Id, SoftDelete: true), ct));
+        await Assert.ThrowsAsync<PageChangedException>(() => delete.HandleAsync(new DeletePageCommand(page.Id, CheckDeletion: true), ct));
+        await Assert.ThrowsAsync<PageChangedException>(() => restore.HandleAsync(new RestorePageCommand(page.Id, true, stale, true), ct));
+        var empty = new EmptyPageRecycleBinCommandHandler(db, events.Object, Mock.Of<ILogger<EmptyPageRecycleBinCommandHandler>>());
+        var version = EmptyPageRecycleBinCommand.Version([(page.Id, stale)]);
+        await Assert.ThrowsAsync<PageChangedException>(() => empty.HandleAsync(new EmptyPageRecycleBinCommand(version), ct));
+        Assert.Equal(page.DeletedAtUtc, (await db.BlogPage.AsNoTracking().SingleAsync(ct)).DeletedAtUtc);
+        Assert.Equal(Guid.Parse(page.CssId), (await db.StyleSheet.AsNoTracking().SingleAsync(ct)).Id);
     }
 
     [Fact]

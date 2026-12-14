@@ -37,6 +37,8 @@ public class RecycleBinController(
 
         Response.Headers["X-Recycle-Bin-Version"] = EmptyRecycleBinCommand.Version(
             posts.Select(p => new DeletedPostVersion(p.Id, p.DeletedAtUtc)));
+        Response.Headers["X-Page-Recycle-Bin-Version"] = EmptyPageRecycleBinCommand.Version(
+            pages.Select(p => (p.Id, p.DeletedAtUtc)));
         return Ok(new RecycleBinListResponse(posts, pages));
     }
 
@@ -116,12 +118,15 @@ public class RecycleBinController(
     }
 
     [HttpPost("page/{pageId:guid}/restore")]
-    public async Task<IActionResult> RestorePage([NotEmpty] Guid pageId)
+    [PageWriteConflict]
+    public async Task<IActionResult> RestorePage([NotEmpty] Guid pageId, [FromQuery] DateTimeOffset? deletedAt = null,
+        [FromQuery] bool asUnpublished = false)
     {
-        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId));
+        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId), HttpContext.RequestAborted);
         if (page == null) return NotFound();
 
-        await CommandMediator.SendAsync(new RestorePageCommand(pageId));
+        await CommandMediator.SendAsync(new RestorePageCommand(pageId, asUnpublished, deletedAt?.UtcDateTime,
+            Request.Query.ContainsKey("deletedAt")), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PageRestored,
@@ -136,12 +141,14 @@ public class RecycleBinController(
 
     [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
     [HttpDelete("page/{pageId:guid}/destroy")]
-    public async Task<IActionResult> DeletePage([NotEmpty] Guid pageId)
+    [PageWriteConflict]
+    public async Task<IActionResult> DeletePage([NotEmpty] Guid pageId, [FromQuery] DateTimeOffset? deletedAt = null)
     {
-        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId));
+        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(pageId), HttpContext.RequestAborted);
         if (page == null) return NotFound();
 
-        await CommandMediator.SendAsync(new DeletePageCommand(pageId));
+        await CommandMediator.SendAsync(new DeletePageCommand(pageId, ExpectedDeletion: deletedAt?.UtcDateTime,
+            CheckDeletion: Request.Query.ContainsKey("deletedAt")), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PagePermanentlyDeleted,
@@ -156,9 +163,10 @@ public class RecycleBinController(
 
     [Authorize(Policy = BlogAuthSchemas.AdministratorPolicy)]
     [HttpDelete("page/recyclebin")]
-    public async Task<IActionResult> ClearPages()
+    [PageWriteConflict]
+    public async Task<IActionResult> ClearPages([FromQuery, RegularExpression("^[A-F0-9]{64}$")] string version = null)
     {
-        var slugs = await CommandMediator.SendAsync(new EmptyPageRecycleBinCommand());
+        var slugs = await CommandMediator.SendAsync(new EmptyPageRecycleBinCommand(version), HttpContext.RequestAborted);
 
         await LogActivityAsync(
             ActivityEvents.PageRecycleBinCleared,

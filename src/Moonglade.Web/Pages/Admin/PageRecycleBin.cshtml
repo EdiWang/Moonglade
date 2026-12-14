@@ -56,13 +56,25 @@
                     <div class="flex-grow-1 admin-list-content">
                         <h6 x-text="page.title"></h6>
                         <div class="text-muted small" x-text="`/page/${page.slug}`"></div>
+                        <div class="text-muted small">
+                            @SharedLocalizer["Deleted on"]:
+                            <time x-show="page.deletedAtUtc" :datetime="page.deletedAtUtc" x-text="formatDateString(page.deletedAtUtc)"></time>
+                            <span x-show="!page.deletedAtUtc">@SharedLocalizer["Unknown"]</span>
+                            <span class="ms-3">@SharedLocalizer["Deleted by"]:</span>
+                            <span x-show="page.deletedByName" x-text="page.deletedByName"></span>
+                            <span x-show="!page.deletedByName">@SharedLocalizer["Unknown"]<span x-show="page.deletedByAccountId" x-text="' · ' + page.deletedByAccountId?.slice(0, 8)"></span></span>
+                        </div>
                         <small x-show="page.isPublished">@SharedLocalizer["Restoring this page makes it public again."]</small>
                         <small x-show="!page.isPublished">@SharedLocalizer["This page will remain unpublished after restoration."]</small>
                     </div>
                     <div class="flex-shrink-0">
                         <button class="btn btn-sm btn-outline-accent btn-restore"
-                                x-on:click="restorePage(page.id)">
+                                x-on:click="restorePage(page)">
                             <i class="bi-reply-fill" aria-hidden="true"></i> @SharedLocalizer["Restore"]
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" x-show="page.isPublished"
+                                x-on:click="restorePage(page, true)">
+                            @SharedLocalizer["Restore as unpublished"]
                         </button>
                         @if (isOwner)
                         {
