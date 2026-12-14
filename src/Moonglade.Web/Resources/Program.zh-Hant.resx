@@ -2954,4 +2954,15 @@
   <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 點選可連續選取</value></data>
   <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>未來的排程將繼續生效，排程已過或缺少發佈時間的文章將還原為草稿。</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>已變更的文章將被略過。</value></data>
+  <data name="New Page" xml:space="preserve"><value>新增頁面</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>按標題或網址搜尋</value></data>
+  <data name="View live page" xml:space="preserve"><value>檢視已發佈頁面</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>建立副本</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>無法載入頁面清單。</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>建立獨立頁面，展示「關於我」或「聯絡方法」等長期內容。</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>移至回收站後，訪客將無法瀏覽此頁面。</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>你可以從回收站還原此頁面。</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>此頁面將永久刪除，操作無法復原。</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>還原後，此頁面將重新公開。</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>還原後，此頁面仍未發佈。</value></data>
 </root>

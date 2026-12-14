@@ -1,12 +1,13 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { formatUtcTime, getLocalizedString, parseUtcDate } from './utils.module.mjs';
+import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
-import { showDeleteConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
+import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 
 Alpine.data('recycleBinManager', () => ({
     pages: [],
     isLoading: true,
+    loadFailed: false,
 
     async init() {
         await this.loadPages();
@@ -14,21 +15,33 @@ Alpine.data('recycleBinManager', () => ({
 
     async loadPages() {
         this.isLoading = true;
+        this.loadFailed = false;
         try {
             const data = await fetch2('/api/post/list/recyclebin', 'GET');
             this.pages = data.pages ?? [];
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         } finally {
             this.isLoading = false;
-            this.$nextTick(() => formatUtcTime());
         }
     },
 
-    confirmDeletePage(pageId, pageTitle) {
-        const template = getLocalizedString('confirmDelete');
-        const message = template.replace('{0}', escapeHtml(pageTitle));
-        showDeleteConfirmModal(`<p>${message}</p>`, async () => {
+    confirmRemoval(action, body, onConfirm) {
+        showConfirmModal({
+            title: getLocalizedString(action),
+            body,
+            confirmText: getLocalizedString(action),
+            confirmIcon: 'bi-trash',
+            confirmClass: 'btn-outline-danger',
+            onConfirm
+        });
+    },
+
+    confirmDeletePage(page) {
+        const pageId = page.id;
+        const message = `<p><strong>${escapeHtml(page.title)}</strong><br>/page/${escapeHtml(page.slug)}</p>${escapeHtml(getLocalizedString('confirmDelete'))}`;
+        this.confirmRemoval('delete', message, async () => {
             try {
                 await fetch2(`/api/post/page/${pageId}/destroy`, 'DELETE');
                 this.pages = this.pages.filter(p => p.id !== pageId);
@@ -52,7 +65,7 @@ Alpine.data('recycleBinManager', () => ({
     },
 
     confirmEmptyRecycleBin() {
-        showDeleteConfirmModal('<p>Are you sure you want to empty the recycle bin? This action cannot be undone.</p>', async () => {
+        this.confirmRemoval('empty', escapeHtml(getLocalizedString('confirmEmpty')), async () => {
             try {
                 await fetch2('/api/post/page/recyclebin', 'DELETE');
                 this.pages = [];

@@ -2954,4 +2954,15 @@
   <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 点击可连续选择</value></data>
   <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>未来的排期将继续生效，排期已过或缺少发布时间的文章将恢复为草稿。</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>已发生变化的文章将被跳过。</value></data>
+  <data name="New Page" xml:space="preserve"><value>新建页面</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>按标题或网址搜索</value></data>
+  <data name="View live page" xml:space="preserve"><value>查看线上页面</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>创建副本</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>无法加载页面列表。</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>创建独立页面，展示“关于我”或“联系方式”等长期内容。</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>移入回收站后，访客将无法访问此页面。</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>可从回收站恢复此页面。</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>此页面将被永久删除，且无法撤销。</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>恢复后，此页面将重新公开。</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>恢复后，此页面仍为未发布状态。</value></data>
 </root>

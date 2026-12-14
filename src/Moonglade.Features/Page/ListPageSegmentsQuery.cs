@@ -14,6 +14,7 @@ public class ListPageSegmentsQueryHandler(BlogDbContext db) : IQueryHandler<List
             {
                 Id = page.Id,
                 CreateTimeUtc = page.CreateTimeUtc,
+                UpdateTimeUtc = page.UpdateTimeUtc,
                 Slug = page.Slug,
                 Title = page.Title,
                 IsPublished = page.IsPublished,

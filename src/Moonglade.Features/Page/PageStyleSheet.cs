@@ -20,7 +20,8 @@ internal static class PageStyleSheet
 
         var css = content.Trim();
         var styleSheet = existing ?? new StyleSheetEntity { Id = Guid.NewGuid() };
-        styleSheet.FriendlyName = $"page_{page.Slug}";
+        var friendlyName = $"page_{page.Slug}";
+        styleSheet.FriendlyName = friendlyName[..Math.Min(32, friendlyName.Length)];
         styleSheet.CssContent = css;
         styleSheet.Hash = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes($"{page.Slug}_{css}")));
         styleSheet.LastModifiedTimeUtc = now;

@@ -3003,4 +3003,15 @@
   <data name="Shift-click to select a range" xml:space="preserve"><value>Maj + clic pour sélectionner une plage</value></data>
   <data name="Future schedules resume. Expired or missing schedules become drafts." xml:space="preserve"><value>Les publications à venir reprennent. Les articles sans date ou dont la date est passée redeviennent des brouillons.</value></data>
   <data name="Changed posts will be skipped." xml:space="preserve"><value>Les articles modifiés seront ignorés.</value></data>
+  <data name="New Page" xml:space="preserve"><value>Nouvelle page</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>Rechercher par titre ou URL</value></data>
+  <data name="View live page" xml:space="preserve"><value>Voir en ligne</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>Dupliquer</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>Impossible de charger les pages.</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>Créez une page pour vos contenus permanents, comme « À propos » ou « Contact ».</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>Les visiteurs ne pourront plus accéder à cette page.</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>Vous pourrez restaurer cette page depuis la corbeille.</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>Cette page sera supprimée définitivement. Cette action est irréversible.</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>Cette page sera de nouveau publique après sa restauration.</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>Cette page restera non publiée après sa restauration.</value></data>
 </root>

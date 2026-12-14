@@ -30,6 +30,24 @@ public class PageController(
         return Ok(new PageIdResponse(uid));
     }
 
+    [HttpPost("{id:guid}/duplicate")]
+    public async Task<IActionResult> Duplicate([NotEmpty] Guid id, CancellationToken ct)
+    {
+        var copy = await CommandMediator.SendAsync(new DuplicatePageCommand(id), ct);
+        if (copy is null) return NotFound();
+
+        await LogActivityAsync(
+            ActivityEvents.PageCreated,
+            copy.Title,
+            ActivityLogDetails.Create(
+                ("PageId", copy.Id),
+                ("Slug", copy.Slug),
+                ("IsPublished", copy.IsPublished)),
+            targetId: copy.Id.ToString());
+
+        return Ok(new PageIdResponse(copy.Id));
+    }
+
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model)
     {

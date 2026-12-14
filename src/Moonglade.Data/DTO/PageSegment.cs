@@ -13,4 +13,6 @@ public record PageSegment
     public bool IsDeleted { get; set; }
 
     public DateTime CreateTimeUtc { get; set; }
+
+    public DateTime? UpdateTimeUtc { get; set; }
 }

@@ -158,6 +158,11 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 - Published, Drafts and Scheduled offer Undo for 12 seconds after recycling, including Published bulk moves. Use the exact `X-Deleted-At-Utc` response header with the original IDs for a version-checked restore. Expired schedules return as drafts. Permanent deletion has no Undo.
 - Permanent deletion and emptying are administrator-only. The post list supplies X-Recycle-Bin-Version for the optional version query on DELETE /api/post/recyclebin. The UI confirms the entire set, including filtered-out posts. A stale set or an item already restored returns HTTP 409. Pages have a separate recycle bin.
 
+### Pages
+
+- `/admin/page` filters active pages by title or URL and publication status. Sorting defaults to last update, falling back to creation time. Titles open the editor; unpublished pages use the protected preview instead of the public route.
+- `POST /api/page/{id}/duplicate` creates an unpublished copy with a new slug and independent CSS, records a page creation and opens the copy for editing. It does not change navigation. Recycling preserves publication status, so restoring a previously published page returns it to public view.
+
 ### Quick Open and saved views
 
 - On Published, Drafts, Scheduled and Recycle Bin, Quick Open (`Ctrl+K`) searches titles and slugs across published, draft and scheduled posts. Enter opens the editor and Ctrl+Enter opens the public post or a protected preview. On Published, saved views store the search, filters and sort order in browser storage under the signed-in account ID. They start on page one and keep the current page size.

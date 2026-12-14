@@ -59,6 +59,54 @@ public class PageCommandTests
     }
 
     [Fact]
+    public async Task DuplicatePage_CreatesIndependentUnpublishedCopies()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var source = CreatePageEntity(Guid.NewGuid());
+        source.IsPublished = true;
+        source.Slug = new string('a', 128);
+        var css = CreateStyleSheet(source);
+        db.BlogPage.Add(source);
+        db.StyleSheet.Add(css);
+        await db.SaveChangesAsync(ct);
+        var handler = new DuplicatePageCommandHandler(db, Mock.Of<IEventMediator>());
+
+        var first = await handler.HandleAsync(new DuplicatePageCommand(source.Id), ct);
+        var second = await handler.HandleAsync(new DuplicatePageCommand(source.Id), ct);
+
+        db.ChangeTracker.Clear();
+        var saved = await db.BlogPage.SingleAsync(p => p.Id == first.Id, ct);
+        Assert.True((await db.BlogPage.SingleAsync(p => p.Id == source.Id, ct)).IsPublished);
+        Assert.False(saved.IsPublished);
+        Assert.NotEqual(source.Slug, saved.Slug);
+        Assert.NotEqual(second.Slug, saved.Slug);
+        Assert.Matches("^[a-z0-9][a-z0-9-]{0,127}$", saved.Slug);
+        Assert.Equal(source.HtmlContent, saved.HtmlContent);
+        Assert.Equal(source.MetaDescription, saved.MetaDescription);
+        Assert.Equal(source.HideSidebar, saved.HideSidebar);
+        Assert.NotEqual(source.CssId, saved.CssId);
+        var style = await db.StyleSheet.SingleAsync(s => s.Id == Guid.Parse(saved.CssId), ct);
+        Assert.Equal(css.CssContent, style.CssContent);
+        Assert.True(style.FriendlyName.Length <= 32);
+    }
+
+    [Fact]
+    public async Task DuplicatePage_SkipsDeletedSource()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var source = CreatePageEntity(Guid.NewGuid());
+        source.IsDeleted = true;
+        db.BlogPage.Add(source);
+        await db.SaveChangesAsync(ct);
+        var handler = new DuplicatePageCommandHandler(db, new Mock<IEventMediator>(MockBehavior.Strict).Object);
+
+        Assert.Null(await handler.HandleAsync(new DuplicatePageCommand(source.Id), ct));
+        Assert.Single(await db.BlogPage.ToListAsync(ct));
+    }
+
+    [Fact]
     public async Task UpdatePageCommand_UpdatesExistingPageFields()
     {
         using var db = CreateDbContext();
