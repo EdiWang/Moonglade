@@ -16,7 +16,7 @@ internal static class SettingChangeCases
         [nameof(NotificationSettings)] = ["EnableEmailSending", "SendEmailOnCommentReply", "SendEmailOnNewComment"],
         [nameof(FeedSettings)] = ["EnableSubscription", "FeedType", "FeedItemCount", "UseFullContent"],
         [nameof(ImageSettings)] = ["IsWatermarkEnabled", "KeepOriginImage", "WatermarkFontSize", "WatermarkColorA", "WatermarkSkipPixel", "EnableCDNRedirect"],
-        [nameof(AdvancedSettings)] = ["EnableWebmention", "EnableOpenSearch", "EnableFoaf", "EnableOpml", "EnablePostScheduler",
+        [nameof(AdvancedSettings)] = ["EnableWebmention", "EnableOpenSearch", "EnableOpml", "EnablePostScheduler",
             "WarnPostExternalLink", "WarnCommentExternalLink"],
         [nameof(SEOSettings)] = ["EnableSiteMap", "EnableJsonLdBlogPosting", "UseDublinCoreMetaData"],
         [nameof(AppearanceSettings)] = ["ThemeId", "EnableCustomCss"],

@@ -49,7 +49,6 @@
         <link rel="schema.DCTERMS" href="http://purl.org/dc/terms/" />
     }
 
-    <meta name="keywords" content="@(ViewBag.Keywords ?? Html.Raw(snapshot.SEOSettings.MetaKeyword))" />
 
     @await RenderSectionAsync("meta", false)
     @if (IsSectionDefined("opengraph"))
@@ -90,10 +89,6 @@
     @if (snapshot.AdvancedSettings.EnableOpenSearch)
     {
         <link type="application/opensearchdescription+xml" rel="search" title="@snapshot.GeneralSettings.SiteTitle" href="/opensearch" />
-    }
-    @if (snapshot.AdvancedSettings.EnableFoaf)
-    {
-        <link type="application/rdf+xml" rel="meta" title="FOAF" href="/foaf.xml" />
     }
     <partial name="_Favicons" />
     <link href="~/lib/twitter-bootstrap/css/bootstrap.min.css" rel="stylesheet" />

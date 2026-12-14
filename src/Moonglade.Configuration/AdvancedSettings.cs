@@ -22,9 +22,6 @@ public sealed record AdvancedSettings : IBlogSettings<AdvancedSettings>, IValida
     [Display(Name = "Enable OpenSearch")]
     public bool EnableOpenSearch { get; init; } = true;
 
-    [Display(Name = "Enable FOAF")]
-    public bool EnableFoaf { get; init; } = true;
-
     [Display(Name = "Enable OPML")]
     public bool EnableOpml { get; init; } = true;
 

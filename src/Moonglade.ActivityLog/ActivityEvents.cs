@@ -112,7 +112,7 @@ public static class ActivityEvents
         DefineSettings<FeedSettings>(SettingsSubscriptionUpdated, "Subscription settings updated"),
         DefineSettings<ImageSettings>(SettingsImageUpdated, "Image settings updated"),
         DefineSettings<AdvancedSettings>(SettingsAdvancedUpdated, "Advanced settings updated",
-            nameof(SEOSettings.EnableSiteMap), nameof(SEOSettings.EnableJsonLdBlogPosting)),
+            nameof(SEOSettings.EnableSiteMap), nameof(SEOSettings.EnableJsonLdBlogPosting), "EnableFoaf"),
         DefineSettings<SEOSettings>(SettingsSeoUpdated, "SEO settings updated"),
         DefineSettings<AppearanceSettings>(SettingsAppearanceUpdated, "Appearance settings updated"),
         DefineSettings<CustomMenuSettings>(SettingsCustomMenuUpdated, "Custom menu settings updated"),

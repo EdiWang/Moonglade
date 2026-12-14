@@ -459,9 +459,6 @@
   <data name="Menus" xml:space="preserve">
     <value>メニュー</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>ウェブサイトのキーワード</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Moonglade の構成</value>
   </data>

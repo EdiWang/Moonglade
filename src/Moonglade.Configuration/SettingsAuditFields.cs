@@ -55,7 +55,7 @@ public static class SettingsAuditFields
         nameof(AdvancedSettings) =>
         [
             nameof(AdvancedSettings.EnableWebmention), nameof(AdvancedSettings.EnableOpenSearch),
-            nameof(AdvancedSettings.EnableFoaf), nameof(AdvancedSettings.EnableOpml),
+            nameof(AdvancedSettings.EnableOpml),
             nameof(AdvancedSettings.EnablePostScheduler), nameof(AdvancedSettings.WarnPostExternalLink),
             nameof(AdvancedSettings.WarnCommentExternalLink)
         ],

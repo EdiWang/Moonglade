@@ -20,15 +20,6 @@
 
     ViewBag.PostLangCode = Model.Post.ContentLanguageCode;
     ViewBag.MetaDescription = Model.Post.ContentAbstract;
-
-    @if (!string.IsNullOrWhiteSpace(Model.Post.Keywords))
-    {
-        ViewBag.Keywords = Model.Post.Keywords;
-    }
-    else if (Model.Post.Tags.Any())
-    {
-        ViewBag.Keywords = string.Join(", ", Model.Post.Tags.Select(t => t.NormalizedName));
-    }
 }
 
 @section meta {

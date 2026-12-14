@@ -323,7 +323,7 @@ public partial class PostCacheInvalidationTests
         var token = wakeUp.GetWakeToken();
         var feedKey = environment.Invalidator.GetFeedCacheKey("rss");
         var sitemapKey = environment.Invalidator.SiteMapCacheKey;
-        await SaveSetting(environment, new AdvancedSettings { EnablePostScheduler = false, EnableFoaf = true });
+        await SaveSetting(environment, new AdvancedSettings { EnablePostScheduler = false });
         Assert.True(token.IsCancellationRequested);
         Assert.Equal(feedKey, environment.Invalidator.GetFeedCacheKey("rss"));
         Assert.Equal(sitemapKey, environment.Invalidator.SiteMapCacheKey);

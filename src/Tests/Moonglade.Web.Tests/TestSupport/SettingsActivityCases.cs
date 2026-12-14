@@ -20,7 +20,7 @@ internal static class SettingsActivityCases
         new("subscription", ActivityEvents.SettingsSubscriptionUpdated, ["EnableSubscription", "FeedType", "FeedItemCount", "UseFullContent"]),
         new("watermark", ActivityEvents.SettingsImageUpdated, ["IsWatermarkEnabled", "KeepOriginImage", "WatermarkFontSize", "WatermarkColorA",
             "WatermarkSkipPixel", "EnableCDNRedirect"]),
-        new("advanced", ActivityEvents.SettingsAdvancedUpdated, ["EnableWebmention", "EnableOpenSearch", "EnableFoaf", "EnableOpml",
+        new("advanced", ActivityEvents.SettingsAdvancedUpdated, ["EnableWebmention", "EnableOpenSearch", "EnableOpml",
             "EnablePostScheduler", "WarnPostExternalLink", "WarnCommentExternalLink"]),
         new("seo", ActivityEvents.SettingsSeoUpdated, ["EnableSiteMap", "EnableJsonLdBlogPosting", "UseDublinCoreMetaData"]),
         new("appearance", ActivityEvents.SettingsAppearanceUpdated, ["ThemeId", "EnableCustomCss"]),

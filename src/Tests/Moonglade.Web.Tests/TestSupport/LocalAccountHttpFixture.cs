@@ -146,7 +146,7 @@ internal sealed class LocalAccountHttpFixture : IAsyncDisposable
             if (route == "/admin/content-probe") endpoint.RequireAuthorization(BlogAuthSchemas.ContentManagementPolicy);
         }
         foreach (var route in new[]
-                 { "/api/probe", "/feed/rss", "/feed/atom", "/category/sample/rss", "/webmention", "/foaf.xml", "/robots.txt",
+                 { "/api/probe", "/feed/rss", "/feed/atom", "/category/sample/rss", "/webmention", "/robots.txt",
                      "/sitemap.xml", "/opensearch", "/verification.txt", "/auth/setup-account-extra", "/health/extra" })
             app.MapMethods(route, ["GET", "HEAD", "POST"], () =>
             {

@@ -459,9 +459,6 @@
   <data name="Menus" xml:space="preserve">
     <value>功能表</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>網站關鍵字</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Moonglade 設定</value>
   </data>

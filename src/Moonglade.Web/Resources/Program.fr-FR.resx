@@ -354,9 +354,6 @@
   <data name="Menus" xml:space="preserve">
     <value>Menus</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>Mots-clés des métadonnées</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Configuration de Moonglade</value>
   </data>

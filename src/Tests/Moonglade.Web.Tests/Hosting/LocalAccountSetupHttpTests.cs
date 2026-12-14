@@ -72,7 +72,6 @@ public class LocalAccountSetupHttpTests
     [InlineData("/feed/atom")]
     [InlineData("/category/sample/rss")]
     [InlineData("/webmention")]
-    [InlineData("/foaf.xml")]
     [InlineData("/robots.txt")]
     [InlineData("/sitemap.xml")]
     [InlineData("/opensearch")]

@@ -43,7 +43,7 @@ Select **Publish changes** to apply the entire draft to visitors. **Discard chan
 | Setting | When it takes effect |
 | --- | --- |
 | Rendering, theme, and feed options | On subsequent requests, subject to external cache lifetimes. |
-| FOAF and sitemap switches | On subsequent requests. Disabled endpoints return HTTP 404. |
+| Sitemap switch | On subsequent requests. The disabled sitemap returns HTTP 404. |
 | Watermark and original-image retention | On future uploads. |
 | Notification switches | On future enqueue decisions. Queued email retains its recipient and content. |
 | Notification sender display name | On subsequent delivery attempts, including for queued email. |
@@ -176,9 +176,10 @@ An uncertain save retains the draft and requires explicit whole-page overwrite c
 | --- | --- |
 | `/rss`, `/atom`, `/opml` | Feeds and subscriptions |
 | `/opensearch` | OpenSearch discovery |
-| `/foaf.xml` | FOAF profile |
 | `/webmention` | Webmention reception |
 | `/sitemap.xml`, `/robots.txt` | Crawler discovery and directives |
+
+Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag. Existing installations can keep the old settings JSON; the application ignores `enableFoaf` and `metaKeyword`. Post keywords remain available for site search and export.
 
 Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
 

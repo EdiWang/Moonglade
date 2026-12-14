@@ -102,7 +102,7 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 ## Caching and Side Effects
 
 - Publish `PostChangedEvent` after committed post, category, and tag changes that affect article output. `PostCacheInvalidator` clears post and category feed partitions and advances post, feed, and sitemap generations. Page writes advance page and sitemap generations independently. Failed writes, empty writes, and view counters leave these generations alone.
-- Keep generation-based keys so in-flight readers cannot refill current keys with stale data. Use the same captured settings and owner values in keys and factories. Query approved comments independently from the article cache. Check FOAF and sitemap switches before cache lookup.
+- Keep generation-based keys so in-flight readers cannot refill current keys with stale data. Use the same captured settings and owner values in keys and factories. Query approved comments independently from the article cache. Check the sitemap switch before cache lookup.
 - Configuration changes refresh feeds for General, SEO, Feed, and Image, sitemap for General and SEO, and theme CSS for Appearance. Advanced changes wake scheduled publishing. Profile changes refresh feeds, and theme creation or deletion advances its generation. Preserve custom CSS ETags.
 - Reuse LiteBus events, `CannonService`, and the email outbox for side effects. Keep bounded queue overflow off the request path.
 
