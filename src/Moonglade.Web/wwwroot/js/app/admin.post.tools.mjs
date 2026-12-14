@@ -7,7 +7,6 @@ import { createPostPreview } from './admin.post.preview.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 
-const scroller = () => document.querySelector('.admin-main-body');
 const sameSet = (a, b) => a.length === b.length && a.every(item => b.includes(item));
 
 export function createPostTools() {
@@ -142,7 +141,7 @@ export function createPostTools() {
                 await fetch2('/api/post/' + original.id + '/metadata', 'PATCH', changes);
                 editor.hide();
                 success(getLocalizedString('saved'));
-                await this.loadData(scroller().scrollTop);
+                await this.loadData(this.$refs.postList.scrollTop);
             } catch (err) {
                 error(err);
             } finally {

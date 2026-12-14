@@ -78,7 +78,8 @@ export function createQuickOpen() {
         },
 
         rememberPosition() {
-            history.replaceState({ ...history.state, scrollTop: document.querySelector('.admin-main-body').scrollTop }, '');
+            const scroller = this.$refs.postList ?? document.querySelector('.admin-main-body');
+            history.replaceState({ ...history.state, scrollTop: scroller.scrollTop }, '');
         },
 
         focusSearch(event) {

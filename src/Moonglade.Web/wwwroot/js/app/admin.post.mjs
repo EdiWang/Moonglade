@@ -143,7 +143,7 @@ Alpine.data('postManager', () => withPagination(20, {
         } finally {
             if (id === this.requestId) {
                 this.isLoading = false;
-                this.$nextTick(() => document.querySelector('.admin-main-body').scrollTop = scrollTop);
+                this.$nextTick(() => this.$refs.postList.scrollTop = scrollTop);
             }
         }
     },
@@ -253,7 +253,7 @@ Alpine.data('postManager', () => withPagination(20, {
             if (this.bulkAction === 'Recycle') offerUndo(response, ids, () => this.loadData());
             this.bulkDialog.hide();
             if (this.bulkAction !== 'Recycle') success(getLocalizedString('bulkResult').replace('{0}', await response.json()));
-            await this.loadData(document.querySelector('.admin-main-body').scrollTop);
+            await this.loadData(this.$refs.postList.scrollTop);
         } catch (err) {
             error(err);
         } finally {
@@ -297,7 +297,7 @@ Alpine.data('postManager', () => withPagination(20, {
                 try {
                     const response = await fetch2(`/api/post/${post.id}/recycle`, 'DELETE', null, { rawResponse: true });
                     offerUndo(response, [post.id], () => this.loadData());
-                    await this.loadData(document.querySelector('.admin-main-body').scrollTop);
+                    await this.loadData(this.$refs.postList.scrollTop);
                 } catch (err) {
                     error(err);
                 } finally {

@@ -137,7 +137,7 @@
 <div class="post-workspace" :class="{ 'with-preview': previewPost }" :style="{ '--preview-width': previewWidth + '%' }"
      x-on:keydown.arrow-down="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(1) }"
      x-on:keydown.arrow-up="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(-1) }">
-    <div class="admin-panel p-0" :data-density="density" :aria-busy="isLoading">
+    <div class="admin-panel p-0" x-ref="postList" tabindex="0" :data-density="density" :aria-busy="isLoading">
         <div x-show="isLoading" class="p-4 text-muted" role="status">
             <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading posts..."]
         </div>

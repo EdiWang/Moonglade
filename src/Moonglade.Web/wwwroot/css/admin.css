@@ -265,6 +265,12 @@
     outline-offset: -2px;
 }
 
+.admin-main-body:has(> .post-workspace) {
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+}
+
 .admin-toolbar {
     flex-shrink: 0;
     margin-bottom: 16px;

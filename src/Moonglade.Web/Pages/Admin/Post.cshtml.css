@@ -28,6 +28,17 @@
     padding: 0 .35rem;
 }
 
+.post-workspace {
+    flex: 1;
+    min-height: 0;
+}
+
+.post-workspace > .admin-panel {
+    height: 100%;
+    overflow: auto;
+    scroll-padding-top: calc(1.5rem + 1.5 * .875rem);
+}
+
 .post-row {
     display: grid;
     grid-template-columns: 1rem 2rem minmax(0, 1fr) 9rem 9.5rem;
@@ -38,6 +49,9 @@
 }
 
 .post-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     border: 0;
     background: var(--bs-tertiary-bg);
     border-radius: 8px 8px 0 0;
@@ -125,7 +139,11 @@ article.post-row:focus-within {
 .with-preview {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 1rem var(--preview-width);
-    align-items: start;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.with-preview ::deep .post-preview {
+    height: auto;
 }
 
 .with-preview .post-row {
