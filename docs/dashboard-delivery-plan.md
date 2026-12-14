@@ -1,8 +1,10 @@
-# Dashboard delivery plan and progress
+# Dashboard delivery archive
 
-## Current state
+This file preserves the original batch specifications and verification evidence. The workflow below applied to that delivery only. For current work, see the [Dashboard contract](agent-reference.md#dashboard) and [acceptance checks](../src/Tests/README.md#dashboard-integrated-acceptance).
 
-**B5 is ready for owner review.** Integrated verification passed on `master` at `15f224567`. B1 through B4 are accepted and committed. The B5 working tree contains documentation only. Record explicit B5 acceptance and commit the four documentation files together.
+## Status at handoff
+
+B1 through B4 were accepted. B5 verification ran against `15f224567`. Commit `255eb0354` recorded the documentation. The tracker did not record owner acceptance of B5.
 
 The owner Dashboard at `/admin` and `/admin/dashboard` should help the writer resume a draft, manage comments and scheduled posts, understand readership and find published articles worth maintaining. Keep the established Moonglade admin design. Global search and Ctrl+K belong to a separate project. They are outside all five batches.
 
@@ -12,7 +14,7 @@ The owner Dashboard at `/admin` and `/admin/dashboard` should help the writer re
 | B2 · Unpublished comments and scheduled posts | B1 | Complete | Web build clean, Features 157/157, Web 929/929, frontend 109/109. See B2 evidence below. | Accepted | `26eb27ac5` |
 | B3 · Reading trends and calendar summary | B2 | Complete | Web build clean, Features 164/164, Web 930/930, frontend 111/111. See B3 evidence below. | Accepted | `700bd85f0` |
 | B4 · Popular and outdated posts | B3 | Complete | Web build clean, Features 167/167, Web 930/930, frontend 111/111. See B4 evidence below. | Accepted | `15f224567` |
-| B5 · Integrated verification and documentation | B4 | Ready for review | .NET 2279/2279, frontend 111/111, Release build and publish passed, both live providers and Edge passed. | Pending | None |
+| B5 · Integrated verification and documentation | B4 | Verified | .NET 2279/2279, frontend 111/111, Release build and publish passed, both live providers and Edge passed. | Unrecorded | `255eb0354` |
 
 ### B5 evidence
 
@@ -23,7 +25,7 @@ The owner Dashboard at `/admin` and `/admin/dashboard` should help the writer re
 - **Edge.** Ran 14 layout and state scenarios per provider and exercised both routes. Light and dark themes used the OneNote Purple accent. Checked English, all five translations, 1440 × 680, 1440 × 820 and 1920 × 950, long mixed-script titles, selection and focus, empty and disabled states, third-party comments, zero and missing data, and overdue and disabled schedules. Checked computed backgrounds for gradients and horizontal fit. Keyboard navigation reached the chart and editor links. A selected period survived reload and switching updated both rankings without further requests.
 - **Authorization and reads.** With the application authorization policies and synthetic identities, both Dashboard routes returned 200 for the owner, 403 for a collaborator and 401 for an anonymous request. A collaborator could open the unpublished Comments link. Following the link from the owner Dashboard fetched the unpublished set on the first request. The Approved filter survived reload and the ordinary Comments link opened All. Schedule management and draft/ranked edit links opened the expected records. Taipei and Los Angeles showed matching UTC chart labels and rankings and different local schedule labels. Dashboard and management-page navigation preserved the sampled post, comment, cumulative view, daily view and activity state. A separate public article visit opened in a new tab and incremented both view counters once on each provider.
 - **Scope and fixtures.** Hosts used test identities and scoped synthetic settings. Full installation, sign-in and legacy upgrade rehearsals are outside this Dashboard acceptance. Both preview hosts and both database instances are stopped. The scripts, published output, database fixtures and logs remain in `%TEMP%\MgB515f224`. Capture files are in the desktop visualization folder under `2026/12/11/01a264c1-65bf-7813-82a0-dbcb63c7bb85/dashboard-b5`. The older batch fixtures were left in place.
-- **Documentation.** Updated this tracker, [operator guidance](operations.md#owner-dashboard), [engineering contracts](agent-reference.md#dashboard) and [test guidance](../src/Tests/README.md#dashboard-integrated-acceptance). Include these four files in the acceptance commit.
+- **Documentation.** Updated this tracker, [operator guidance](operations.md#owner-dashboard), [engineering contracts](agent-reference.md#dashboard) and [test guidance](../src/Tests/README.md#dashboard-integrated-acceptance).
 
 ### B4 evidence
 
@@ -60,7 +62,7 @@ The owner Dashboard at `/admin` and `/admin/dashboard` should help the writer re
 - **Local fixtures.** The preview host and LocalDB instance `MgB1cc69` are stopped. Retain its four synthetic databases and `%TEMP%\MgB1cc69` outside the repository. Cleanup is deferred by the owner.
 - **Walkthrough.** Open `/admin` and `/admin/dashboard`. Verify New Post and Resume draft without scrolling. Open All Drafts and All Posts. Check that a published title opens the right article in a separate tab and Edit loads its title in the editor. Check cumulative views, approved comment counts, the UTC summary and compact management links. No save is required.
 
-### Resuming and updating this file
+### Original batch workflow
 
 1. Read this file, [AGENTS.md](../AGENTS.md) and the relevant [engineering reference](agent-reference.md) sections. Run `git status --short`, `git branch --show-current` and `git log -1 --oneline` from the repository root. Reconcile this table with the working tree, commits and current owner instructions. Preserve unrelated edits. Ask if the intended checkout or approval is unclear.
 2. Work on **one explicitly started batch**. A dependency must be accepted and committed first. Before deciding a material product, data, design, architecture, ownership or contract question, give the owner a recommendation and alternatives and wait for a decision. Continue only independent work. Replace the relevant requirement with the confirmed decision.

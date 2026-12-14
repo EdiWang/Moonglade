@@ -5,7 +5,7 @@ description: Author, review, or verify Moonglade's manual PostgreSQL and SQL Ser
 
 # Moonglade Database Upgrade
 
-Work from the Moonglade repository root. Read `AGENTS.md`, `database/README.md`, and the EF Core and Migration Verification sections of `docs/agent-reference.md`. Check `git status --short` at the start and finish. Use the selected branch's docs, scripts, and mappings for the applicable versions.
+Work from the Moonglade repository root. Read `AGENTS.md`, `database/README.md`, and the EF Core and Migration Verification sections of `docs/agent-reference.md`. Use the selected branch's docs, scripts, and mappings for the applicable versions.
 
 ## Determine and author the upgrade
 
@@ -22,7 +22,7 @@ Work from the Moonglade repository root. Read `AGENTS.md`, `database/README.md`,
 
 ### Widget region and order (script 12)
 
-Use the region bounds and sorting contract in `database/README.md`. If the historical fixture link in `src/Tests/README.md` is missing, retrieve the synthetic fixture read-only with `git show 2d47f78035fe012780c5e88fe751e303c233d3b0:docs/tasks/widget-composer-fixtures.json` when that commit is available. Otherwise derive equivalent synthetic input from the current conversion contract and record the fixture source.
+Compare the [synthetic legacy widgets](../../../docs/fixtures/widget-composer-fixtures.json) with the [region bounds and sorting contract](../../../database/README.md#widget-regionorder-upgrade-12). Record the fixture source and expected output.
 
 When the request includes a subsequent admin reorder, run and verify the first upgrade and plain rerun, then start the matching isolated target application. Reorder and save through the admin composer, verify the persisted region and order, stop the rehearsal hosts, and run the script again. Compare the persisted result and verify it after restart. If the browser or host is blocked, record any data-only rerun evidence separately from the admin journey.
 

@@ -53,7 +53,7 @@ Runtime settings and caches are local to the application process. See [Deploymen
 
 ## Default Post Editor
 
-Choose HTML (default) or Markdown for new posts under **Settings > Content > Default editor**. Existing posts retain their content type.
+Choose HTML (default) or Markdown for new posts under **Settings > Content > Default editor**. Existing posts retain their content type. See [Writing Markdown posts](writing.md) for formatting examples.
 
 ## Authentication
 
