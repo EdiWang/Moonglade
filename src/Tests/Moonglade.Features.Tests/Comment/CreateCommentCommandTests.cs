@@ -31,15 +31,15 @@ public class CreateCommentCommandTests
     }
 
     [Fact]
-    public async Task HandleAsync_NullPayload_ReturnsNullAndDoesNotCreateComment()
+    public async Task HandleAsync_NullPayload_ThrowsBeforeSaving()
     {
         using var db = CreateDbContext();
-        var postId = await SeedPostAsync(db, DateTime.UtcNow);
         var handler = CreateHandler(db);
+        var command = CreateCommand(Guid.NewGuid(), null!);
 
-        var result = await handler.HandleAsync(CreateCommand(postId, null!), TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<ArgumentNullException>(nameof(command.Payload),
+            () => handler.HandleAsync(command, TestContext.Current.CancellationToken));
 
-        Assert.Null(result);
         Assert.Empty(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
     }
 

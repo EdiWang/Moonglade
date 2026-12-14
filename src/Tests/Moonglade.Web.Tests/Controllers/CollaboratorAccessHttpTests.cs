@@ -7,13 +7,13 @@ using Moonglade.ActivityLog;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Category;
+using Moonglade.Features.Comment;
 using Moonglade.Features.Post;
 using Moonglade.Moderation;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Models;
 using Moonglade.Web.Services;
 using Moonglade.Web.Tests.TestSupport;
-using Moq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -130,11 +130,7 @@ public class CollaboratorAccessHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(Mock.Of<IModeratorService>());
-                services.AddSingleton<CommentSubmissionGuard>();
-            },
+            configureServices: AddCommentServices,
             enableAntiforgeryEndpoint: true,
             additionalControllers: [typeof(PostController), typeof(CategoryController), typeof(CommentController), typeof(RecycleBinController)]);
         using var collaborator = await CreateClientAsync(fixture, "collaborator", ct);
@@ -239,11 +235,7 @@ public class CollaboratorAccessHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(Mock.Of<IModeratorService>());
-                services.AddSingleton<CommentSubmissionGuard>();
-            },
+            configureServices: AddCommentServices,
             enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
         var commentId = Guid.NewGuid();
         var postId = Guid.NewGuid();
@@ -286,16 +278,30 @@ public class CollaboratorAccessHttpTests
         Assert.Equal(2, (await fixture.Store.ReadLogsAsync(ct)).Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Anonymous_InvalidComment_ReturnsValidationProblem(bool missingBody)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            configureServices: AddCommentServices,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        var payload = missingBody ? null : new CommentRequest { Username = "Reader", Content = "Hello" };
+        using var response = await client.PostAsJsonAsync($"/api/comment/{Id}", payload, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+        Assert.NotEmpty(problem!.Errors[missingBody ? string.Empty : "postId"]);
+    }
+
     [Fact]
     public async Task Collaborator_BlankReply_ReturnsValidationProblem()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(Mock.Of<IModeratorService>());
-                services.AddSingleton<CommentSubmissionGuard>();
-            },
+            configureServices: AddCommentServices,
             enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
         using var client = await CreateClientAsync(fixture, "collaborator", ct);
         using var response = await client.PostAsJsonAsync($"/api/comment/{Id}/reply", " ", ct);
@@ -338,6 +344,12 @@ public class CollaboratorAccessHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(expected, await response.Content.ReadAsStringAsync(ct));
         Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    private static void AddCommentServices(IServiceCollection services)
+    {
+        services.AddContentModerator();
+        services.AddSingleton<CommentSubmissionGuard>();
     }
 
     private static async Task<HttpClient> CreateClientAsync(ActivityLogHttpFixture fixture, string? user, CancellationToken ct)

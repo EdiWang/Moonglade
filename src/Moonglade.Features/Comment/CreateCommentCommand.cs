@@ -1,3 +1,5 @@
+#nullable enable
+
 using LiteBus.Commands.Abstractions;
 using Microsoft.Extensions.Logging;
 using Moonglade.Configuration;
@@ -10,24 +12,18 @@ public record CreateCommentCommand(
     Guid PostId,
     CommentRequest Payload,
     string IpAddress,
-    [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : ICommand<CommentDetailedItem>;
+    [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : ICommand<CommentDetailedItem?>;
 
 public class CreateCommentCommandHandler(
     ILogger<CreateCommentCommandHandler> logger,
     BlogDbContext db
-) : ICommandHandler<CreateCommentCommand, CommentDetailedItem>
+) : ICommandHandler<CreateCommentCommand, CommentDetailedItem?>
 {
-    public async Task<CommentDetailedItem> HandleAsync(CreateCommentCommand request, CancellationToken ct)
+    public async Task<CommentDetailedItem?> HandleAsync(CreateCommentCommand request, CancellationToken ct)
     {
-        var settings = request.Snapshot;
-        // Validate input
-        if (request.Payload == null)
-        {
-            logger.LogWarning("Comment payload is null.");
-            return null;
-        }
+        ArgumentNullException.ThrowIfNull(request.Payload, nameof(request.Payload));
 
-        // Fetch post info
+        var settings = request.Snapshot.CommentSettings;
         var postInfo = await db.Post
             .Where(p => p.Id == request.PostId)
             .Select(p => new CommentPostInfo(p.Title, p.PubDateUtc))
@@ -39,18 +35,16 @@ public class CreateCommentCommandHandler(
             return null;
         }
 
-        // Check if comments are closed
-        if (settings.CommentSettings.CloseCommentAfterDays > 0)
+        if (settings.CloseCommentAfterDays > 0)
         {
             var daysSincePublished = (DateTime.UtcNow.Date - postInfo.PubDateUtc.GetValueOrDefault()).Days;
-            if (daysSincePublished > settings.CommentSettings.CloseCommentAfterDays)
+            if (daysSincePublished > settings.CloseCommentAfterDays)
             {
                 logger.LogInformation("Comments are closed for post {PostId} after {Days} days.", request.PostId, daysSincePublished);
                 return null;
             }
         }
 
-        // Create comment entity
         var comment = new CommentEntity
         {
             Id = Guid.NewGuid(),
@@ -60,13 +54,14 @@ public class CreateCommentCommandHandler(
             CreateTimeUtc = DateTime.UtcNow,
             Email = request.Payload.Email,
             IPAddress = request.IpAddress,
-            IsApproved = !settings.CommentSettings.RequireCommentReview
+            IsApproved = !settings.RequireCommentReview
         };
 
-        await db.Comment.AddAsync(comment, ct);
+        db.Comment.Add(comment);
         await db.SaveChangesAsync(ct);
 
-        var result = new CommentDetailedItem
+        logger.LogInformation("New comment created: {CommentId}", comment.Id);
+        return new CommentDetailedItem
         {
             Id = comment.Id,
             CommentContent = comment.CommentContent,
@@ -77,9 +72,6 @@ public class CreateCommentCommandHandler(
             PostTitle = postInfo.Title,
             Username = comment.Username
         };
-
-        logger.LogInformation("New comment created: {CommentId}", result.Id);
-        return result;
     }
 }
 
