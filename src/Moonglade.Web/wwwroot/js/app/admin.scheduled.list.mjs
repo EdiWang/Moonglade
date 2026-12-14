@@ -15,8 +15,7 @@ export function sameDayPosts(posts, id, local) {
     return posts.filter(post => post.id !== id && post.date && toLocalDateTimeInputValue(post.scheduledPublishTimeUtc).slice(0, 10) === local.slice(0, 10));
 }
 
-export function nextRefreshDelay(posts, now, enabled) {
-    if (!enabled) return minute;
+export function nextRefreshDelay(posts, now) {
     const future = posts.find(post => post.date > now);
     const due = posts.some(post => post.date && post.date <= now);
     return Math.min(due ? 15000 : minute, future ? future.date - now + 500 : minute);
@@ -43,7 +42,7 @@ export function prepareSchedule(posts) {
     }).sort((a, b) => (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity) || a.id.localeCompare(b.id));
 }
 
-export function createScheduleFormatter(locale, labels, enabled) {
+export function createScheduleFormatter(locale, labels) {
     const relative = new Intl.RelativeTimeFormat(locale, { style: 'short' });
     const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
     const calendar = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
@@ -52,7 +51,6 @@ export function createScheduleFormatter(locale, labels, enabled) {
     });
 
     function countdown(ms) {
-        if (!enabled) return '';
         if (ms <= 0) return labels.reached;
         if (ms < minute) return labels.soon;
         if (ms >= day) return relative.format(Math.floor(ms / day), 'day');

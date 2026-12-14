@@ -10,6 +10,55 @@ const row = (suffix = 1, overrides = {}) => ({
 });
 const loaded = rows => { const draft = createWidgetDraft(); draft.acceptSnapshot({ widgets: rows }); return draft; };
 
+test('HotTags defaults and type changes use independent count objects', () => {
+    const draft = loaded([row(1, { region: 'BeforeTags', sortOrder: 4 })]);
+    const tags = draft.createWidget('HotTags');
+    assert.equal(tags.title, 'Tags');
+    assert.equal(tags.region, 'BeforeTags');
+    assert.equal(tags.sortOrder, 5);
+    assert.equal(widgetPayload(tags).contentCode, '{"count":10}');
+    assert.equal(draft.addItem(), null);
+    tags.tags.count = 6;
+    draft.selectWidget(row().id);
+    draft.switchType('HotTags');
+    assert.equal(widgetPayload(draft.selectedWidget).contentCode, '{"count":10}');
+    draft.selectedWidget.tags.count = 12;
+    draft.switchType('LinkList');
+    assert.equal(widgetPayload(draft.selectedWidget).contentCode, '[]');
+    draft.switchType('HotTags');
+    assert.deepEqual(draft.payload().widgets.map(widget => widget.contentCode), ['{"count":10}', '{"count":6}']);
+});
+
+test('HotTags count validation and serialization require integers from 1 through 20', () => {
+    const draft = loaded([]);
+    const widget = draft.createWidget('HotTags');
+    for (const count of [undefined, null, '', '10', true, 1.5, -1, 0, 21, 22]) {
+        widget.tags.count = count;
+        assert.deepEqual(draft.issues, [{ widgetId: widget.id, field: 'count', messageKey: 'tagCount', itemKey: null }]);
+    }
+    for (const count of [1, 10, 20]) {
+        widget.tags.count = count;
+        assert.deepEqual(draft.issues, []);
+        assert.deepEqual(JSON.parse(draft.payload().widgets[0].contentCode), { count });
+    }
+});
+
+test('HotTags snapshot rejection and discard preserve the saved count and metadata', () => {
+    const raw = ' { "Count": 8, "extra": true } ';
+    const draft = loaded([row(1, { widgetType: 'HotTags', contentCode: raw })]);
+    assert.equal(draft.selectedWidget.tags.count, 8);
+    draft.selectedWidget.tags.count = 13;
+    for (const contentCode of ['{', 'null', '[]', '{}', '{"count":"8"}', '{"count":0}', '{"count":21}']) {
+        assert.throws(() => draft.acceptSnapshot({ widgets: [row(2, { widgetType: 'HotTags', contentCode })] }));
+        assert.deepEqual(JSON.parse(draft.payload().widgets[0].contentCode), { count: 13, extra: true });
+        assert.equal(draft.dirty, true);
+    }
+    draft.discard();
+    assert.equal(draft.selectedWidget.tags.count, 8);
+    assert.equal(draft.payload().widgets[0].contentCode, raw);
+    assert.equal(draft.dirty, false);
+});
+
 test('a complete explicit baseline is required and invalid loading never replaces a good draft', () => {
     const draft = loaded([row()]);
     draft.selectedWidget.title = 'Unsaved';

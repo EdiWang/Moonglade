@@ -93,18 +93,9 @@
                         <div class="dashboard-title mt-2">@next.Title</div>
                         <small class="text-muted">
                             <time datetime="@scheduled">@scheduled</time>
-                            @if (Model.SchedulerEnabled)
-                            {
-                                <span class="ms-2 fw-semibold" lang="@CultureInfo.CurrentUICulture.Name"
-                                      data-scheduled-time="@scheduled" data-due="@SharedLocalizer["Scheduled time reached"]"></span>
-                            }
+                            <span class="ms-2 fw-semibold" lang="@CultureInfo.CurrentUICulture.Name"
+                                  data-scheduled-time="@scheduled" data-due="@SharedLocalizer["Scheduled time reached"]"></span>
                         </small>
-                    }
-                    @if (!Model.SchedulerEnabled)
-                    {
-                        <div class="alert alert-warning small mt-2 mb-0 py-2">
-                            @SharedLocalizer["Post scheduler is disabled, pending posts will not be published automatically."]
-                        </div>
                     }
                 </section>
             }

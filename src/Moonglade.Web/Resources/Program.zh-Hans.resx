@@ -1191,9 +1191,6 @@
   <data name="Post restored" xml:space="preserve">
     <value>文章已恢复</value>
   </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>文章调度器已禁用，待发布的文章不会自动发布。</value>
-  </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>搜索用户名或邮箱</value>
   </data>
@@ -1725,9 +1722,6 @@
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>设置本地时区中的时间，以安排文章自动发布。</value>
   </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>设置为 0 可隐藏标签小组件</value>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>设置</value>
   </data>
@@ -2037,9 +2031,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>启用评论和回复中的 Markdown 链接</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>更改会唤醒定时发布任务。已经开始的发布不会被取消。</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>账户验证器已重置</value></data>
   <data name="Account signed in" xml:space="preserve"><value>账号已登录</value></data>
   <data name="Account signed out" xml:space="preserve"><value>账号已登出</value></data>
@@ -2194,8 +2185,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>个人资料之前</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>标签之前</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>个人资料之后</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>热门标签</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>请输入 1 到 20 之间的整数。</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>链接列表和热门标签会在博客中显示此标题。</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>分类之前</value>
@@ -2250,9 +2250,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>暂无条目。添加后即可编辑详情。</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>只有链接列表会在博客上显示此标题。</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>重新加载已保存的小工具</value>
@@ -2896,17 +2893,14 @@
   <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>在文章编辑器中选择发布的日期和时间。</value></data>
   <data name="View drafts" xml:space="preserve"><value>查看草稿</value></data>
   <data name="New publish time: {0}" xml:space="preserve"><value>新的发布时间：{0}</value></data>
-  <data name="Open settings" xml:space="preserve"><value>打开设置</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>没有匹配的定时文章</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>{0} 小时 {1} 分钟后</value></data>
-  <data name="Auto-publish off" xml:space="preserve"><value>自动发布已关闭</value></data>
   <data name="Next publication" xml:space="preserve"><value>下一篇发布</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>明天</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>暂无定时发布的文章</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>未设置发布时间</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>推迟 24 小时</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>即将发布</value></data>
-  <data name="Auto-publish on" xml:space="preserve"><value>自动发布已开启</value></data>
   <data name="Move to drafts" xml:space="preserve"><value>移至草稿</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>无法加载定时文章。</value></data>
   <data name="Refresh" xml:space="preserve"><value>刷新</value></data>

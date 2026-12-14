@@ -1,5 +1,6 @@
 using Edi.AspNetCore.Utils.Filters;
 using Edi.CacheAside.InMemory;
+using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.TestHost;
@@ -8,12 +9,16 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Moonglade.ActivityLog;
 using Moonglade.Data;
+using Moonglade.Data.DTO;
 using Moonglade.Data.Entities;
+using Moonglade.Features.Tag;
+using Moonglade.Theme;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Tests.Handlers;
 using Moonglade.Web.Tests.TestSupport;
 using Moonglade.Web.ViewComponents;
 using Moonglade.Widgets;
+using Moq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -80,6 +85,7 @@ public class WidgetCollectionHttpTests
     [InlineData("region")]
     [InlineData("type")]
     [InlineData("item")]
+    [InlineData("hotTags")]
     public async Task InvalidCompleteDraft_Is400WithFieldDetails_WithoutAnyPersistence(string mode)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -108,6 +114,10 @@ public class WidgetCollectionHttpTests
             case "region": item["region"] = 99; break;
             case "type": item["widgetType"] = 99; break;
             case "item": item["contentCode"] = "[{\"name\":\"No URL\"}]"; break;
+            case "hotTags":
+                item["widgetType"] = "HotTags";
+                item["contentCode"] = """{"count":21}""";
+                break;
         }
 
         using var response = await client.PutAsync("/api/widgets", new StringContent(root.ToJsonString(), Encoding.UTF8, "application/json"), ct);
@@ -117,10 +127,69 @@ public class WidgetCollectionHttpTests
         var errors = problem.RootElement.GetProperty("errors");
         Assert.NotEmpty(errors.EnumerateObject());
         if (mode == "item") Assert.Contains(errors.EnumerateObject(), field => field.Name.Contains("Widgets[1].ContentCode[0]", StringComparison.Ordinal));
+        if (mode == "hotTags") Assert.Contains(errors.EnumerateObject(), field => field.Name == "Widgets[1].ContentCode.Count");
         using var preview = await client.PostAsync("/api/widgets/preview", new StringContent(root.ToJsonString(), Encoding.UTF8, "application/json"), ct);
         Assert.Equal(HttpStatusCode.BadRequest, preview.StatusCode);
         Assert.Equal(baseline, await ReadWidgetsAsync(fixture, ct));
         Assert.Equal(count, (await fixture.Store.ReadLogsAsync(ct)).Count);
+    }
+
+    [Fact]
+    public async Task HotTags_SaveAndUpdate_PersistCountAndIdentity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await CreateAsync(ct);
+        using var client = await AdminClientAsync(fixture, ct);
+        var tags = WidgetCollectionTests.Draft("Tags");
+        tags.WidgetType = WidgetType.HotTags;
+        tags.Region = WidgetRegion.BeforeTags;
+        tags.ContentCode = """{"count":10}""";
+
+        var created = Assert.Single((await SaveAsync(client, [tags], ct)).Widgets);
+        Assert.Equal(tags.Id, created.Id);
+        Assert.Equal(WidgetType.HotTags, created.WidgetType);
+        Assert.Equal(WidgetContentType.JSON, created.ContentType);
+        Assert.Equal(WidgetRegion.BeforeTags, created.Region);
+        Assert.Equal("""{"count":10}""", created.ContentCode);
+        Assert.Equal(created, Assert.Single(await ReadWidgetsAsync(fixture, ct)));
+
+        tags.ContentCode = """{"count":17}""";
+        var updated = Assert.Single((await SaveAsync(client, [tags], ct)).Widgets);
+        Assert.Equal(created with { ContentCode = """{"count":17}""" }, updated);
+        Assert.Equal(updated, Assert.Single(await ReadWidgetsAsync(fixture, ct)));
+        var reloaded = await client.GetFromJsonAsync<WidgetCollection>("/api/widgets", JsonOptions, ct);
+        Assert.Equal(updated, Assert.Single(reloaded!.Widgets));
+    }
+
+    [Fact]
+    public async Task HotTags_Preview_QueriesDraftCountWithoutSaving()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var queries = new Mock<IQueryMediator>();
+        queries.Setup(q => q.QueryAsync(It.IsAny<GetSiteThemeStyleSheetQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(string.Empty);
+        queries.Setup(q => q.QueryAsync(It.IsAny<ListTopTagsQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new TagWithCount { Id = 1, DisplayName = "Cloud", NormalizedName = "cloud", PostCount = 3 }]);
+        await using var fixture = await CreateAsync(ct, services => services.AddSingleton(queries.Object));
+        var settings = fixture.Store.Config.Capture();
+        fixture.Store.Config.Publish(settings with
+        {
+            GeneralSettings = settings.GeneralSettings with { WidgetsProfile = false, WidgetsCategoryList = false, WidgetsSubscriptionButtons = false }
+        });
+        using var client = await AdminClientAsync(fixture, ct);
+        var tags = WidgetCollectionTests.Draft("Tags");
+        tags.WidgetType = WidgetType.HotTags;
+        tags.Region = WidgetRegion.BeforeTags;
+        tags.ContentCode = """{"count":7}""";
+
+        using var response = await client.PostAsJsonAsync("/api/widgets/preview",
+            new WidgetCollectionRequest { Widgets = [tags] }, JsonOptions, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        queries.Verify(q => q.QueryAsync(It.Is<ListTopTagsQuery>(query => query.Top == 7),
+            It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Empty(await ReadWidgetsAsync(fixture, ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Fact]
@@ -219,7 +288,6 @@ public class WidgetCollectionHttpTests
             GeneralSettings = settings.GeneralSettings with
             {
                 WidgetsProfile = false,
-                HotTagAmount = 0,
                 WidgetsCategoryList = false,
                 WidgetsSubscriptionButtons = false
             }

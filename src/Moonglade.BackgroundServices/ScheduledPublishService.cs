@@ -3,7 +3,6 @@ using LiteBus.Queries.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Moonglade.Configuration;
 using Moonglade.Features.Post;
 
 namespace Moonglade.BackgroundServices;
@@ -12,7 +11,6 @@ public class ScheduledPublishService(
     IServiceProvider serviceProvider,
     ILogger<ScheduledPublishService> logger,
     ScheduledPublishWakeUp wakeUp,
-    IBlogConfig blogConfig,
     TimeProvider timeProvider
     ) : BackgroundService
 {
@@ -27,20 +25,7 @@ public class ScheduledPublishService(
             try
             {
                 var wakeToken = wakeUp.GetWakeToken();
-                var settings = blogConfig.Capture();
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, wakeToken);
-                if (!settings.AdvancedSettings.EnablePostScheduler)
-                {
-                    logger.LogDebug("Scheduled publishing is disabled; waiting for configuration changes.");
-                    try
-                    {
-                        await Task.Delay(MaxWaitInterval, timeProvider, linkedCts.Token);
-                    }
-                    catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-                    {
-                    }
-                    continue;
-                }
 
                 DateTime? nextScheduleTime = await GetNextScheduledTimeAsync(stoppingToken);
                 TimeSpan delay;
@@ -76,7 +61,7 @@ public class ScheduledPublishService(
                     }
                 }
 
-                if (linkedCts.IsCancellationRequested || !blogConfig.Capture().AdvancedSettings.EnablePostScheduler) continue;
+                if (linkedCts.IsCancellationRequested) continue;
                 await CheckAndPublishPostsAsync(stoppingToken);
             }
             catch (OperationCanceledException)

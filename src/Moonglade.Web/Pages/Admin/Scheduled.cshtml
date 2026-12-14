@@ -1,7 +1,6 @@
 @page "/admin/post/scheduled"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
 @{
-    var enabled = ViewData.CaptureSettings(SettingsReader).AdvancedSettings.EnablePostScheduler;
     ViewBag.Title = "Scheduled";
     ViewBag.XData = "scheduledManager";
 }
@@ -11,7 +10,6 @@
 }
 
 <div id="localizedStrings" hidden
-     data-enabled="@(enabled ? "true" : "false")"
      data-locale="@System.Globalization.CultureInfo.CurrentUICulture.Name"
      data-draft="@SharedLocalizer["Draft"]"
      data-published="@SharedLocalizer["Published"]"
@@ -101,14 +99,6 @@
 
 @Html.AntiForgeryToken()
 
-<div class="alert alert-warning d-flex align-items-center gap-2" role="status" x-show.important="!enabled" x-cloak>
-    <i class="bi-exclamation-triangle"></i>
-    @SharedLocalizer["Post scheduler is disabled, pending posts will not be published automatically."]
-    @if (User.IsInRole(Moonglade.Auth.BlogAuthSchemas.AdministratorRole))
-    {
-        <a class="alert-link ms-auto" asp-page="/Admin/Settings/Advanced">@SharedLocalizer["Open settings"] <i class="bi-arrow-right"></i></a>
-    }
-</div>
 <div x-cloak x-on:pageshow.window="if ($event.persisted) loadPosts()" :aria-busy="isLoading">
     <div class="admin-panel text-muted" role="status" x-show="isLoading && !posts.length">
         <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading..."]
@@ -160,12 +150,7 @@
                 <section class="admin-panel next-post">
                     <button class="next-toggle" :aria-expanded="!collapsed" aria-controls="nextBody" x-on:click="toggleNext()">
                         <i class="bi-calendar-event"></i> @SharedLocalizer["Next publication"]
-                        <span class="ms-auto small text-body-secondary">
-                            <i :class="enabled ? 'bi-check-circle text-success' : 'bi-pause-circle'"></i>
-                            <span x-show="enabled">@SharedLocalizer["Auto-publish on"]</span>
-                            <span x-show="!enabled">@SharedLocalizer["Auto-publish off"]</span>
-                        </span>
-                        <i :class="collapsed ? 'bi-chevron-down' : 'bi-chevron-up'"></i>
+                        <i class="ms-auto" :class="collapsed ? 'bi-chevron-down' : 'bi-chevron-up'"></i>
                     </button>
                     <div id="nextBody" x-show="!collapsed">
                         <h5 class="mt-3">
@@ -262,10 +247,7 @@
                         </button>
                     }
                     <div class="small text-muted border-top mt-2 pt-2">
-                        <i :class="enabled ? 'bi-check-circle text-success' : 'bi-pause-circle'"></i>
-                        <span x-show="enabled">@SharedLocalizer["Auto-publish on"]</span>
-                        <span x-show="!enabled">@SharedLocalizer["Auto-publish off"]</span>
-                        <div class="mt-1">@SharedLocalizer["Last Updated"] <time x-text="updated"></time></div>
+                        @SharedLocalizer["Last Updated"] <time x-text="updated"></time>
                     </div>
                 </section>
             </aside>

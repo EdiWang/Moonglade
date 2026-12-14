@@ -253,7 +253,6 @@ public class SearchPageTests
             Copyright = "[c] 2026",
             DefaultLanguageCode = "en-us",
             SideBarOption = SideBarOption.Disabled,
-            HotTagAmount = 0,
             WidgetsCategoryList = false,
             WidgetsProfile = false,
             WidgetsSubscriptionButtons = false

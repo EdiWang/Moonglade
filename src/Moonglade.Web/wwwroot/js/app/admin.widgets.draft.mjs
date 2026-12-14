@@ -1,5 +1,5 @@
 export const widgetRegions = ['BeforeProfile', 'BeforeTags', 'BeforeCategories', 'AfterCategories'];
-export const widgetTypes = ['LinkList', 'ImageLink', 'ButtonLink'];
+export const widgetTypes = ['LinkList', 'ImageLink', 'ButtonLink', 'HotTags'];
 const emptyId = '00000000-0000-0000-0000-000000000000';
 const validId = value => typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) && value.toLowerCase() !== emptyId;
 const key = () => crypto.randomUUID();
@@ -12,6 +12,7 @@ function normalizeProperties(data, properties) {
 }
 
 function contentValue(widget) {
+    if (widget.widgetType === 'HotTags') return widget.tags;
     return widget.widgetType === 'ImageLink' ? widget.image : widget.items.map(item => item.data);
 }
 
@@ -28,7 +29,10 @@ function readWidget(row) {
     let parsed;
     try { parsed = JSON.parse(row.contentCode); } catch { throw new Error(`Invalid widget content: ${row.id}`); }
     const widget = { ...row, id: row.id.toLowerCase(), deleted: false, advanced: false, items: [], image: {} };
-    if (row.widgetType === 'ImageLink') {
+    if (row.widgetType === 'HotTags') {
+        if (!isObject(parsed)) throw new Error(`Invalid widget content: ${row.id}`);
+        widget.tags = normalizeProperties(parsed, ['count']);
+    } else if (row.widgetType === 'ImageLink') {
         if (!isObject(parsed)) throw new Error(`Invalid widget content: ${row.id}`);
         widget.image = normalizeProperties(parsed, ['imageUrl', 'cssClass', 'title', 'altText', 'linkUrl', 'openInNewTab']);
     } else {
@@ -61,7 +65,10 @@ export function validateWidget(widget) {
         if (fields.some(field => data[field] !== undefined && data[field] !== null && typeof data[field] !== 'string')
             || (data.openInNewTab !== undefined && typeof data.openInNewTab !== 'boolean')) add('contentCode', 'invalidContent', itemKey);
     };
-    if (widget.widgetType === 'ImageLink') {
+    if (widget.widgetType === 'HotTags') {
+        const count = widget.tags.count;
+        if (!Number.isInteger(count) || count < 1 || count > 20) add('count', 'tagCount');
+    } else if (widget.widgetType === 'ImageLink') {
         checkTypes(widget.image, ['imageUrl', 'cssClass', 'title', 'altText', 'linkUrl']);
         if (typeof widget.image.imageUrl !== 'string' || !widget.image.imageUrl.trim()) add('imageUrl', 'imageUrlRequired');
     } else {
@@ -105,13 +112,15 @@ export function createWidgetDraft() {
         selectWidget(id) { if (this.widgets.some(widget => widget.id === id && !widget.deleted)) this.selectedId = id; },
         createWidget(type) {
             if (!this.loaded || !widgetTypes.includes(type)) return null;
-            const last = this.regionWidgets('AfterCategories').at(-1);
+            const region = type === 'HotTags' ? 'BeforeTags' : 'AfterCategories';
+            const last = this.regionWidgets(region).at(-1);
             const widget = {
-                id: key(), title: '', widgetType: type, region: 'AfterCategories', sortOrder: last ? Math.min(last.sortOrder + 1, 2147483647) : 0,
+                id: key(), title: type === 'HotTags' ? 'Tags' : '', widgetType: type, region, sortOrder: last ? Math.min(last.sortOrder + 1, 2147483647) : 0,
                 isEnabled: true, contentCode: '', originalContent: null, deleted: false, advanced: false,
                 image: { imageUrl: '', title: '', altText: '', linkUrl: '', cssClass: '', openInNewTab: true }, items: []
             };
             if (type === 'ButtonLink') widget.items.push(this.newItem(type));
+            if (type === 'HotTags') widget.tags = { count: 10 };
             this.widgets.push(widget);
             this.selectedId = widget.id;
             return widget;
@@ -126,6 +135,7 @@ export function createWidgetDraft() {
             if (!widget || !widgetTypes.includes(type) || widget.widgetType === type) return;
             widget.widgetType = type;
             widget.originalContent = null;
+            widget.tags = type === 'HotTags' ? { count: 10 } : undefined;
             widget.image = { imageUrl: '', title: '', altText: '', linkUrl: '', cssClass: '', openInNewTab: true };
             widget.items = type === 'ButtonLink' ? [this.newItem(type)] : [];
         },
@@ -177,7 +187,7 @@ export function createWidgetDraft() {
         },
         addItem() {
             const widget = this.selectedWidget;
-            if (!widget || widget.widgetType === 'ImageLink' || (widget.widgetType === 'ButtonLink' && widget.items.length >= 3)) return null;
+            if (!widget || !['LinkList', 'ButtonLink'].includes(widget.widgetType) || (widget.widgetType === 'ButtonLink' && widget.items.length >= 3)) return null;
             const item = this.newItem(widget.widgetType);
             widget.items.push(item);
             if (widget.widgetType === 'LinkList') widget.items.forEach((entry, index) => entry.data.order = index);

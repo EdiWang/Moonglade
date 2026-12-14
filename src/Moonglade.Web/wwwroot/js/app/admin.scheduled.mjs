@@ -15,7 +15,6 @@ Alpine.data('scheduledManager', () => ({
     ...createQuickOpen(),
     ...createPostPreview('/api/post/scheduled/'),
     previewItems: [],
-    enabled: true,
     density: 'standard',
     editing: null,
     proposed: '',
@@ -42,8 +41,7 @@ Alpine.data('scheduledManager', () => ({
         this.initFinder();
         this.filtersOpen = this.filtered;
         const labels = document.getElementById('localizedStrings').dataset;
-        this.enabled = labels.enabled === 'true';
-        this.formatSchedule = createScheduleFormatter(labels.locale, labels, this.enabled);
+        this.formatSchedule = createScheduleFormatter(labels.locale, labels);
         this.dialog = new bootstrap.Modal(this.$refs.reschedule);
         this.$refs.reschedule.addEventListener('hidden.bs.modal', () => {
             this.editing = null;
@@ -164,7 +162,7 @@ Alpine.data('scheduledManager', () => ({
     queueRefresh() {
         clearTimeout(this.timer);
         if (document.hidden) return;
-        const delay = this.failed ? 30000 : nextRefreshDelay(this.posts, new Date(), this.enabled);
+        const delay = this.failed ? 30000 : nextRefreshDelay(this.posts, new Date());
         this.timer = setTimeout(() => {
             if (!document.hidden && !this.saving) this.loadPosts();
         }, delay);
@@ -175,15 +173,8 @@ Alpine.data('scheduledManager', () => ({
         const revision = ++this.revision;
         this.isLoading = true;
         try {
-            const response = await fetch2('/api/schedule/list', 'GET', null, { rawResponse: true });
-            const posts = prepareSchedule(await response.json());
+            const posts = prepareSchedule(await fetch2('/api/schedule/list', 'GET'));
             if (revision !== this.revision) return;
-            const enabled = response.headers.get('X-Scheduler-Enabled') === 'true';
-            if (this.enabled !== enabled) {
-                this.enabled = enabled;
-                const labels = document.getElementById('localizedStrings').dataset;
-                this.formatSchedule = createScheduleFormatter(labels.locale, labels, enabled);
-            }
             this.posts = posts;
             const options = (field, selected) => [...new Set(posts.flatMap(post => post[field]).concat(selected).filter(Boolean))].sort((a, b) => a.localeCompare(b));
             this.categories = options('categories', this.filters.category);

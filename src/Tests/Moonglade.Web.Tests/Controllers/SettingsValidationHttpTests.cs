@@ -61,6 +61,8 @@ public partial class SettingsValidationHttpTests
     [InlineData("advanced", """{"enableSiteMap":false}""", "enableSiteMap")]
     [InlineData("advanced", """{"robotsTxtContent":"User-agent: *"}""", "robotsTxtContent")]
     [InlineData("advanced", """{"enableFoaf":false}""", "enableFoaf")]
+    [InlineData("advanced", """{"enablePostScheduler":false}""", "enablePostScheduler")]
+    [InlineData("general", """{"hotTagAmount":10}""", "hotTagAmount")]
     [InlineData("seo", """{"metaKeyword":"legacy"}""", "metaKeyword")]
     [InlineData("seo", """{"indexNow":true}""", "indexNow")]
     [InlineData("subscription", """{"feedItemCount":null}""", "FeedItemCount")]

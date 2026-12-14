@@ -22,7 +22,6 @@ public class ScheduleController(
     IQueryMediator queryMediator,
     ICommandMediator commandMediator,
     IStringLocalizer<Program> localizer,
-    IBlogConfig config,
     ScheduledPublishWakeUp scheduler,
     ILogger<ScheduleController> logger) : ContentControllerBase(commandMediator, logger)
 {
@@ -31,7 +30,6 @@ public class ScheduleController(
     public async Task<IActionResult> List()
     {
         var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Scheduled), HttpContext.RequestAborted);
-        Response.Headers["X-Scheduler-Enabled"] = config.Capture().AdvancedSettings.EnablePostScheduler ? "true" : "false";
         return Ok(posts);
     }
 

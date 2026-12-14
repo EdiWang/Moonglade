@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moonglade.Auth;
-using Moonglade.BackgroundServices;
 using Moonglade.Configuration;
 using Moonglade.Web.Handlers;
 using Moonglade.Web.Tests.TestSupport;
@@ -53,7 +52,6 @@ public class ConfigurationCommandRegistrationTests
         services.AddInMemoryCacheAside();
         services.AddSingleton<PostCacheInvalidator>();
         services.AddSingleton<ThemeCacheInvalidator>();
-        services.AddSingleton<ScheduledPublishWakeUp>();
         services.AddLiteBus(bus =>
         {
             bus.AddMessaging(_ => { });

@@ -4,7 +4,7 @@ import { dateRange, createScheduleFormatter, prepareSchedule, adjustSchedule, sa
 
 const now = new Date(2026, 11, 31, 22, 0);
 const labels = { today: 'Today', tomorrow: 'Tomorrow', reached: 'Due', soon: 'Soon', duration: '{0}h {1}m', missing: 'Missing' };
-const view = createScheduleFormatter('en-US', labels, true);
+const view = createScheduleFormatter('en-US', labels);
 
 function post(id, minutes) {
     return { id, title: id, scheduledPublishTimeUtc: new Date(now.getTime() + minutes * 60000).toISOString() };
@@ -23,12 +23,10 @@ test('schedule picks the next future post, orders ties by ID and groups by local
     assert.equal(groups[0].posts[0].countdown, 'Due');
 });
 
-test('countdown respects scheduler settings and never promotes expired posts', () => {
+test('countdown never promotes expired posts', () => {
     const items = prepareSchedule([post('due', 0), post('upcoming', 0.5)]);
     assert.equal(view(items, '', now).next.countdown, 'Soon');
     assert.equal(view(items, '', new Date(now.getTime() + 30000)).next, null);
-    const disabled = createScheduleFormatter('en-US', labels, false);
-    assert.equal(disabled(items, '', now).next.countdown, '');
 });
 
 test('multi-field search hides the card and excludes non-matches', () => {
@@ -52,9 +50,9 @@ test('same-day warnings omit the current post and use local calendar dates', () 
 });
 
 test('refresh targets imminent deadlines and retries pending publication without spinning', () => {
-    assert.equal(nextRefreshDelay(prepareSchedule([post('a', 0.25)]), now, true), 15500);
-    assert.equal(nextRefreshDelay(prepareSchedule([post('a', -1)]), now, true), 15000);
-    assert.equal(nextRefreshDelay(prepareSchedule([post('a', -1)]), now, false), 60000);
+    assert.equal(nextRefreshDelay(prepareSchedule([post('a', 0.25)]), now), 15500);
+    assert.equal(nextRefreshDelay(prepareSchedule([post('a', -1)]), now), 15000);
+    assert.equal(nextRefreshDelay([], now), 60000);
 });
 
 test('calendar starts on Monday, pads full weeks and counts leap day posts in time order', () => {

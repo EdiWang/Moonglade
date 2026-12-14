@@ -10,7 +10,7 @@ internal static class SettingsActivityCases
     // The accepted B0 contract, not obtained from the production event definitions.
     internal static readonly GroupCase[] Groups =
     [
-        new("general", ActivityEvents.SettingsGeneralUpdated, ["LogoText", "SiteTitle", "SideBarOption", "WidgetsProfile", "HotTagAmount",
+        new("general", ActivityEvents.SettingsGeneralUpdated, ["LogoText", "SiteTitle", "SideBarOption", "WidgetsProfile",
             "WidgetsCategoryList", "WidgetsSubscriptionButtons", "DefaultLanguageCode"]),
         new("content", ActivityEvents.SettingsContentUpdated, ["DefaultEditor", "PostListPageSize", "PostTitleAlignment", "ShowCalloutSection",
             "ShowPostFooter", "DocumentOutline", "EnableViewCount", "MaximumPageNumbersToDisplay"]),
@@ -21,7 +21,7 @@ internal static class SettingsActivityCases
         new("watermark", ActivityEvents.SettingsImageUpdated, ["IsWatermarkEnabled", "KeepOriginImage", "WatermarkFontSize", "WatermarkColorA",
             "WatermarkSkipPixel", "EnableCDNRedirect"]),
         new("advanced", ActivityEvents.SettingsAdvancedUpdated, ["EnableWebmention", "EnableOpenSearch", "EnableOpml",
-            "EnablePostScheduler", "WarnPostExternalLink", "WarnCommentExternalLink"]),
+            "WarnPostExternalLink", "WarnCommentExternalLink"]),
         new("seo", ActivityEvents.SettingsSeoUpdated, ["EnableSiteMap", "EnableJsonLdBlogPosting", "UseDublinCoreMetaData"]),
         new("appearance", ActivityEvents.SettingsAppearanceUpdated, ["ThemeId", "EnableCustomCss"]),
         new("custom-menu", ActivityEvents.SettingsCustomMenuUpdated, ["IsEnabled"])

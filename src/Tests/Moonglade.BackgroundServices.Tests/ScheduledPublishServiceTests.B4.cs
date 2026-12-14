@@ -3,7 +3,6 @@ using LiteBus.Events.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
@@ -76,7 +75,7 @@ public partial class ScheduledPublishServiceTests
             .ReturnsAsync(() => Interlocked.Increment(ref queryCalls) == 1 ? cutoff.UtcDateTime.AddMinutes(-1) : cutoff.UtcDateTime.AddHours(1));
         var logger = new SchedulerLogger();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), new BlogConfig(), clock);
+        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), clock);
         await worker.StartAsync(ct);
         try
         {

@@ -2,7 +2,6 @@ using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Moonglade.Configuration;
 using Moonglade.Features.Post;
 using Moq;
 
@@ -40,7 +39,7 @@ public partial class ScheduledPublishServiceTests
 
         var logger = new SchedulerLogger();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), new BlogConfig(), clock.Object);
+        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), clock.Object);
         await worker.StartAsync(ct);
         try
         {
@@ -62,24 +61,28 @@ public partial class ScheduledPublishServiceTests
     }
 
     [Fact]
-    public async Task DisableWhileWaiting_SkipsPublicationAndRemainsRunning()
+    public async Task WakeWhileWaiting_RechecksFutureScheduleWithoutPublishingEarly()
     {
-        var config = new BlogConfig();
+        var rechecked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var queries = new Mock<IQueryMediator>();
-        queries.Setup(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DateTime.UtcNow.AddHours(1));
+        queries.SetupSequence(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(DateTime.UtcNow.AddHours(1))
+            .Returns(() =>
+            {
+                rechecked.TrySetResult();
+                return Task.FromResult<DateTime?>(null);
+            });
         var commands = new Mock<ICommandMediator>();
         var logger = new SchedulerLogger();
         var wakeUp = new ScheduledPublishWakeUp();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, wakeUp, config, TimeProvider.System);
+        using var worker = new ScheduledPublishService(services, logger, wakeUp, TimeProvider.System);
         await worker.StartAsync(TestContext.Current.CancellationToken);
         try
         {
             await logger.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            config.Publish(config.Capture() with { AdvancedSettings = new AdvancedSettings { EnablePostScheduler = false } });
             wakeUp.WakeUp();
-            await logger.Disabled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await rechecked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.Empty(commands.Invocations);
             Assert.False(worker.ExecuteTask!.IsCompleted);
         }
@@ -90,13 +93,13 @@ public partial class ScheduledPublishServiceTests
     }
 
     [Fact]
-    public async Task EnableWhileDisabled_WakesAndPublishesDueWorkWithoutFiveMinuteDelay()
+    public async Task WakeWhileIdle_PublishesDueWorkWithoutFiveMinuteDelay()
     {
-        var config = new BlogConfig(new BlogSettingsSnapshot { AdvancedSettings = new AdvancedSettings { EnablePostScheduler = false } });
         var queries = new Mock<IQueryMediator>();
-        var calls = 0;
-        queries.Setup(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Interlocked.Increment(ref calls) == 1 ? DateTime.UtcNow.AddMinutes(-1) : DateTime.UtcNow.AddHours(1));
+        queries.SetupSequence(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DateTime?)null)
+            .ReturnsAsync(DateTime.UtcNow.AddMinutes(-1))
+            .ReturnsAsync((DateTime?)null);
         var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var commands = new Mock<ICommandMediator>();
         commands.Setup(m => m.SendAsync(It.IsAny<PublishScheduledPostCommand>(), It.IsAny<CommandMediationSettings>(), It.IsAny<CancellationToken>()))
@@ -108,12 +111,11 @@ public partial class ScheduledPublishServiceTests
         var logger = new SchedulerLogger();
         var wakeUp = new ScheduledPublishWakeUp();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, wakeUp, config, TimeProvider.System);
+        using var worker = new ScheduledPublishService(services, logger, wakeUp, TimeProvider.System);
         await worker.StartAsync(TestContext.Current.CancellationToken);
         try
         {
-            await logger.Disabled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            config.Publish(config.Capture() with { AdvancedSettings = new AdvancedSettings { EnablePostScheduler = true } });
+            await logger.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             wakeUp.WakeUp();
             await published.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.False(worker.ExecuteTask!.IsCompleted);
@@ -128,12 +130,12 @@ public partial class ScheduledPublishServiceTests
         .AddSingleton(queries).AddSingleton(commands).BuildServiceProvider();
 
     [Fact]
-    public async Task DisableAfterDispatch_DoesNotCancelPublicationAlreadyRunning()
+    public async Task WakeAfterDispatch_DoesNotCancelPublicationAlreadyRunning()
     {
-        var config = new BlogConfig();
         var queries = new Mock<IQueryMediator>();
-        queries.Setup(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DateTime.UtcNow.AddMinutes(-1));
+        queries.SetupSequence(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(DateTime.UtcNow.AddMinutes(-1))
+            .ReturnsAsync((DateTime?)null);
         var dispatched = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var commands = new Mock<ICommandMediator>();
@@ -146,16 +148,16 @@ public partial class ScheduledPublishServiceTests
         var logger = new SchedulerLogger();
         var wakeUp = new ScheduledPublishWakeUp();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, wakeUp, config, TimeProvider.System);
+        using var worker = new ScheduledPublishService(services, logger, wakeUp, TimeProvider.System);
         await worker.StartAsync(TestContext.Current.CancellationToken);
         try
         {
             var token = await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            config.Publish(config.Capture() with { AdvancedSettings = new AdvancedSettings { EnablePostScheduler = false } });
             wakeUp.WakeUp();
             Assert.False(token.IsCancellationRequested);
             finish.SetResult(1);
-            await logger.Disabled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            var outcome = await logger.Outcome.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.Equal(1, outcome.Count);
         }
         finally
         {
@@ -167,7 +169,6 @@ public partial class ScheduledPublishServiceTests
     private sealed class SchedulerLogger : ILogger<ScheduledPublishService>
     {
         public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Disabled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<(int? Count, Exception? Failure)> Outcome { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -175,7 +176,6 @@ public partial class ScheduledPublishServiceTests
         {
             var message = formatter(state, exception);
             if (message.StartsWith("Next scheduled publish in", StringComparison.Ordinal)) Waiting.TrySetResult();
-            if (message.StartsWith("Scheduled publishing is disabled", StringComparison.Ordinal)) Disabled.TrySetResult();
             if (message.StartsWith("Published ", StringComparison.Ordinal))
             {
                 if (state is IEnumerable<KeyValuePair<string, object?>> fields)

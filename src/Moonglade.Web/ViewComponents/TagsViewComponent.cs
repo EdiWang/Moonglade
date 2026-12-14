@@ -1,15 +1,13 @@
 using LiteBus.Queries.Abstractions;
 using Moonglade.Features.Tag;
-using Moonglade.Web.Rendering;
 
 namespace Moonglade.Web.ViewComponents;
 
-public class TagsViewComponent(IBlogConfig blogConfig, IQueryMediator queryMediator) : ViewComponent
+public class TagsViewComponent(IQueryMediator queryMediator) : ViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync()
+    public async Task<IViewComponentResult> InvokeAsync(int count)
     {
-        var settings = ViewData.CaptureSettings(blogConfig);
-        var tags = await queryMediator.QueryAsync(new ListTopTagsQuery(settings.GeneralSettings.HotTagAmount));
+        var tags = await queryMediator.QueryAsync(new ListTopTagsQuery(count), HttpContext.RequestAborted);
         return View("/Pages/Components/Tags/Default.cshtml", tags);
     }
 }

@@ -15,20 +15,19 @@ namespace Moonglade.Web.Tests.Pages.Admin;
 public class DashboardTests
 {
     [Theory]
-    [InlineData(true, true, CommentProvider.BuiltIn, true, "", 28)]
-    [InlineData(false, true, CommentProvider.BuiltIn, true, "?days=7", 7)]
-    [InlineData(true, true, CommentProvider.ThirdParty, false, "?days=90", 90)]
-    [InlineData(true, false, CommentProvider.BuiltIn, true, "?days=365", 28)]
-    [InlineData(true, true, CommentProvider.BuiltIn, false, "?days=invalid", 28)]
+    [InlineData(true, true, CommentProvider.BuiltIn, "", 28)]
+    [InlineData(false, true, CommentProvider.BuiltIn, "?days=7", 7)]
+    [InlineData(true, true, CommentProvider.ThirdParty, "?days=90", 90)]
+    [InlineData(true, false, CommentProvider.BuiltIn, "?days=365", 28)]
+    [InlineData(true, true, CommentProvider.BuiltIn, "?days=invalid", 28)]
     public async Task Dashboard_RespectsMetricSettingsAndBuildsPublicLinksFromUtc(
-        bool views, bool comments, CommentProvider provider, bool scheduler, string query, int expectedDays)
+        bool views, bool comments, CommentProvider provider, string query, int expectedDays)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct);
         var settings = fixture.Store.Config.Capture();
         fixture.Store.Config.Publish(settings with
         {
-            AdvancedSettings = settings.AdvancedSettings with { EnablePostScheduler = scheduler },
             ContentSettings = settings.ContentSettings with { EnableViewCount = views },
             CommentSettings = settings.CommentSettings with { EnableComments = comments, CommentProvider = provider }
         });
@@ -99,7 +98,6 @@ public class DashboardTests
         var builtIn = comments && provider == CommentProvider.BuiltIn;
         Assert.Equal(builtIn ? 1 : null, post.ApprovedComments);
         Assert.Equal(builtIn ? 2 : null, model.UnpublishedCommentCount);
-        Assert.Equal(scheduler, model.SchedulerEnabled);
         Assert.Equal("/blog/post/2026/1/31/example", model.GetPublicUrl(post));
         Assert.Null(model.GetPublicUrl(post with { RouteLink = null! }));
         Assert.Null(model.GetPublicUrl(post with { RouteLink = "2026/1/31/other" }));

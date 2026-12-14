@@ -28,7 +28,7 @@ public class PersistedSettingsDefaultsTests
         {
             [nameof(GeneralSettings)] = """{"SITEtitle":"Saved title","hotTagAmount":0,"widgetsProfile":false}""",
             [nameof(SEOSettings)] = """{"CANONICALprefix":null,"enableSiteMap":false,"dcLicenseUrl":"","metaKeyword":""}""",
-            [nameof(AdvancedSettings)] = """{"enableFoaf":true,"enableOpml":false}""",
+            [nameof(AdvancedSettings)] = """{"enableFoaf":true,"enableOpml":false,"enablePostScheduler":false}""",
             [nameof(ContentSettings)] = """{"calloutSectionHtmlPitch":null,"postListPageSize":20}""",
             [nameof(CommentSettings)] = """{"requireCommentReview":false,"enableGravatar":false}""",
             [nameof(NotificationSettings)] = """{"emailDisplayName":null}""",
@@ -45,7 +45,6 @@ public class PersistedSettingsDefaultsTests
         Assert.False(snapshot.SEOSettings.EnableSiteMap);
         Assert.Equal("", snapshot.SEOSettings.DcLicenseUrl);
         Assert.False(snapshot.AdvancedSettings.EnableOpml);
-        Assert.Equal(0, snapshot.GeneralSettings.HotTagAmount);
         Assert.False(snapshot.GeneralSettings.WidgetsProfile);
         Assert.Equal(GeneralSettings.DefaultValue.Copyright, snapshot.GeneralSettings.Copyright);
         Assert.Null(snapshot.ContentSettings.CalloutSectionHtmlPitch);

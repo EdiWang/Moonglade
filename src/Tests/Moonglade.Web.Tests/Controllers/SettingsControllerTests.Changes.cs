@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moonglade.ActivityLog;
-using Moonglade.BackgroundServices;
 using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
@@ -279,8 +278,7 @@ public partial class SettingsControllerTests
         using var services = new ServiceCollection().AddInMemoryCacheAside().BuildServiceProvider();
         var posts = new PostCacheInvalidator(services.GetRequiredService<ICacheAside>());
         var themes = new ThemeCacheInvalidator();
-        var scheduler = new ScheduledPublishWakeUp();
-        var cacheHandler = new ConfigurationChangedEventHandler(posts, themes, scheduler);
+        var cacheHandler = new ConfigurationChangedEventHandler(posts, themes);
         var feedKey = posts.GetFeedCacheKey("rss");
         var sitemapKey = posts.SiteMapCacheKey;
         var themeKey = themes.GetCacheKey(100);

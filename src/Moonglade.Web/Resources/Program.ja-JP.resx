@@ -1191,9 +1191,6 @@
   <data name="Post restored" xml:space="preserve">
     <value>投稿を復元しました</value>
   </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>投稿スケジューラーが無効になっているため、保留中の投稿は自動的に公開されません。</value>
-  </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>ユーザー名またはメールアドレスを検索</value>
   </data>
@@ -1725,9 +1722,6 @@
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>投稿を自動公開する時刻をローカルタイムゾーンで設定します。</value>
   </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>0 に設定するとタグウィジェットを非表示にします</value>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
   </data>
@@ -2037,9 +2031,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>コメントと返信の Markdown リンクを有効にする</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>変更するとスケジューラーが起動します。すでに開始した公開処理は取り消されません。</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>アカウントの認証アプリをリセットしました</value></data>
   <data name="Account signed in" xml:space="preserve"><value>アカウントにサインインしました</value></data>
   <data name="Account signed out" xml:space="preserve"><value>アカウントからサインアウトしました</value></data>
@@ -2194,8 +2185,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>プロフィールの前</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>タグの前</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>プロフィールの後</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>人気のタグ</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>1 から 20 までの整数を入力してください。</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>リンク一覧と人気のタグでは、このタイトルがブログに表示されます。</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>カテゴリーの前</value>
@@ -2250,9 +2250,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>項目はまだありません。追加すると詳細を編集できます。</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>このタイトルはリンク一覧の場合のみブログに表示されます。</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>保存済みウィジェットを再読み込み</value>
@@ -2896,17 +2893,14 @@
   <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>投稿エディターで公開日時を指定してください。</value></data>
   <data name="View drafts" xml:space="preserve"><value>下書きを表示</value></data>
   <data name="New publish time: {0}" xml:space="preserve"><value>変更後の公開日時：{0}</value></data>
-  <data name="Open settings" xml:space="preserve"><value>設定を開く</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>該当する予約投稿はありません</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>{0}時間{1}分後</value></data>
-  <data name="Auto-publish off" xml:space="preserve"><value>自動公開オフ</value></data>
   <data name="Next publication" xml:space="preserve"><value>次の公開予定</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>明日</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>予約投稿はありません</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>公開日時未設定</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>24時間延期</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>まもなく公開</value></data>
-  <data name="Auto-publish on" xml:space="preserve"><value>自動公開オン</value></data>
   <data name="Move to drafts" xml:space="preserve"><value>下書きに戻す</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>予約投稿を読み込めませんでした。</value></data>
   <data name="Refresh" xml:space="preserve"><value>更新</value></data>

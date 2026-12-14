@@ -91,6 +91,18 @@ public class Seed
             new()
             {
                 Id = Guid.NewGuid(),
+                Title = "Tags",
+                WidgetType = WidgetType.HotTags,
+                ContentCode = """{"count":10}""",
+                ContentType = WidgetContentType.JSON,
+                CreatedTimeUtc = DateTime.UtcNow,
+                Region = WidgetRegion.BeforeTags,
+                SortOrder = 0,
+                IsEnabled = true
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
                 Title = "Friend Links",
                 WidgetType = WidgetType.LinkList,
                 ContentCode = "[{\"name\": \"Edi Wang\", \"url\": \"https://edi.wang\", \"openInNewTab\": true, \"order\": 0}]",

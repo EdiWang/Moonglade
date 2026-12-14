@@ -8,6 +8,10 @@ Passwords must contain at least 8 printable ASCII characters, including an Engli
 
 Pending setup redirects page requests to the setup page and returns HTTP 503 for business APIs, feeds, and protocol endpoints. Setup assets and health endpoints remain available. Moonglade caches confirmed setup, so stop it before restoring or replacing the database.
 
+## Scheduled Publishing
+
+**Before upgrading**, review **Scheduled** if you previously disabled automatic publishing. The worker now runs whenever the application runs, even if the old setting was off. Overdue posts can publish immediately on startup. Move posts that should stay private to drafts or reschedule them before starting the new version.
+
 ## Owner Dashboard
 
 The Dashboard is available to the owner at `/admin` and `/admin/dashboard`. Collaborators can continue to manage content through their permitted pages, including Comments and Scheduled Posts.
@@ -16,7 +20,7 @@ Use **New Post** to start writing. To open one of the three most recently edited
 
 **Unpublished comments** opens the built-in inbox filtered to comments awaiting approval and comments withdrawn after approval. This reminder appears only when built-in comments are enabled and the count is positive.
 
-**Next scheduled post** shows the earliest scheduled time in your browser's time zone, including times already reached. Check **Manage schedule** for current status. The countdown stops at the scheduled time and does not confirm publication or refresh the page. When automatic publishing is disabled, queued posts trigger a warning instead of a countdown.
+**Next scheduled post** shows the earliest scheduled time in your browser's time zone, including times already reached. Check **Manage schedule** for current status. The countdown stops at the scheduled time and does not confirm publication or refresh the page.
 
 **Reading trend** compares the last 7, 28 or 90 complete UTC days with the preceding period of equal length. The default is 28 days. Selecting a period updates the URL, so you can reload or bookmark it. Point at a day or focus the chart and use the arrow keys, Home or End to inspect its date and count.
 
@@ -47,7 +51,6 @@ Select **Publish changes** to apply the entire draft to visitors. **Discard chan
 | Watermark and original-image retention | On future uploads. |
 | Notification switches | On future enqueue decisions. Queued email retains its recipient and content. |
 | Notification sender display name | On subsequent delivery attempts, including for queued email. |
-| Scheduled publishing | Saving wakes the worker. In-flight publishing completes. |
 
 Runtime settings and caches are local to the application process. See [Deployment](../README.md#deployment).
 
@@ -138,7 +141,9 @@ Disabled or invalid SMTP configuration leaves the site online and pending mail i
 
 ## Widget Placement
 
-In `/admin/widgets`, select a widget in the sidebar structure and edit its content inline. Add by type, drag widgets within or between regions, choose placement, or use Move up/Move down within a region. The regions are Before Profile, Before Tags, Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
+In `/admin/widgets`, select a widget in the sidebar structure and edit its content inline. Add by type, drag widgets within or between regions, choose placement, or use Move up/Move down within a region. The regions are Before Profile, After Profile (API: `BeforeTags`), Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
+
+**Hot Tags** shows up to 1–20 tags ranked by post count. New widgets default to 10. The default title `Tags` follows the visitor's language; custom titles appear as entered. Clear **Show on blog** to hide the widget without losing its count or placement.
 
 The isolated, noninteractive preview uses the actual public sidebar templates, current theme and saved custom CSS. It follows draft changes without saving. Invalid fields or preview failures retain the last successful preview with an out-of-date notice; use Refresh preview to retry. Preview immediately reflects saved custom CSS; public tabs retain the existing one-hour stylesheet cache and may need a fresh asset cache for comparison. Link List respects each link's opening switch; legacy links without a stored switch retain their new-tab default.
 
@@ -164,7 +169,7 @@ Every entry must explicitly include all seven editable fields:
 }
 ```
 
-IDs must be unique nonempty GUIDs and stay stable across retries. Types are `LinkList`, `ImageLink` and `ButtonLink`; `contentCode` is the corresponding JSON string, limited to 2000 characters per widget. Empty link lists are valid; images require an image URL and button lists contain one to three buttons. Titles are required, trimmed and limited to 128 characters. Missing/null/incomplete envelopes, invalid values or malformed type content return HTTP 400 with field errors such as `Widgets[index].ContentCode[item].Name`, before mutation. There is no widget/link count cap beyond existing host request limits.
+IDs must be unique nonempty GUIDs and stay stable across retries. Types are `LinkList`, `ImageLink`, `ButtonLink` and `HotTags`; `contentCode` is the corresponding JSON string, limited to 2000 characters per widget. Empty link lists are valid; images require an image URL, button lists contain one to three buttons and hot tags require an integer count from 1 to 20 (for example `{"count":10}`). Titles are required, trimmed and limited to 128 characters. Missing/null/incomplete envelopes, invalid values or malformed type content return HTTP 400 with field errors such as `Widgets[index].ContentCode[item].Name`, before mutation. There is no widget/link count cap beyond existing host request limits.
 
 Regions are `BeforeProfile`, `BeforeTags`, `BeforeCategories` and `AfterCategories`; submitted `sortOrder` is an integer from 0 through 2147483647. Within each region, submitted array position breaks order ties; saved orders become contiguous from zero. `displayOrder` is retired. An explicit empty array deletes every widget. Omitted IDs are deleted, absent IDs are created/restored and matching IDs are updated. The later successful whole-page save replaces earlier additions and deletions. Surviving IDs retain creation UTC; new/restored IDs receive current server UTC. Responses also include server-owned `contentType` and `createdTimeUtc`, which clients cannot overwrite.
 

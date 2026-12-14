@@ -72,22 +72,6 @@
 
                     <div class="settings-entry row align-items-center">
                         <div class="col-auto">
-                            <i class="bi-clock settings-entry-icon"></i>
-                        </div>
-                        <div class="col">
-                            <label asp-for="@settings.EnablePostScheduler" class="form-check-label"></label>
-                            <div class="form-text">@SharedLocalizer["Changes wake the scheduler. Publishing already in progress is not canceled."]</div>
-                        </div>
-                        <div class="col-4 text-end">
-                            <div class="form-check form-switch form-control-lg">
-                                <input type="hidden" name="EnablePostScheduler" value="false">
-                                <input type="checkbox" id="@Html.IdFor(m => settings.EnablePostScheduler)" name="EnablePostScheduler" value="true" class="form-check-input" @(settings.EnablePostScheduler ? "checked" : null)>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-entry row align-items-center">
-                        <div class="col-auto">
                             <i class="bi-exclamation-triangle settings-entry-icon"></i>
                         </div>
                         <div class="col">

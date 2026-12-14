@@ -69,3 +69,13 @@ If rollback is needed, stop all upgraded hosts before restoring the pre-upgrade 
 After script 13, stop all hosts and back up the database. Run [PostgreSQL script 14](PostgreSql/14.post-deletion-tracking.sql) or [SQL Server script 14](SqlServer/14.post-deletion-tracking.sql) before starting the release with post deletion tracking. Fresh installations create both columns directly. Rehearse on a restored copy and rerun to verify that deletion timestamps and account IDs remain intact.
 
 Both fields are nullable. Earlier deletions remain unknown. The account ID has no foreign key so removing a collaborator does not affect recycled posts. If recovery is necessary, stop hosts and restore the backup and matching application.
+
+## Hot Tags Widget (15)
+
+**Scheduled publishing is now always on.** If publishing was paused, review all scheduled posts **before** starting the upgraded application. Return posts that should stay unpublished to drafts or reschedule them using the previous application. Overdue posts can publish as soon as the new worker starts. Script 15 does not change posts.
+
+After script 14, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 15](PostgreSql/15.hot-tags-widget.sql) or [SQL Server script 15](SqlServer/15.hot-tags-widget.sql) before starting the release that replaces the fixed tags sidebar. Fresh installations seed an enabled widget showing up to 10 tags; skip this script.
+
+Verify that the new `HotTags` widget appears last in `BeforeTags`, leaving other widgets intact. `GeneralSettings.hotTagAmount` values 1–20 become the widget count. Zero creates a hidden widget with count 10; a missing field or group means enabled with count 10. The old settings JSON is preserved but no longer controls the widget. An existing `HotTags` widget is left intact. Keep the `Migration15HotTags` record in blog configuration: it marks the conversion, not a runtime setting. Rerun the script to confirm it preserves edits and does not recreate deleted widgets.
+
+Invalid or duplicate counts abort the transaction. On PostgreSQL, roll back the failed transaction before correcting the source and retrying. For recovery, stop all hosts and restore the backup and matching application together; the previous application does not recognize `HotTags`.

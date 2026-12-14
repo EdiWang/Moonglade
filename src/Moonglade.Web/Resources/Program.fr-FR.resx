@@ -1086,9 +1086,6 @@
   <data name="Post restored" xml:space="preserve">
     <value>Article restauré</value>
   </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>La publication programmée est désactivée. Les articles en attente ne seront pas publiés automatiquement.</value>
-  </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>Rechercher un nom d'utilisateur ou une adresse e-mail</value>
   </data>
@@ -1620,9 +1617,6 @@
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>Choisissez une date et une heure dans votre fuseau horaire local pour programmer la publication automatique de l'article.</value>
   </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>Définissez cette valeur sur 0 pour masquer le widget des étiquettes</value>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>Paramètres</value>
   </data>
@@ -1932,9 +1926,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>Activer les liens Markdown dans les commentaires et les réponses</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>Les modifications réveillent le planificateur. Une publication déjà en cours n'est pas annulée.</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve">
     <value>Authentification du compte réinitialisée</value>
   </data>
@@ -2243,8 +2234,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>Avant le profil</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>Avant les étiquettes</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>Après le profil</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>Tags populaires</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>Saisissez un nombre entier de 1 à 20.</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>Les listes de liens et les tags populaires affichent ce titre sur le blog.</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>Avant les catégories</value>
@@ -2299,9 +2299,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>Aucun élément. Ajoutez-en un pour modifier ses détails.</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>Seules les listes de liens affichent ce titre sur le blog.</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>Recharger les widgets enregistrés</value>
@@ -2945,17 +2942,14 @@
   <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>Choisissez la date et l’heure de publication dans l’éditeur.</value></data>
   <data name="View drafts" xml:space="preserve"><value>Voir les brouillons</value></data>
   <data name="New publish time: {0}" xml:space="preserve"><value>Nouvelle date de publication : {0}</value></data>
-  <data name="Open settings" xml:space="preserve"><value>Ouvrir les paramètres</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>Aucune publication programmée correspondante</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>Dans {0} h {1} min</value></data>
-  <data name="Auto-publish off" xml:space="preserve"><value>Publication automatique désactivée</value></data>
   <data name="Next publication" xml:space="preserve"><value>Prochaine publication</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>Demain</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>Aucune publication programmée</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>Date de publication manquante</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>Reporter de 24 heures</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Publication imminente</value></data>
-  <data name="Auto-publish on" xml:space="preserve"><value>Publication automatique activée</value></data>
   <data name="Move to drafts" xml:space="preserve"><value>Déplacer vers les brouillons</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Impossible de charger les publications programmées.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Actualiser</value></data>

@@ -139,8 +139,8 @@ public partial class ActivityLogHttpTests
         {
             var keys = group.Group switch
             {
-                "general" => group.Allowed.Append("UseGravatarAsProfilePicture"),
-                "advanced" => group.Allowed.Append("EnableFoaf"),
+                "general" => group.Allowed.Append("UseGravatarAsProfilePicture").Append("HotTagAmount"),
+                "advanced" => group.Allowed.Append("EnableFoaf").Append("EnablePostScheduler"),
                 _ => group.Allowed
             };
             var changes = keys.Select(key => new ActivityLogSettingChange(key, "<before>", "<script>after</script>")).ToArray();

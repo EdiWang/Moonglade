@@ -7,7 +7,7 @@ internal static class SettingChangeCases
     // This is the accepted B0 list, intentionally independent of the production projector.
     internal static readonly IReadOnlyDictionary<string, string[]> Allowed = new Dictionary<string, string[]>
     {
-        [nameof(GeneralSettings)] = ["LogoText", "SiteTitle", "SideBarOption", "WidgetsProfile", "HotTagAmount", "WidgetsCategoryList",
+        [nameof(GeneralSettings)] = ["LogoText", "SiteTitle", "SideBarOption", "WidgetsProfile", "WidgetsCategoryList",
             "WidgetsSubscriptionButtons", "DefaultLanguageCode"],
         [nameof(ContentSettings)] = ["DefaultEditor", "PostListPageSize", "PostTitleAlignment", "ShowCalloutSection", "ShowPostFooter",
             "DocumentOutline", "EnableViewCount", "MaximumPageNumbersToDisplay"],
@@ -16,7 +16,7 @@ internal static class SettingChangeCases
         [nameof(NotificationSettings)] = ["EnableEmailSending", "SendEmailOnCommentReply", "SendEmailOnNewComment"],
         [nameof(FeedSettings)] = ["EnableSubscription", "FeedType", "FeedItemCount", "UseFullContent"],
         [nameof(ImageSettings)] = ["IsWatermarkEnabled", "KeepOriginImage", "WatermarkFontSize", "WatermarkColorA", "WatermarkSkipPixel", "EnableCDNRedirect"],
-        [nameof(AdvancedSettings)] = ["EnableWebmention", "EnableOpenSearch", "EnableOpml", "EnablePostScheduler",
+        [nameof(AdvancedSettings)] = ["EnableWebmention", "EnableOpenSearch", "EnableOpml",
             "WarnPostExternalLink", "WarnCommentExternalLink"],
         [nameof(SEOSettings)] = ["EnableSiteMap", "EnableJsonLdBlogPosting", "UseDublinCoreMetaData"],
         [nameof(AppearanceSettings)] = ["ThemeId", "EnableCustomCss"],
@@ -76,7 +76,6 @@ internal static class SettingChangeCases
         if (property.PropertyType == typeof(int))
             return property.Name switch
             {
-                nameof(GeneralSettings.HotTagAmount) => 20,
                 nameof(ContentSettings.PostListPageSize) => 30,
                 nameof(ContentSettings.MaximumPageNumbersToDisplay) => 10,
                 nameof(CommentSettings.CloseCommentAfterDays) => 65536,

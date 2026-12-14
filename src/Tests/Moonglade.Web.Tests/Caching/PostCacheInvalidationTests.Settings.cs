@@ -86,12 +86,11 @@ public partial class PostCacheInvalidationTests
     }
 
     [Fact]
-    public async Task EnablingScheduler_WithRealQuery_PublishesOverduePostWithoutPollingDelay()
+    public async Task SchedulerStartup_WithRealQuery_PublishesOverduePostWithoutPollingDelay()
     {
         var ct = TestContext.Current.CancellationToken;
         var publication = new ScheduledPublicationSignal();
         using var environment = await TestEnvironment.CreateAsync(publication);
-        await SaveSetting(environment, new AdvancedSettings { EnablePostScheduler = false });
         using (var scope = environment.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
@@ -104,12 +103,11 @@ public partial class PostCacheInvalidationTests
         }
         publication.Enabled = true;
         using var worker = new ScheduledPublishService(environment.Services, NullLogger<ScheduledPublishService>.Instance,
-            environment.Services.GetRequiredService<ScheduledPublishWakeUp>(), environment.Services.GetRequiredService<IBlogConfig>(),
+            environment.Services.GetRequiredService<ScheduledPublishWakeUp>(),
             environment.Services.GetRequiredService<TimeProvider>());
         await worker.StartAsync(ct);
         try
         {
-            await SaveSetting(environment, new AdvancedSettings { EnablePostScheduler = true });
             await publication.Published.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
         }
         finally
@@ -316,15 +314,15 @@ public partial class PostCacheInvalidationTests
     }
 
     [Fact]
-    public async Task AdvancedSave_WakesSchedulerAndLeavesEndpointAndContentCachesAlone()
+    public async Task AdvancedSave_LeavesSchedulerAndEndpointCachesAlone()
     {
         using var environment = await TestEnvironment.CreateAsync();
         var wakeUp = environment.Services.GetRequiredService<ScheduledPublishWakeUp>();
         var token = wakeUp.GetWakeToken();
         var feedKey = environment.Invalidator.GetFeedCacheKey("rss");
         var sitemapKey = environment.Invalidator.SiteMapCacheKey;
-        await SaveSetting(environment, new AdvancedSettings { EnablePostScheduler = false });
-        Assert.True(token.IsCancellationRequested);
+        await SaveSetting(environment, new AdvancedSettings { EnableOpml = false });
+        Assert.False(token.IsCancellationRequested);
         Assert.Equal(feedKey, environment.Invalidator.GetFeedCacheKey("rss"));
         Assert.Equal(sitemapKey, environment.Invalidator.SiteMapCacheKey);
     }

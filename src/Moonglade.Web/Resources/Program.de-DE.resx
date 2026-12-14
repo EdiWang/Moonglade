@@ -1191,9 +1191,6 @@
   <data name="Post restored" xml:space="preserve">
     <value>Beitrag wiederhergestellt</value>
   </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>Der Beitragsplaner ist deaktiviert. Ausstehende Beiträge werden nicht automatisch veröffentlicht.</value>
-  </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>Benutzername oder E-Mail durchsuchen</value>
   </data>
@@ -1725,9 +1722,6 @@
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>Legen Sie eine Zeit in Ihrer lokalen Zeitzone fest, zu der der Beitrag automatisch veröffentlicht werden soll.</value>
   </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>Auf 0 setzen, um das Tags-Widget auszublenden</value>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>Einstellungen</value>
   </data>
@@ -2037,9 +2031,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>Markdown-Links in Kommentaren und Antworten aktivieren</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>Änderungen wecken den Zeitplaner. Bereits laufende Veröffentlichungen werden nicht abgebrochen.</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>Konto-Authentifikator zurückgesetzt</value></data>
   <data name="Account signed in" xml:space="preserve"><value>Konto angemeldet</value></data>
   <data name="Account signed out" xml:space="preserve"><value>Konto abgemeldet</value></data>
@@ -2194,8 +2185,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>Vor dem Profil</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>Vor den Tags</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>Nach dem Profil</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>Beliebte Tags</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>Geben Sie eine ganze Zahl von 1 bis 20 ein.</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>Bei Linklisten und beliebten Tags wird dieser Titel im Blog angezeigt.</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>Vor den Kategorien</value>
@@ -2250,9 +2250,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>Noch keine Einträge. Fügen Sie einen hinzu, um seine Details zu bearbeiten.</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>Nur Linklisten zeigen diesen Titel im Blog an.</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>Gespeicherte Widgets neu laden</value>
@@ -2896,17 +2893,14 @@
   <data name="Choose a publish date and time in the post editor." xml:space="preserve"><value>Wähle im Beitragseditor Datum und Uhrzeit der Veröffentlichung.</value></data>
   <data name="View drafts" xml:space="preserve"><value>Entwürfe ansehen</value></data>
   <data name="New publish time: {0}" xml:space="preserve"><value>Neue Veröffentlichungszeit: {0}</value></data>
-  <data name="Open settings" xml:space="preserve"><value>Einstellungen öffnen</value></data>
   <data name="No matching scheduled posts" xml:space="preserve"><value>Keine passenden geplanten Beiträge</value></data>
   <data name="In {0} h {1} min" xml:space="preserve"><value>In {0} Std. {1} Min.</value></data>
-  <data name="Auto-publish off" xml:space="preserve"><value>Automatische Veröffentlichung aus</value></data>
   <data name="Next publication" xml:space="preserve"><value>Nächste Veröffentlichung</value></data>
   <data name="Tomorrow" xml:space="preserve"><value>Morgen</value></data>
   <data name="No scheduled posts" xml:space="preserve"><value>Keine geplanten Beiträge</value></data>
   <data name="Missing publish time" xml:space="preserve"><value>Veröffentlichungszeit fehlt</value></data>
   <data name="Postpone by 24 hours" xml:space="preserve"><value>Um 24 Stunden verschieben</value></data>
   <data name="Publishing soon" xml:space="preserve"><value>Veröffentlichung in Kürze</value></data>
-  <data name="Auto-publish on" xml:space="preserve"><value>Automatische Veröffentlichung an</value></data>
   <data name="Move to drafts" xml:space="preserve"><value>In Entwürfe verschieben</value></data>
   <data name="Could not load scheduled posts." xml:space="preserve"><value>Geplante Beiträge konnten nicht geladen werden.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Aktualisieren</value></data>

@@ -25,9 +25,6 @@ public sealed record AdvancedSettings : IBlogSettings<AdvancedSettings>, IValida
     [Display(Name = "Enable OPML")]
     public bool EnableOpml { get; init; } = true;
 
-    [Display(Name = "Enable Post Scheduler")]
-    public bool EnablePostScheduler { get; init; } = true;
-
     [Display(Name = "Show warning when clicking external links in posts")]
     public bool WarnPostExternalLink { get; init; }
 

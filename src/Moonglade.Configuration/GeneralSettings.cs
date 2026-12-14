@@ -28,11 +28,6 @@ public sealed record GeneralSettings : IBlogSettings<GeneralSettings>
     [Display(Name = "Profile")]
     public bool WidgetsProfile { get; init; } = true;
 
-    [Required]
-    [Display(Name = "How many tags to show on sidebar")]
-    [Range(0, 20)]
-    public int HotTagAmount { get; init; } = 10;
-
     [Display(Name = "Categories")]
     public bool WidgetsCategoryList { get; init; } = true;
 
@@ -48,8 +43,7 @@ public sealed record GeneralSettings : IBlogSettings<GeneralSettings>
     {
         SiteTitle = "Moonglade",
         LogoText = "moonglade",
-        Copyright = $"[c] {DateTime.UtcNow.Year}",
-        HotTagAmount = 10
+        Copyright = $"[c] {DateTime.UtcNow.Year}"
     };
 }
 
