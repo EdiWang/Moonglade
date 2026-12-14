@@ -304,7 +304,6 @@ public static class ServiceCollectionExtensions
 
         services.AddMoongladeEmail(configuration);
         services.AddIndexNowClient(configuration.GetSection("IndexNow"));
-        services.AddScoped<IModerationKeywordProvider, BlogConfigModerationKeywordProvider>();
         services.AddScoped<WidgetCollectionGate>();
         services.AddContentModerator();
 

@@ -2,6 +2,8 @@ namespace Moonglade.Moderation.Tests;
 
 public class MoongladeModeratorServiceTests
 {
+    private readonly MoongladeModeratorService _service = new();
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -9,18 +11,18 @@ public class MoongladeModeratorServiceTests
     [InlineData("Clean text")]
     public void Mask_ReturnsInputWithoutMatchingKeywords(string input)
     {
-        var service = CreateService("badword");
-
-        Assert.Equal(input, service.Mask(input));
+        Assert.Equal(input, _service.Mask("Reader", input, "badword").Content);
     }
 
     [Fact]
     public void Mask_ReplacesMatchingKeywords()
     {
-        var result = CreateService("badword|offensive").Mask("This badword is offensive.");
+        var (username, content) = _service.Mask("Badword", "This badword is offensive.", "badword|offensive");
 
-        Assert.DoesNotContain("badword", result, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("offensive", result, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("badword", username, StringComparison.OrdinalIgnoreCase);
+
+        Assert.DoesNotContain("badword", content, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("offensive", content, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -31,34 +33,20 @@ public class MoongladeModeratorServiceTests
     [InlineData("badword", null, false)]
     public void Detect_ReturnsWhetherInputContainsMatchingKeywords(string keywords, string input, bool expected)
     {
-        Assert.Equal(expected, CreateService(keywords).Detect(input));
+        Assert.Equal(expected, _service.Detect([input], keywords));
     }
 
     [Fact]
     public void Detect_ChecksEveryInput()
     {
-        Assert.True(CreateService("badword").Detect("Clean text", "Contains badword"));
+        Assert.True(_service.Detect(["Clean text", "Contains badword"], "badword"));
     }
 
     [Fact]
-    public void UsesLatestKeywords()
+    public void UsesKeywordsFromEachOperation()
     {
-        var provider = new MutableKeywordProvider("alpha");
-        var service = new MoongladeModeratorService(provider);
-
-        Assert.True(service.Detect("alpha text"));
-        provider.Keywords = "beta";
-        Assert.False(service.Detect("alpha text"));
-        Assert.True(service.Detect("beta text"));
-    }
-
-    private static MoongladeModeratorService CreateService(string keywords) =>
-        new(new MutableKeywordProvider(keywords));
-
-    private sealed class MutableKeywordProvider(string keywords) : IModerationKeywordProvider
-    {
-        public string Keywords { get; set; } = keywords;
-
-        public string GetKeywords() => Keywords;
+        Assert.True(_service.Detect(["alpha text"], "alpha"));
+        Assert.False(_service.Detect(["alpha text"], "beta"));
+        Assert.True(_service.Detect(["beta text"], "beta"));
     }
 }

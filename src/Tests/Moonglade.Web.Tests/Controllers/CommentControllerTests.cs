@@ -33,6 +33,25 @@ namespace Moonglade.Web.Tests.Controllers;
 public class CommentControllerTests
 {
     [Fact]
+    public void CommentMessages_KeepSettingsOutOfSerializedData()
+    {
+        var snapshot = _blogConfig.Capture();
+        object[] messages =
+        [
+            new CreateCommentCommand(Guid.NewGuid(), CreateCommentRequest(), "127.0.0.1", snapshot),
+            new ReplyCommentCommand(Guid.NewGuid(), "Thanks", snapshot),
+            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Comment", snapshot),
+            new CommentReplyEvent("reader@example.com", "Comment", "Post", "Thanks", "/post", snapshot)
+        ];
+
+        foreach (var message in messages)
+        {
+            var json = JsonSerializer.SerializeToElement(message);
+            Assert.False(json.TryGetProperty("Snapshot", out _));
+        }
+    }
+
+    [Fact]
     public async Task Create_RetainsCapturedReviewAndNotificationPolicyAcrossDomainSave()
     {
         _blogConfig.Publish(_blogConfig.Capture() with
@@ -174,8 +193,8 @@ public class CommentControllerTests
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { WordFilterMode = WordFilterMode.Mask } });
         _blogConfig.Publish(_blogConfig.Capture() with { CommentSettings = _blogConfig.Capture().CommentSettings with { RequireCommentReview = false } });
         _commandMediator.SetResult<CreateCommentCommand, CommentDetailedItem>(comment);
-        _moderator.Setup(x => x.Mask("reader", It.IsAny<string>())).Returns("masked-reader");
-        _moderator.Setup(x => x.Mask("Hello world", It.IsAny<string>())).Returns("masked-content");
+        _moderator.Setup(x => x.Mask("reader", "Hello world", It.IsAny<string>()))
+            .Returns(("masked-reader", "masked-content"));
         var controller = CreateController(remoteIpAddress: IPAddress.Parse("127.0.0.1"), userAgent: "unit-test-agent");
 
         var result = await controller.Create(postId, request);
@@ -247,7 +266,7 @@ public class CommentControllerTests
         guardOptions.SetupGet(value => value.CurrentValue).Returns(new CommentSubmissionGuardOptions());
         var controller = new CommentController(
             services.GetRequiredService<ICommandMediator>(), services.GetRequiredService<IQueryMediator>(),
-            new MoongladeModeratorService(Mock.Of<IModerationKeywordProvider>()), store.Config,
+            new MoongladeModeratorService(), store.Config,
             new CommentSubmissionGuard(guardOptions.Object),
             services.GetRequiredService<IEventMediator>(), Mock.Of<ILogger<CommentController>>())
         {

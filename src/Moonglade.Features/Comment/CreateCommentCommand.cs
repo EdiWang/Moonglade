@@ -9,22 +9,17 @@ namespace Moonglade.Features.Comment;
 public record CreateCommentCommand(
     Guid PostId,
     CommentRequest Payload,
-    string IpAddress
-) : ICommand<CommentDetailedItem>
-{
-    [JsonIgnore]
-    public BlogSettingsSnapshot Snapshot { get; init; }
-}
+    string IpAddress,
+    [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : ICommand<CommentDetailedItem>;
 
 public class CreateCommentCommandHandler(
-    IBlogConfig blogConfig,
     ILogger<CreateCommentCommandHandler> logger,
     BlogDbContext db
 ) : ICommandHandler<CreateCommentCommand, CommentDetailedItem>
 {
     public async Task<CommentDetailedItem> HandleAsync(CreateCommentCommand request, CancellationToken ct)
     {
-        var settings = request.Snapshot ?? blogConfig.Capture();
+        var settings = request.Snapshot;
         // Validate input
         if (request.Payload == null)
         {
