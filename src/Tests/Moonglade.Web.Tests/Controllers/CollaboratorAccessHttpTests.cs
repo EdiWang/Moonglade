@@ -8,7 +8,6 @@ using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Category;
 using Moonglade.Features.Comment;
-using Moonglade.Features.Post;
 using Moonglade.Moderation;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Models;

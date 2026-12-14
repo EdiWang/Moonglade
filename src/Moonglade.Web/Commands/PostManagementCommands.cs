@@ -80,7 +80,8 @@ public class SavePostCommandHandler(
                 TargetDisplayName: postTitle,
                 Details: activityDetails,
                 IpAddress: request.Context.IpAddress,
-                UserAgent: request.Context.UserAgent) { ActorAccountId = request.Context.ActorAccountId },
+                UserAgent: request.Context.UserAgent)
+            { ActorAccountId = request.Context.ActorAccountId },
             ActivityLogDispatchSource.PostSave,
             traceIdentifier: request.Context.TraceIdentifier,
             ct: CancellationToken.None);

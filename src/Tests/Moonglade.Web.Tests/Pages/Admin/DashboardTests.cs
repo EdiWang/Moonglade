@@ -39,17 +39,29 @@ public class DashboardTests
         var id = Guid.NewGuid();
         db.Post.Add(new PostEntity
         {
-            Id = id, Title = "Example", Slug = "example", RouteLink = "2026/1/31/example",
-            PostStatus = PostStatus.Published, PubDateUtc = date, CreateTimeUtc = date, IsOutdated = true
+            Id = id,
+            Title = "Example",
+            Slug = "example",
+            RouteLink = "2026/1/31/example",
+            PostStatus = PostStatus.Published,
+            PubDateUtc = date,
+            CreateTimeUtc = date,
+            IsOutdated = true
         });
         db.PostView.Add(new PostViewEntity { PostId = id, ViewCount = 42, BeginTimeUtc = date });
         db.PostViewDaily.Add(new PostViewDailyEntity
         {
-            PostId = id, ViewDateUtc = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), ViewCount = 3
+            PostId = id,
+            ViewDateUtc = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+            ViewCount = 3
         });
         var withdrawn = new CommentEntity
         {
-            Id = Guid.NewGuid(), PostId = id, CommentContent = "Withdrawn", CreateTimeUtc = date, IsApproved = true,
+            Id = Guid.NewGuid(),
+            PostId = id,
+            CommentContent = "Withdrawn",
+            CreateTimeUtc = date,
+            IsApproved = true,
             Replies = [new CommentReplyEntity { Id = Guid.NewGuid(), ReplyContent = "Reply", CreateTimeUtc = date }]
         };
         db.Comment.AddRange(withdrawn,

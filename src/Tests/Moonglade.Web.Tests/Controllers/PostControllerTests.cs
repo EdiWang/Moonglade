@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -22,7 +23,6 @@ using Moonglade.Web.Tests.TestSupport;
 using Moq;
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -41,9 +41,15 @@ public class PostControllerTests
         var now = DateTime.UtcNow;
         PostEntity Create(PostStatus status, string slug) => new()
         {
-            Id = Guid.NewGuid(), Title = "Cloud", Slug = slug, PostStatus = status, CreateTimeUtc = now,
-            PubDateUtc = status == PostStatus.Published ? now : null, RouteLink = $"2026/1/1/{slug}",
-            ContentType = "markdown", PostContent = "**Original**"
+            Id = Guid.NewGuid(),
+            Title = "Cloud",
+            Slug = slug,
+            PostStatus = status,
+            CreateTimeUtc = now,
+            PubDateUtc = status == PostStatus.Published ? now : null,
+            RouteLink = $"2026/1/1/{slug}",
+            ContentType = "markdown",
+            PostContent = "**Original**"
         };
         var post = Create(PostStatus.Published, "storage");
         var draft = Create(PostStatus.Draft, "draft-storage");
@@ -101,8 +107,15 @@ public class PostControllerTests
 
         var invalidEdit = new PostEditRequest
         {
-            PostId = post.Id, Title = "Edited", Slug = post.Slug, Abstract = "Summary", EditorContent = "Changed",
-            ContentType = "markdown", LanguageCode = "en-US", PostStatus = PostStatus.Published, Tags = "Valid,invalid!"
+            PostId = post.Id,
+            Title = "Edited",
+            Slug = post.Slug,
+            Abstract = "Summary",
+            EditorContent = "Changed",
+            ContentType = "markdown",
+            LanguageCode = "en-US",
+            PostStatus = PostStatus.Published,
+            Tags = "Valid,invalid!"
         };
         foreach (var id in new[] { post.Id, Guid.Empty })
         {
@@ -531,8 +544,14 @@ public class PostControllerTests
         const string route = "/api/post/createoredit";
         var model = new PostEditRequest
         {
-            PostId = Guid.NewGuid(), Title = "Example", Slug = "example", Abstract = "Summary",
-            EditorContent = "Body", PostStatus = PostStatus.Draft, ContentType = "markdown", LanguageCode = "en-US"
+            PostId = Guid.NewGuid(),
+            Title = "Example",
+            Slug = "example",
+            Abstract = "Summary",
+            EditorContent = "Body",
+            PostStatus = PostStatus.Draft,
+            ContentType = "markdown",
+            LanguageCode = "en-US"
         };
         using var missing = await client.PostAsJsonAsync(route, model, ct);
         Assert.Equal(HttpStatusCode.Conflict, missing.StatusCode);

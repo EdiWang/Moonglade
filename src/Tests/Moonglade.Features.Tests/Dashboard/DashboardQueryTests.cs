@@ -167,7 +167,10 @@ public class DashboardQueryTests
         db.PostViewDaily.Add(new PostViewDailyEntity { PostId = post.Id, ViewDateUtc = DateOnly.FromDateTime(date), ViewCount = 7 });
         post.Comments.Add(new CommentEntity
         {
-            Id = Guid.NewGuid(), CommentContent = "Approved", IsApproved = true, CreateTimeUtc = date,
+            Id = Guid.NewGuid(),
+            CommentContent = "Approved",
+            IsApproved = true,
+            CreateTimeUtc = date,
             Replies = [new CommentReplyEntity { Id = Guid.NewGuid(), ReplyContent = "Reply", CreateTimeUtc = date }]
         });
         post.Comments.Add(new CommentEntity { Id = Guid.NewGuid(), CommentContent = "Withdrawn", CreateTimeUtc = date });
@@ -396,7 +399,9 @@ public class DashboardQueryTests
 
         void AddViews(PostEntity post, int count) => db.PostViewDaily.Add(new PostViewDailyEntity
         {
-            PostId = post.Id, ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1), ViewCount = count
+            PostId = post.Id,
+            ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1),
+            ViewCount = count
         });
     }
 
@@ -441,7 +446,9 @@ public class DashboardQueryTests
 
         void AddViews(int index, int offset, int count) => db.PostViewDaily.Add(new PostViewDailyEntity
         {
-            PostId = posts[index].Id, ViewDateUtc = today.AddDays(-offset), ViewCount = count
+            PostId = posts[index].Id,
+            ViewDateUtc = today.AddDays(-offset),
+            ViewCount = count
         });
     }
 
@@ -460,7 +467,9 @@ public class DashboardQueryTests
             db.Post.Add(post);
             db.PostViewDaily.Add(new PostViewDailyEntity
             {
-                PostId = post.Id, ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1), ViewCount = 10
+                PostId = post.Id,
+                ViewDateUtc = DateOnly.FromDateTime(now).AddDays(-1),
+                ViewCount = 10
             });
         }
         await db.SaveChangesAsync(ct);

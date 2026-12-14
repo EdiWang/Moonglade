@@ -126,7 +126,8 @@ public class ActivityLogController(
             log.Details.Where(field => field.Key != ActivityLogSettingChange.DetailsKey)
                 .Select(field => new ActivityLogDetailField(
                     field.Key, localizer[DetailLabel(field.Key)].Value, field.Value)).ToList(),
-            changes) { ActorAccountId = log.ActorAccountId });
+            changes)
+        { ActorAccountId = log.ActorAccountId });
     }
 
     [HttpDelete("clear")]

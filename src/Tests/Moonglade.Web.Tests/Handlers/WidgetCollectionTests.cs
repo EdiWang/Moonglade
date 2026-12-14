@@ -207,8 +207,13 @@ public class WidgetCollectionTests
 
     public static WidgetDraft Draft(string title) => new()
     {
-        Id = Guid.NewGuid(), Title = title, WidgetType = WidgetType.LinkList,
-        Region = WidgetRegion.AfterCategories, SortOrder = 0, IsEnabled = true, ContentCode = "[]"
+        Id = Guid.NewGuid(),
+        Title = title,
+        WidgetType = WidgetType.LinkList,
+        Region = WidgetRegion.AfterCategories,
+        SortOrder = 0,
+        IsEnabled = true,
+        ContentCode = "[]"
     };
 
     [Fact]

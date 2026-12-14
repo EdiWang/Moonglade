@@ -120,10 +120,17 @@ public partial class ActivityLogHttpTests
         }
         var edit = new PostEditRequest
         {
-            PostId = post.Id, Title = post.Title, Slug = post.Slug, Abstract = post.ContentAbstract,
-            EditorContent = "Stale", ContentType = post.ContentType, LanguageCode = "en-us",
-            PostStatus = PostStatus.Scheduled, LastModifiedUtc = post.LastModifiedUtc,
-            ScheduledPublishLocalTime = target.AddDays(1), ClientTimeZoneId = "UTC"
+            PostId = post.Id,
+            Title = post.Title,
+            Slug = post.Slug,
+            Abstract = post.ContentAbstract,
+            EditorContent = "Stale",
+            ContentType = post.ContentType,
+            LanguageCode = "en-us",
+            PostStatus = PostStatus.Scheduled,
+            LastModifiedUtc = post.LastModifiedUtc,
+            ScheduledPublishLocalTime = target.AddDays(1),
+            ClientTimeZoneId = "UTC"
         };
         using var editor = await client.PostAsJsonAsync("/api/post/createoredit", edit, ct);
         Assert.Equal(HttpStatusCode.Conflict, editor.StatusCode);

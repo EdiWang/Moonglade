@@ -1,5 +1,5 @@
-using Edi.CacheAside.InMemory;
 using Edi.AspNetCore.Utils.Filters;
+using Edi.CacheAside.InMemory;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.TestHost;
@@ -18,7 +18,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -219,7 +218,10 @@ public class WidgetCollectionHttpTests
         {
             GeneralSettings = settings.GeneralSettings with
             {
-                WidgetsProfile = false, HotTagAmount = 0, WidgetsCategoryList = false, WidgetsSubscriptionButtons = false
+                WidgetsProfile = false,
+                HotTagAmount = 0,
+                WidgetsCategoryList = false,
+                WidgetsSubscriptionButtons = false
             }
         });
         var previewSettings = fixture.Store.Config.Capture();

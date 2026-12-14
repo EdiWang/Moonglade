@@ -50,7 +50,8 @@ internal static class ActivityLogDispatcher
             targetDisplayName,
             details,
             context.Connection.RemoteIpAddress?.ToString(),
-            context.Request.Headers.UserAgent.ToString()) { ActorAccountId = actor.AccountId };
+            context.Request.Headers.UserAgent.ToString())
+        { ActorAccountId = actor.AccountId };
     }
 
     public static async Task SendAsync(

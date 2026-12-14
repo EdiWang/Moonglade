@@ -3,7 +3,6 @@ using LiteBus.Events.Abstractions;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
-using System.Text;
 
 namespace Moonglade.Features.Post;
 

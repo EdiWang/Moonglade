@@ -305,14 +305,21 @@ public partial class ActivityLogHttpTests
         var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         db.AddRange(new ActivityLogEntity
         {
-            EventKey = ActivityEvents.PostPublished, EventTimeUtc = time, ActorKind = ActivityActorKind.System,
-            ActorDisplayName = "hidden", UserAgent = "hidden", IpAddress = "hidden",
+            EventKey = ActivityEvents.PostPublished,
+            EventTimeUtc = time,
+            ActorKind = ActivityActorKind.System,
+            ActorDisplayName = "hidden",
+            UserAgent = "hidden",
+            IpAddress = "hidden",
             TargetDisplayName = "Title, \"quoted\"\r\n下一行"
         }, new ActivityLogEntity
         {
-            EventKey = ActivityEvents.SettingsGeneralUpdated, EventTimeUtc = time,
-            ActorKind = ActivityActorKind.Administrator, ActorAccountId = ActivityLogHttpFixture.OwnerId,
-            ActorDisplayName = "=1+1", UserAgent = " @example",
+            EventKey = ActivityEvents.SettingsGeneralUpdated,
+            EventTimeUtc = time,
+            ActorKind = ActivityActorKind.Administrator,
+            ActorAccountId = ActivityLogHttpFixture.OwnerId,
+            ActorDisplayName = "=1+1",
+            UserAgent = " @example",
             Details = """{"Changes":[{"Key":"SiteTitle","OldValue":null,"NewValue":"Title"}]}"""
         });
         await db.SaveChangesAsync(ct);

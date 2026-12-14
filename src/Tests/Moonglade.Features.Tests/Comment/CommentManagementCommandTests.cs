@@ -178,7 +178,10 @@ public class CommentManagementCommandTests
         var comment = CreateCommentEntity(commentId, postId, isApproved: false);
         comment.Replies.Add(new CommentReplyEntity
         {
-            Id = Guid.NewGuid(), CommentId = commentId, ReplyContent = "Historical reply", CreateTimeUtc = DateTime.UtcNow
+            Id = Guid.NewGuid(),
+            CommentId = commentId,
+            ReplyContent = "Historical reply",
+            CreateTimeUtc = DateTime.UtcNow
         });
         db.Post.Add(CreatePostEntity(postId));
         db.Comment.Add(comment);
