@@ -9,12 +9,22 @@ namespace Moonglade.BackgroundServices.Tests;
 
 public partial class ScheduledPublishServiceTests
 {
-    [Fact]
-    public async Task ScheduledTime_DispatchesOnlyAfterTheInjectedTimerElapses()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public Task ScheduledTime_DispatchesOnlyAfterTheInjectedTimerElapses(int minutes) =>
+        CheckTimerAsync(TimeSpan.FromMinutes(minutes), TimeSpan.FromMinutes(minutes), dispatch: true);
+
+    [Theory]
+    [InlineData(301)]
+    [InlineData(60 * 24 * 60 * 60)]
+    public Task FarFuture_CappedTimerRequeriesWithoutDispatch(int seconds) =>
+        CheckTimerAsync(TimeSpan.FromSeconds(seconds), TimeSpan.FromMinutes(5), dispatch: false);
+
+    private static async Task CheckTimerAsync(TimeSpan untilDue, TimeSpan wait, bool dispatch)
     {
         var ct = TestContext.Current.CancellationToken;
         var now = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var wait = TimeSpan.FromMinutes(2);
         var timer = new TaskCompletionSource<(TimerCallback Callback, object? State, TimeSpan Delay)>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var clock = new Mock<TimeProvider>();
@@ -27,11 +37,16 @@ public partial class ScheduledPublishServiceTests
                 return Mock.Of<ITimer>();
             });
 
+        var rechecked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var queries = new Mock<IQueryMediator>();
         queries.SetupSequence(m => m.QueryAsync(It.IsAny<GetNextScheduledPostTimeQuery>(), It.IsAny<QueryMediationSettings>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(now.Add(wait).UtcDateTime)
-            .ReturnsAsync((DateTime?)null);
+            .ReturnsAsync(now.Add(untilDue).UtcDateTime)
+            .Returns(() =>
+            {
+                rechecked.TrySetResult();
+                return Task.FromResult<DateTime?>(null);
+            });
         var commands = new Mock<ICommandMediator>();
         commands.Setup(m => m.SendAsync(It.IsAny<PublishScheduledPostCommand>(), It.IsAny<CommandMediationSettings>(),
                 It.IsAny<CancellationToken>()))
@@ -49,6 +64,13 @@ public partial class ScheduledPublishServiceTests
 
             now = now.Add(delay);
             callback(state);
+
+            await rechecked.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            if (!dispatch)
+            {
+                Assert.Empty(commands.Invocations);
+                return;
+            }
 
             var outcome = await logger.Outcome.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
             Assert.Equal(1, outcome.Count);
@@ -175,7 +197,7 @@ public partial class ScheduledPublishServiceTests
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             var message = formatter(state, exception);
-            if (message.StartsWith("Next scheduled publish in", StringComparison.Ordinal)) Waiting.TrySetResult();
+            if (message.StartsWith("Next scheduled publish check in", StringComparison.Ordinal)) Waiting.TrySetResult();
             if (message.StartsWith("Published ", StringComparison.Ordinal))
             {
                 if (state is IEnumerable<KeyValuePair<string, object?>> fields)

@@ -10,6 +10,37 @@ namespace Moonglade.Features.Tests.Post;
 
 public class PostStatusCommandTests
 {
+    private static ChangeScheduleCommandHandler ScheduleHandler(BlogDbContext db, TimeProvider? clock = null,
+        IEventMediator? events = null) =>
+        new(db, events ?? Mock.Of<IEventMediator>(), clock ?? TimeProvider.System, Mock.Of<ILogger<ChangeScheduleCommandHandler>>());
+
+    [Fact]
+    public async Task Schedule_EventFailureAfterSave_LogsAndReturnsChanged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "event-failure");
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var failure = new InvalidOperationException("Cache invalidation failed");
+        var events = new Mock<IEventMediator>();
+        events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), CancellationToken.None))
+            .ThrowsAsync(failure);
+        var logger = new Mock<ILogger<ChangeScheduleCommandHandler>>();
+        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        var handler = new ChangeScheduleCommandHandler(db, events.Object, TimeProvider.System, logger.Object);
+        var target = DateTime.UtcNow.AddDays(1);
+        var command = new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, null, post.LastModifiedUtc, target);
+
+        Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(command, ct));
+        Assert.Equal(target, (await db.Post.AsNoTracking().SingleAsync(ct)).ScheduledPublishTimeUtc);
+        var error = Assert.Single(logger.Invocations, call => call.Method.Name == nameof(ILogger.Log) &&
+            Equals(call.Arguments[0], LogLevel.Error));
+        var fields = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(error.Arguments[2]);
+        Assert.Contains(fields, field => field.Key == "PostId" && Equals(field.Value, post.Id));
+        Assert.Contains(fields, field => field.Key == "FailureType" && Equals(field.Value, failure.GetType().Name));
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()
@@ -31,7 +62,7 @@ public class PostStatusCommandTests
         post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         var command = new ChangeScheduleCommand(post.Id, action, post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null);
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command with { ExpectedModifiedUtc = null }, ct));
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command with { ExpectedScheduleUtc = null }, ct));
@@ -180,7 +211,7 @@ public class PostStatusCommandTests
         db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         var before = DateTime.UtcNow;
 
         Assert.Equal(ScheduleResult.Changed, await handler.HandleAsync(new ChangeScheduleCommand(postId,
@@ -205,7 +236,7 @@ public class PostStatusCommandTests
         db.Post.Add(CreatePostEntity(postId, PostStatus.Published, "published-post", pubDate));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
 
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(new ChangeScheduleCommand(postId,
             ScheduleAction.Cancel, null, db.Post.Local.Single().LastModifiedUtc, null), TestContext.Current.CancellationToken));
@@ -231,7 +262,7 @@ public class PostStatusCommandTests
         post.LastModifiedUtc = null;
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), new FixedClock(now));
+        var handler = ScheduleHandler(db, new FixedClock(now));
         var command = new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, null, null, now.AddTicks(1));
         foreach (var invalid in new DateTime?[]
         {
@@ -266,7 +297,7 @@ public class PostStatusCommandTests
         if (scheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         var command = new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, post.ScheduledPublishTimeUtc,
             post.LastModifiedUtc, DateTime.UtcNow.AddDays(2));
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
@@ -286,7 +317,7 @@ public class PostStatusCommandTests
         var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "plain");
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         var command = new ChangeScheduleCommand(post.Id, action, null, post.LastModifiedUtc, null);
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(command, ct));
         var saved = await db.Post.AsNoTracking().SingleAsync(ct);
@@ -306,7 +337,7 @@ public class PostStatusCommandTests
         db.Post.Add(post);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         var ct = TestContext.Current.CancellationToken;
         var command = new ChangeScheduleCommand(postId, ScheduleAction.Reschedule, scheduledTime, post.LastModifiedUtc, scheduledTime);
         Assert.Equal(ScheduleResult.Unchanged, await handler.HandleAsync(command, ct));
@@ -325,7 +356,7 @@ public class PostStatusCommandTests
         db.Post.Add(CreatePostEntity(postId, PostStatus.Draft, "draft-post"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System);
+        var handler = ScheduleHandler(db);
         Assert.Equal(ScheduleResult.Conflict, await handler.HandleAsync(new ChangeScheduleCommand(postId,
             ScheduleAction.Reschedule, null, db.Post.Local.Single().LastModifiedUtc, DateTime.UtcNow.AddDays(1)),
             TestContext.Current.CancellationToken));
@@ -391,7 +422,7 @@ public class PostStatusCommandTests
         await db.SaveChangesAsync(ct);
         var events = Mock.Of<IEventMediator>();
         var actor = Guid.NewGuid();
-        var schedule = new ChangeScheduleCommandHandler(db, events, TimeProvider.System);
+        var schedule = ScheduleHandler(db, events: events);
         await schedule.HandleAsync(new ChangeScheduleCommand(post.Id, ScheduleAction.Recycle,
             post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null, actor), ct);
         Assert.Equal(actor, post.DeletedByAccountId);

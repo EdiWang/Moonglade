@@ -33,6 +33,7 @@ public class CollaboratorAccessHttpTests
         ("GET", "/admin/comments"), ("GET", "/admin/comments?status=unpublished"),
         ("GET", "/api/post/list"), ("GET", "/api/post/meta"), ("GET", "/api/post/drafts"), ("GET", $"/api/post/{Id}"),
         ("POST", $"/api/post/drafts/{Id}/preview"), ("POST", "/api/post/drafts/word-counts"),
+        ("PUT", $"/api/post/drafts/{Id}/recycle"),
         ("GET", "/api/post/quick-open"), ("POST", $"/api/post/{Id}/preview"),
         ("GET", $"/api/post/{Id}/metadata"), ("PATCH", $"/api/post/{Id}/metadata"),
         ("POST", "/api/post/bulk"), ("POST", "/api/post/createoredit"), ("PUT", $"/api/post/{Id}/publish"), ("PUT", $"/api/post/{Id}/unpublish"),

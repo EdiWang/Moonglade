@@ -12,8 +12,11 @@ using Moonglade.Web.Commands;
 using Moonglade.Web.Models;
 using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Controllers;
+
+public record RecycleDraftRequest([property: JsonRequired] DateTimeOffset? ExpectedModifiedUtc);
 
 [Route("api/[controller]")]
 public class PostController(
@@ -177,9 +180,19 @@ public class PostController(
 
     [HttpDelete("{postId:guid}/recycle")]
     [PostWriteConflict]
-    public async Task<IActionResult> Delete([NotEmpty] Guid postId)
+    public Task<IActionResult> Delete([NotEmpty] Guid postId) => RecycleAsync(postId, null);
+
+    [HttpPut("drafts/{postId:guid}/recycle")]
+    [PostWriteConflict]
+    public Task<IActionResult> RecycleDraft([NotEmpty] Guid postId, [FromBody] RecycleDraftRequest request) =>
+        RecycleAsync(postId, new DraftRecycleVersion(request.ExpectedModifiedUtc?.UtcDateTime));
+
+    private async Task<IActionResult> RecycleAsync(Guid postId, DraftRecycleVersion draftVersion)
     {
-        var command = new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId);
+        var command = new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId)
+        {
+            DraftVersion = draftVersion
+        };
         await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
 
         await LogPostActivityAsync(ActivityEvents.PostDeleted, postId);

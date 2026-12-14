@@ -184,8 +184,14 @@ export const createScheduleTools = () => ({
         try {
             if (post.scheduledPublishTimeUtc || action === 'schedule') {
                 await writeSchedule(post, action, changes);
+            } else if (action === 'recycle') {
+                await fetch2(`/api/post/drafts/${post.id}/recycle`, 'PUT', {
+                    expectedModifiedUtc: post.lastModifiedUtc ?? null
+                }, { includeStatus: true });
+            } else if (action === 'publish') {
+                await fetch2(`/api/post/${post.id}/publish`, 'PUT', null, { includeStatus: true });
             } else {
-                await fetch2('/api/post/' + post.id + '/' + action, action === 'publish' ? 'PUT' : 'DELETE', null, { includeStatus: true });
+                throw new RangeError(`Unsupported draft action: ${action}`);
             }
             if (['publish', 'recycle'].includes(action) && this.pinned.includes(post.id))
                 this.savePins(this.pinned.filter(id => id !== post.id));

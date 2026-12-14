@@ -25,6 +25,127 @@ namespace Moonglade.Web.Tests.Controllers;
 
 public partial class ActivityLogHttpTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DraftRecycle_RequiresVersionAndAuditsMatchingDraft(bool nullVersion)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, additionalControllers: [typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Draft", "draft", DateTime.UtcNow);
+        post.ScheduledPublishTimeUtc = null;
+        if (nullVersion) post.LastModifiedUtc = null;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        var route = $"/api/post/drafts/{post.Id}/recycle";
+        var body = new Dictionary<string, DateTimeOffset?>();
+        using var missing = await client.PutAsJsonAsync(route, body, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.False((await db.Post.AsNoTracking().SingleAsync(ct)).IsDeleted);
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+
+        body["expectedModifiedUtc"] = post.LastModifiedUtc is { } modified
+            ? new DateTimeOffset(modified).ToOffset(TimeSpan.FromHours(8)) : null;
+        using var response = await client.PutAsJsonAsync(route, body, ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.True(saved.IsDeleted);
+        Assert.NotNull(saved.DeletedAtUtc);
+        Assert.Equal(ActivityLogHttpFixture.OwnerId, saved.DeletedByAccountId);
+        var audit = Assert.Single(await fixture.Store.ReadLogsAsync(ct));
+        Assert.Equal(ActivityEvents.PostDeleted, audit.EventKey);
+        Assert.Equal(post.Id.ToString(), audit.TargetId);
+        Assert.Equal(ActivityLogHttpFixture.OwnerId, audit.ActorAccountId);
+    }
+
+    [Theory]
+    [InlineData("stale")]
+    [InlineData("expectedNull")]
+    [InlineData("storedNull")]
+    [InlineData("published")]
+    [InlineData("scheduled")]
+    [InlineData("deleted")]
+    [InlineData("missing")]
+    public async Task DraftRecycle_RejectsChangedOrMissingDraftWithoutAudit(string scenario)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, additionalControllers: [typeof(PostController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Draft", "draft", DateTime.UtcNow);
+        if (scenario != "scheduled") post.ScheduledPublishTimeUtc = null;
+        if (scenario == "published") post.PostStatus = PostStatus.Published;
+        if (scenario == "deleted")
+        {
+            post.IsDeleted = true;
+            post.DeletedAtUtc = post.LastModifiedUtc;
+            post.DeletedByAccountId = ActivityLogHttpFixture.CollaboratorId;
+        }
+        var expected = scenario switch
+        {
+            "stale" => post.LastModifiedUtc?.AddTicks(-1),
+            "expectedNull" => null,
+            _ => post.LastModifiedUtc
+        };
+        if (scenario == "storedNull") post.LastModifiedUtc = null;
+        if (scenario != "missing") db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        using var response = await client.PutAsJsonAsync($"/api/post/drafts/{post.Id}/recycle", new RecycleDraftRequest(expected), ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+        if (scenario == "missing")
+        {
+            Assert.False(await db.Post.AnyAsync(ct));
+            return;
+        }
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(post.IsDeleted, saved.IsDeleted);
+        Assert.Equal(post.DeletedAtUtc, saved.DeletedAtUtc);
+        Assert.Equal(post.DeletedByAccountId, saved.DeletedByAccountId);
+        Assert.Equal(post.LastModifiedUtc, saved.LastModifiedUtc);
+        Assert.Equal(post.ScheduledPublishTimeUtc, saved.ScheduledPublishTimeUtc);
+        Assert.Equal(post.PostStatus, saved.PostStatus);
+    }
+
+    [Fact]
+    public async Task Schedule_EventFailureStillWakesAndAudits()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var events = new Mock<IEventMediator>();
+        events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), CancellationToken.None))
+            .ThrowsAsync(new InvalidOperationException("Cache invalidation failed"));
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
+            configureServices: services => services.AddSingleton(events.Object), additionalControllers: [typeof(ScheduleController)]);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var post = B4HttpPost("Draft", "draft", DateTime.UtcNow);
+        post.ScheduledPublishTimeUtc = null;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var wake = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>().GetWakeToken();
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "admin");
+        await AddPageToken(client, ct);
+        var target = DateTime.UtcNow.Date.AddDays(2);
+        using var response = await client.PutAsJsonAsync($"/api/schedule/{post.Id}/schedule",
+            new ScheduleChangeRequest(null, post.LastModifiedUtc, DateTime.SpecifyKind(target, DateTimeKind.Unspecified), "UTC"), ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        events.Verify(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), CancellationToken.None), Times.Once);
+        Assert.Equal(target, (await db.Post.AsNoTracking().SingleAsync(ct)).ScheduledPublishTimeUtc);
+        Assert.True(wake.IsCancellationRequested);
+        var audit = Assert.Single(await fixture.Store.ReadLogsAsync(ct));
+        Assert.Equal(ActivityEvents.PostUpdated, audit.EventKey);
+        Assert.Equal(post.Id.ToString(), audit.TargetId);
+    }
+
     [Fact]
     public async Task BulkRecycleBin_RestoresUnscheduledDraftAndLogsOnlyChangedPosts()
     {
@@ -335,6 +456,7 @@ public partial class ActivityLogHttpTests
     [InlineData("PUT", "/api/post/{0}/publish")]
     [InlineData("PUT", "/api/post/{0}/unpublish")]
     [InlineData("DELETE", "/api/post/{0}/recycle")]
+    [InlineData("PUT", "/api/post/drafts/{0}/recycle")]
     [InlineData("POST", "/api/post/{0}/restore", true)]
     [InlineData("DELETE", "/api/post/{0}/destroy", true)]
     public async Task StalePostWrite_ReturnsConflictAndPreservesWinningWrite(string method, string route, bool recycled = false)
@@ -348,7 +470,8 @@ public partial class ActivityLogHttpTests
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var post = B4HttpPost("Scheduled article", "scheduled-article", DateTime.UtcNow.AddMinutes(-1));
         post.IsDeleted = recycled;
-        var manual = route is "/api/post/{0}/publish" or "/api/post/{0}/unpublish";
+        var draftRecycle = route == "/api/post/drafts/{0}/recycle";
+        var manual = draftRecycle || route is "/api/post/{0}/publish" or "/api/post/{0}/unpublish";
         if (manual || recycled) post.ScheduledPublishTimeUtc = null;
         if (route == "/api/post/{0}/unpublish")
         {
@@ -386,10 +509,13 @@ public partial class ActivityLogHttpTests
             request.Content = JsonContent.Create(new ScheduleChangeRequest(post.ScheduledPublishTimeUtc,
                 post.LastModifiedUtc, DateTime.UtcNow.AddDays(1), "UTC"));
         if (method == "POST") request.Content = JsonContent.Create(new RestorePostRequest(post.DeletedAtUtc));
+        if (draftRecycle) request.Content = JsonContent.Create(new RecycleDraftRequest(post.LastModifiedUtc));
+        var wake = scope.ServiceProvider.GetRequiredService<ScheduledPublishWakeUp>().GetWakeToken();
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request, ct);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.False(wake.IsCancellationRequested);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         Assert.Equal(409, problem.RootElement.GetProperty("status").GetInt32());

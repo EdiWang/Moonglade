@@ -1,5 +1,6 @@
 using LiteBus.Commands.Abstractions;
 using LiteBus.Events.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Post;
 
@@ -10,7 +11,8 @@ public enum ScheduleResult { Changed, Unchanged, Conflict, InvalidTime }
 public record ChangeScheduleCommand(Guid Id, ScheduleAction Action, DateTime? ExpectedScheduleUtc,
     DateTime? ExpectedModifiedUtc, DateTime? NewTimeUtc, Guid? ActorId = null) : ICommand<ScheduleResult>;
 
-public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator events, TimeProvider clock)
+public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator events, TimeProvider clock,
+    ILogger<ChangeScheduleCommandHandler> logger)
     : ICommandHandler<ChangeScheduleCommand, ScheduleResult>
 {
     public async Task<ScheduleResult> HandleAsync(ChangeScheduleCommand request, CancellationToken ct)
@@ -50,8 +52,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 throw new ArgumentOutOfRangeException(nameof(request));
         }
 
-        await PostEntityHelper.SaveWithRoutesAsync(db, [post], ct);
-        await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
+        await PostEntityHelper.SavePostAsync(db, post, events, logger, ct);
         return ScheduleResult.Changed;
     }
 }
