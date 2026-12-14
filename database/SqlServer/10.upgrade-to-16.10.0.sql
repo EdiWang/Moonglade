@@ -364,9 +364,10 @@ BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
-
-SET LOCK_TIMEOUT -1;
 GO
+
+-- Reset the session timeout even when step 3 returned early.
+SET LOCK_TIMEOUT -1;
 
 -- Step 4. SEO settings
 SET XACT_ABORT ON;

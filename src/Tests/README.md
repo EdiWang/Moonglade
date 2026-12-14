@@ -149,7 +149,7 @@ Follow [Integrated Acceptance](#integrated-acceptance) and the [collaborator che
 | --- | --- |
 | Fresh install on each provider | Pending setup, rejected invalid setup, owner sign-in, schema and seed creation, health and static assets, restart without reseeding, and collaborator provisioning |
 | Upgrade on each provider | Start with the previous application and an initialized owner. Preserve the local password and TOTP, existing OIDC binding, profile, avatar, activity, Data Protection keys and unrelated rows. Apply script 13 twice with the hosts stopped, then start the new release and sign in. Verify a separate restored backup with the previous application |
-| Profile-only legacy cutover | For upgrades that run script 7, verify that pending local setup retains the owner identity and public profile, and that obsolete authentication sessions cannot access admin |
+| Profile-only legacy cutover | For upgrades that transfer the owner email in step 7 of script 10, verify that pending local setup retains the owner identity and public profile, and that obsolete authentication sessions cannot access admin |
 
 Apply the published scripts in provider order and follow the backup, idempotence and rollback steps in the [unified account upgrade guide](../../database/README.md#unified-account-upgrade-13). Verify pending page, feed, health and static behavior, setup and sign-in with TOTP required and optional, credential changes, reset and re-enrollment, direct links and localized rendering. Recheck persisted identity after restart and script reruns.
 
