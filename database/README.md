@@ -85,3 +85,11 @@ Invalid or duplicate counts abort the transaction. On PostgreSQL, roll back the 
 After script 15, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 16](PostgreSql/16.page-deletion-tracking.sql) or [SQL Server script 16](SqlServer/16.page-deletion-tracking.sql) before starting the Pages phase 2 release. Skip this script for fresh installations.
 
 The nullable deletion UTC timestamp and account ID remain unknown for historical deletions. There is no account foreign key, so removing a collaborator preserves recycled pages. Check page IDs, slugs, publication status and stylesheet references, then rerun to verify existing deletion metadata is preserved. Incompatible columns abort the transaction; on PostgreSQL roll back or close the failed session before retrying. The old application can read the additive schema but cannot maintain deletion versions. For recovery, stop all hosts and restore the backup and matching application together.
+
+## Unique Page Slugs (17)
+
+After script 16, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 17](PostgreSql/17.page-slug-uniqueness.sql) or [SQL Server script 17](SqlServer/17.page-slug-uniqueness.sql) before starting the release enforcing unique page slugs. Fresh installations create the index directly.
+
+`UX_BlogPage_Slug` covers published, draft and recycled pages. Recycling reserves the address until permanent deletion. Historical NULLs have no address and remain untouched. Duplicate addresses, non-NULL slugs outside `[a-z0-9][a-z0-9-]*` (including uppercase letters or a leading hyphen) or an incompatible index abort the transaction. No URLs are rewritten. On PostgreSQL, roll back or close the failed session. Review affected page IDs with the site owner and resolve conflicts manually before retrying.
+
+Verify the unique index, page IDs, slugs and deletion metadata, then rerun to confirm preservation. The old application can read the schema but may fail on duplicate writes. For rollback, stop all hosts and restore the backup and matching application together.

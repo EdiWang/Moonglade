@@ -5,9 +5,11 @@ using System.Security.Cryptography;
 
 namespace Moonglade.Features.Page;
 
-public record EmptyPageRecycleBinCommand(string ExpectedVersion = null) : ICommand<string[]>
+public record EmptyPageRecycleBinCommand(string ExpectedVersion = null) : ICommand<string[]>;
+
+public static class PageRecycleBinVersion
 {
-    public static string Version(IEnumerable<(Guid Id, DateTime? DeletedAtUtc)> pages)
+    public static string Compute(IEnumerable<(Guid Id, DateTime? DeletedAtUtc)> pages)
     {
         var stamps = pages.OrderBy(p => p.Id).Select(p => $"{p.Id:N}:{p.DeletedAtUtc?.Ticks}");
         return Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(",", stamps))));
@@ -26,7 +28,7 @@ public class EmptyPageRecycleBinCommandHandler(
             .ToArrayAsync(ct);
 
         if (request.ExpectedVersion != null &&
-            request.ExpectedVersion != EmptyPageRecycleBinCommand.Version(deletedPages.Select(p => (p.Id, p.DeletedAtUtc))))
+            request.ExpectedVersion != PageRecycleBinVersion.Compute(deletedPages.Select(p => (p.Id, p.DeletedAtUtc))))
             throw new PageChangedException();
 
         if (deletedPages.Length == 0) return [];

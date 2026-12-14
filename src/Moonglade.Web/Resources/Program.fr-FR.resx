@@ -3028,4 +3028,5 @@
   <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>Dépublier cette page et enregistrer vos modifications dans un brouillon ?</value></data>
   <data name="Update live page" xml:space="preserve"><value>Mettre à jour la page en ligne</value></data>
   <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>Utilisez des lettres minuscules, des chiffres et des traits d’union. Commencez par une lettre ou un chiffre.</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>Ce slug est déjà utilisé. Vérifiez la corbeille ou choisissez un autre slug.</value></data>
 </root>

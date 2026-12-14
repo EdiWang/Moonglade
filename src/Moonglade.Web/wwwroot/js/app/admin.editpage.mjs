@@ -1,4 +1,5 @@
 import { Alpine } from './alpine-init.mjs';
+import { readPagePreview } from './admin.pagepreview.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
 import { getLocalizedString } from './utils.module.mjs';
@@ -11,9 +12,9 @@ Alpine.data('pageEditor', () => ({
     isSaving: false,
     isPublished: false,
     previewing: false,
+    previewHtml: '',
+    siteHtml: '',
     mobile: false,
-    desktopWidth: 1200,
-    desktopScale: 1,
     savedSnapshot: '',
     previewTimer: null,
     formData: {
@@ -61,11 +62,6 @@ Alpine.data('pageEditor', () => ({
             this.createEditor('CssContentEditor', 'css', 'cssContent', 'csscontent-tab');
         }, { once: true });
 
-        this.previewObserver = new ResizeObserver(([entry]) => {
-            this.desktopWidth = Math.max(1200, entry.contentRect.width);
-            this.desktopScale = entry.contentRect.width / this.desktopWidth;
-        });
-        this.previewObserver.observe(this.$refs.previewStage);
         this.refreshPreview();
         this.leaveHandler = event => {
             if (!this.dirty && !this.isSaving) return;
@@ -83,7 +79,6 @@ Alpine.data('pageEditor', () => ({
 
     destroy() {
         clearTimeout(this.previewTimer);
-        this.previewObserver?.disconnect();
         window.removeEventListener('beforeunload', this.leaveHandler);
         window.removeEventListener('keydown', this.saveShortcut, true);
     },
@@ -107,7 +102,7 @@ Alpine.data('pageEditor', () => ({
     },
 
     refreshPreview() {
-        this.$refs.previewFrame.srcdoc = `<!DOCTYPE html>
+        this.previewHtml = `<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
@@ -118,7 +113,7 @@ Alpine.data('pageEditor', () => ({
     <link rel="stylesheet" href="/css/base.css">
     <style>${this.formData.cssContent.replaceAll('</', '<\\/')}</style>
 </head>
-<body><div class="page-content">${this.formData.rawHtmlContent}</div></body>
+<body inert><div class="page-content">${this.formData.rawHtmlContent}</div></body>
 </html>`;
     },
 
@@ -128,7 +123,7 @@ Alpine.data('pageEditor', () => ({
         try {
             const response = await fetch2('/admin/page/preview?handler=Render', 'POST',
                 { ...this.formData, isPublished: this.isPublished }, { rawResponse: true });
-            this.$refs.siteFrame.srcdoc = await response.text();
+            this.siteHtml = await readPagePreview(response);
             this.$refs.siteDialog.showModal();
         } catch (err) {
             error(err);
@@ -150,7 +145,7 @@ Alpine.data('pageEditor', () => ({
             this.pageId = data.pageId;
             this.isPublished = publish;
             this.savedSnapshot = JSON.stringify(snapshot);
-            if (create) history.replaceState(history.state, '', `/admin/page/edit/${this.pageId}`);
+            if (create) history.replaceState(history.state, '', `/admin/page/edit/${this.pageId}${location.search}`);
             success(getLocalizedString('pageSaved'));
         } catch (err) {
             error(err);

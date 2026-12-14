@@ -15,9 +15,10 @@ public class PageController(
     ILogger<PageController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpPost]
-    public async Task<IActionResult> Create(EditPageRequest model)
+    [PageWriteConflict]
+    public async Task<IActionResult> Create(EditPageRequest model, CancellationToken ct)
     {
-        var uid = await CommandMediator.SendAsync(new CreatePageCommand(model));
+        var uid = await CommandMediator.SendAsync(new CreatePageCommand(model), ct);
 
         await LogActivityAsync(
             ActivityEvents.PageCreated,
@@ -32,6 +33,7 @@ public class PageController(
     }
 
     [HttpPost("{id:guid}/duplicate")]
+    [PageWriteConflict]
     public async Task<IActionResult> Duplicate([NotEmpty] Guid id, CancellationToken ct)
     {
         var copy = await CommandMediator.SendAsync(new DuplicatePageCommand(id), ct);
@@ -63,9 +65,11 @@ public class PageController(
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model)
+    [PageWriteConflict]
+    public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model, CancellationToken ct)
     {
-        var uid = await CommandMediator.SendAsync(new UpdatePageCommand(id, model));
+        var uid = await CommandMediator.SendAsync(new UpdatePageCommand(id, model), ct);
+        if (uid == Guid.Empty) return NotFound();
 
         await LogActivityAsync(
             ActivityEvents.PageUpdated,
@@ -89,8 +93,8 @@ public class PageController(
             throw new PageChangedException();
 
         var command = new DeletePageCommand(id, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId);
-        await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
-        if (command.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
+        var result = await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
+        if (result.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
 
         await LogActivityAsync(
             ActivityEvents.PageDeleted,
@@ -115,15 +119,15 @@ public class PageController(
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get([NotEmpty] Guid id)
+    public async Task<IActionResult> Get([NotEmpty] Guid id, CancellationToken ct)
     {
-        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id));
-        if (page == null) return NotFound();
+        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id), ct);
+        if (page is null || page.IsDeleted) return NotFound();
 
         StyleSheetEntity css = null;
         if (!string.IsNullOrWhiteSpace(page.CssId))
         {
-            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId)));
+            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId)), ct);
         }
 
         var response = new PageDetail

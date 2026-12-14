@@ -56,13 +56,12 @@
     private bool Embedded { get; set; }
     private string PreviewCss { get; set; }
 
-    public async Task<IActionResult> OnGetAsync(Guid pageId, bool embedded)
+    public async Task<IActionResult> OnGetAsync(Guid pageId)
     {
         if (pageId == Guid.Empty) return NotFound();
         var page = await QueryMediator.QueryAsync(new GetPageByIdQuery(pageId), HttpContext.RequestAborted);
         if (page is null || page.IsDeleted) return NotFound();
 
-        Embedded = embedded;
         BlogPage = page;
         return Page();
     }

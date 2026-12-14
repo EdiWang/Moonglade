@@ -2979,4 +2979,5 @@
   <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>確定取消發佈此頁面，並將變更儲存為草稿嗎？</value></data>
   <data name="Update live page" xml:space="preserve"><value>更新公開頁面</value></data>
   <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>只可使用小寫英文字母、數字和連字號，並須以字母或數字開首。</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>此頁面網址已被使用。請檢查回收站或使用其他網址。</value></data>
 </root>

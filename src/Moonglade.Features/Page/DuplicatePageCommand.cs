@@ -21,17 +21,11 @@ public class DuplicatePageCommandHandler(BlogDbContext db, IEventMediator events
         copy.UpdateTimeUtc = now;
         copy.CssId = string.Empty;
 
-        const int maxStemLength = 128 - 6 - 12; // Reserve "-copy-" and the random suffix.
-        var stem = copy.Slug[..Math.Min(copy.Slug.Length, maxStemLength)].Trim('-');
-        if (stem.Length == 0) stem = "page";
-        do
-        {
-            copy.Slug = $"{stem}-copy-{Guid.NewGuid().ToString("N")[..12]}";
-        } while (await db.BlogPage.AnyAsync(p => p.Slug == copy.Slug, ct));
+        copy.Slug = await PageSlug.ForCopyAsync(db, copy.Slug, ct);
 
         await PageStyleSheet.ApplyAsync(db, copy, style?.CssContent, now, ct);
         db.BlogPage.Add(copy);
-        await db.SaveChangesAsync(ct);
+        await PageSlug.SaveAsync(db, copy, ct);
         await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
         return copy;
     }

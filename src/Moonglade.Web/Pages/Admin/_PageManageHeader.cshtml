@@ -41,7 +41,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" x-ref="paneToggle"
                 aria-controls="page-inspector" :aria-pressed="!!selectedPage" :class="{ active: selectedPage }"
                 :disabled="isLoading || loadFailed || !results.length" x-on:click="selectedPage ? closePane() : inspect(results[0])"
-                aria-label="@SharedLocalizer["Preview pane"]" title="@SharedLocalizer["Preview pane"]">
+                aria-label="@SharedLocalizer["Quick edit"]" title="@SharedLocalizer["Quick edit"]">
             <i class="bi-layout-split" aria-hidden="true"></i>
         </button>
         @if (isOwner)

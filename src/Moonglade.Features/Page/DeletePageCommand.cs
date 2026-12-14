@@ -6,21 +6,20 @@ namespace Moonglade.Features.Page;
 
 public sealed class PageChangedException : Exception;
 
+public record DeletePageResult(OperationCode Code, DateTime? DeletedAtUtc = null);
+
 public record DeletePageCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null,
-    DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand<OperationCode>
-{
-    public DateTime? DeletedAtUtc { get; internal set; }
-}
+    DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand<DeletePageResult>;
 
 public class DeletePageCommandHandler(
     BlogDbContext db,
     IEventMediator events,
-    ILogger<DeletePageCommandHandler> logger) : ICommandHandler<DeletePageCommand, OperationCode>
+    ILogger<DeletePageCommandHandler> logger) : ICommandHandler<DeletePageCommand, DeletePageResult>
 {
-    public async Task<OperationCode> HandleAsync(DeletePageCommand request, CancellationToken ct)
+    public async Task<DeletePageResult> HandleAsync(DeletePageCommand request, CancellationToken ct)
     {
         var page = await db.BlogPage.FindAsync([request.Id], ct);
-        if (page == null) return OperationCode.ObjectNotFound;
+        if (page == null) return new(OperationCode.ObjectNotFound);
         if (page.IsDeleted == request.SoftDelete || request.CheckDeletion && page.DeletedAtUtc != request.ExpectedDeletion)
             throw new PageChangedException();
 
@@ -41,7 +40,6 @@ public class DeletePageCommandHandler(
 
         if (await db.SaveChangesAsync(ct) > 0)
         {
-            if (request.SoftDelete) request.DeletedAtUtc = page.DeletedAtUtc;
             await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
         }
 
@@ -54,6 +52,6 @@ public class DeletePageCommandHandler(
             logger.LogInformation("Deleted page: {PageId}", request.Id);
         }
 
-        return OperationCode.Done;
+        return new(OperationCode.Done, request.SoftDelete ? page.DeletedAtUtc : null);
     }
 }

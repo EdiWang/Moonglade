@@ -5,6 +5,7 @@ using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Page;
 using Moq;
+using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Features.Tests.Page;
 
@@ -58,14 +59,20 @@ public class PageCommandTests
         Assert.Equal("body { color: red; }", styleSheet.CssContent);
     }
 
-    [Fact]
-    public async Task DuplicatePage_CreatesIndependentUnpublishedCopies()
+    [Theory]
+    [InlineData(8)]
+    [InlineData(121)]
+    [InlineData(122)]
+    [InlineData(123)]
+    [InlineData(124)]
+    [InlineData(128)]
+    public async Task DuplicatePage_CreatesIndependentUnpublishedCopies(int length)
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
         var source = CreatePageEntity(Guid.NewGuid());
         source.IsPublished = true;
-        source.Slug = new string('a', 128);
+        source.Slug = new string('a', length);
         var css = CreateStyleSheet(source);
         db.BlogPage.Add(source);
         db.StyleSheet.Add(css);
@@ -81,6 +88,9 @@ public class PageCommandTests
         Assert.False(saved.IsPublished);
         Assert.NotEqual(source.Slug, saved.Slug);
         Assert.NotEqual(second.Slug, saved.Slug);
+        Assert.Equal(new string('a', Math.Min(length, 123)) + "-copy", saved.Slug);
+        Assert.Equal(new string('a', Math.Min(length, 121)) + "-copy-2",
+            (await db.BlogPage.SingleAsync(p => p.Id == second.Id, ct)).Slug);
         Assert.Matches("^[a-z0-9][a-z0-9-]{0,127}$", saved.Slug);
         Assert.Equal(source.HtmlContent, saved.HtmlContent);
         Assert.Equal(source.MetaDescription, saved.MetaDescription);
@@ -89,6 +99,41 @@ public class PageCommandTests
         var style = await db.StyleSheet.SingleAsync(s => s.Id == Guid.Parse(saved.CssId), ct);
         Assert.Equal(css.CssContent, style.CssContent);
         Assert.True(style.FriendlyName.Length <= 32);
+    }
+
+    [Fact]
+    public async Task DuplicatePage_UsesFallbackForNullSlug()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var source = CreatePageEntity(Guid.NewGuid());
+        source.Slug = null!;
+        db.BlogPage.Add(source);
+        await db.SaveChangesAsync(ct);
+        var handler = new DuplicatePageCommandHandler(db, Mock.Of<IEventMediator>());
+
+        var copy = await handler.HandleAsync(new DuplicatePageCommand(source.Id), ct);
+
+        Assert.Equal("page-copy", copy.Slug);
+        Assert.Null((await db.BlogPage.AsNoTracking().SingleAsync(p => p.Id == source.Id, ct)).Slug);
+    }
+
+    [Fact]
+    public async Task DuplicatePage_SkipsRecycledSlug()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var source = CreatePageEntity(Guid.NewGuid());
+        var recycled = CreatePageEntity(Guid.NewGuid());
+        recycled.Slug = "old-page-copy";
+        recycled.IsDeleted = true;
+        db.BlogPage.AddRange(source, recycled);
+        await db.SaveChangesAsync(ct);
+        var handler = new DuplicatePageCommandHandler(db, Mock.Of<IEventMediator>());
+
+        var copy = await handler.HandleAsync(new DuplicatePageCommand(source.Id), ct);
+
+        Assert.Equal("old-page-copy-2", copy.Slug);
     }
 
     [Fact]
@@ -107,7 +152,7 @@ public class PageCommandTests
     }
 
     [Fact]
-    public async Task QuickEdit_ChangesOnlyPropertiesAndRejectsStaleUpdates()
+    public async Task QuickEdit_LastWriteWinsOnlyForProperties()
     {
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
@@ -117,13 +162,13 @@ public class PageCommandTests
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
         var handler = new UpdatePagePropertiesCommandHandler(db, Mock.Of<IEventMediator>());
-        var changes = new PageProperties(" New title ", "New description", false, page.UpdateTimeUtc);
+        var changes = new PageProperties(" New title ", "New description", false);
         var request = new UpdatePagePropertiesCommand(page.Id, changes);
 
-        await handler.HandleAsync(request, ct);
+        await handler.HandleAsync(request with { Properties = new PageProperties("First", "First description", true) }, ct);
         db.ChangeTracker.Clear();
-        await Assert.ThrowsAsync<PageChangedException>(() => handler.HandleAsync(
-            request with { Properties = changes with { Title = "Stale title" } }, ct));
+        Assert.Equal("First", (await db.BlogPage.AsNoTracking().SingleAsync(ct)).Title);
+        await handler.HandleAsync(request, ct);
 
         var saved = await db.BlogPage.AsNoTracking().SingleAsync(ct);
         Assert.Equal("New title", saved.Title);
@@ -193,17 +238,119 @@ public class PageCommandTests
         Assert.Equal(request.CssContent, styleSheet.CssContent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdatePageCommand_UnavailableReturnsEmpty(bool deleted)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var page = CreatePageEntity(Guid.NewGuid());
+        if (deleted)
+        {
+            page.IsDeleted = true;
+            db.BlogPage.Add(page);
+            db.StyleSheet.Add(CreateStyleSheet(page));
+            await db.SaveChangesAsync(ct);
+        }
+        var handler = new UpdatePageCommandHandler(db, new Mock<IEventMediator>(MockBehavior.Strict).Object,
+            Mock.Of<ILogger<UpdatePageCommandHandler>>());
+
+        Assert.Equal(Guid.Empty, await handler.HandleAsync(new UpdatePageCommand(page.Id, CreateEditPageRequest()), ct));
+        Assert.Equal(deleted ? 1 : 0, await db.BlogPage.CountAsync(ct));
+        if (deleted)
+        {
+            var saved = await db.BlogPage.AsNoTracking().SingleAsync(ct);
+            Assert.True(saved.IsDeleted);
+            Assert.Equal("Old Page", saved.Title);
+            Assert.Equal(Guid.Parse(saved.CssId), (await db.StyleSheet.SingleAsync(ct)).Id);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SlugConflict_RejectsReservedSlug(bool edit, bool recycled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var owner = CreatePageEntity(Guid.NewGuid());
+        owner.IsDeleted = recycled;
+        db.BlogPage.Add(owner);
+        var target = CreatePageEntity(Guid.NewGuid());
+        target.Slug = "other";
+        if (edit) db.BlogPage.Add(target);
+        await db.SaveChangesAsync(ct);
+        var events = new Mock<IEventMediator>(MockBehavior.Strict).Object;
+        var request = CreateEditPageRequest();
+        request.Slug = " OLD-Page ";
+        request.CssContent = "body { color: blue; }";
+        if (edit)
+        {
+            var handler = new UpdatePageCommandHandler(db, events, Mock.Of<ILogger<UpdatePageCommandHandler>>());
+            await Assert.ThrowsAsync<PageSlugConflictException>(() => handler.HandleAsync(new UpdatePageCommand(target.Id, request), ct));
+            Assert.Equal("other", (await db.BlogPage.AsNoTracking().SingleAsync(p => p.Id == target.Id, ct)).Slug);
+        }
+        else
+        {
+            var handler = new CreatePageCommandHandler(db, events, Mock.Of<ILogger<CreatePageCommandHandler>>());
+            await Assert.ThrowsAsync<PageSlugConflictException>(() => handler.HandleAsync(new CreatePageCommand(request), ct));
+        }
+        Assert.Equal(edit ? 2 : 1, await db.BlogPage.CountAsync(ct));
+        Assert.Empty(await db.StyleSheet.ToListAsync(ct));
+    }
+
     [Fact]
-    public async Task UpdatePageCommand_PageDoesNotExist_ThrowsInvalidOperationException()
+    public async Task UpdatePageCommand_SameSlugLastWriteWins()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var page = CreatePageEntity(Guid.NewGuid());
+        db.BlogPage.Add(page);
+        await db.SaveChangesAsync(ct);
+        var handler = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
+        var first = CreateEditPageRequest();
+        var second = CreateEditPageRequest();
+        first.Slug = second.Slug = page.Slug;
+        second.Title = "Last";
+        second.RawHtmlContent = "<p>Last</p>";
+        await handler.HandleAsync(new UpdatePageCommand(page.Id, first), ct);
+        db.ChangeTracker.Clear();
+        Assert.Equal("Test Page", (await db.BlogPage.AsNoTracking().SingleAsync(ct)).Title);
+        Assert.Equal(page.Id, await handler.HandleAsync(new UpdatePageCommand(page.Id, second), ct));
+        var saved = await db.BlogPage.AsNoTracking().SingleAsync(ct);
+        Assert.Equal("old-page", saved.Slug);
+        Assert.Equal("Last", saved.Title);
+        Assert.Equal("<p>Last</p>", saved.HtmlContent);
+    }
+
+    [Theory]
+    [InlineData("-page", false)]
+    [InlineData("1-page", true)]
+    [InlineData("a", true)]
+    [InlineData("a", true, 128)]
+    [InlineData("a", false, 129)]
+    public void EditPageRequest_ValidatesSlug(string slug, bool valid, int length = 0)
+    {
+        var request = CreateEditPageRequest();
+        request.Slug = slug.PadRight(length, 'a');
+        var context = new ValidationContext(request) { MemberName = nameof(request.Slug) };
+        Assert.Equal(valid, Validator.TryValidateProperty(request.Slug, context, null));
+    }
+
+    [Fact]
+    public async Task DeletePageCommand_MissingReturnsNotFound()
     {
         using var db = CreateDbContext();
-        var handler = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
-        var pageId = Guid.NewGuid();
+        var handler = new DeletePageCommandHandler(db, new Mock<IEventMediator>(MockBehavior.Strict).Object,
+            Mock.Of<ILogger<DeletePageCommandHandler>>());
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            handler.HandleAsync(new UpdatePageCommand(pageId, CreateEditPageRequest()), TestContext.Current.CancellationToken));
+        var result = await handler.HandleAsync(new DeletePageCommand(Guid.NewGuid()), TestContext.Current.CancellationToken);
 
-        Assert.Contains(pageId.ToString(), exception.Message);
+        Assert.Equal(OperationCode.ObjectNotFound, result.Code);
+        Assert.Null(result.DeletedAtUtc);
     }
 
     [Fact]
@@ -220,7 +367,9 @@ public class PageCommandTests
 
         var result = await handler.HandleAsync(new DeletePageCommand(pageId, SoftDelete: true), TestContext.Current.CancellationToken);
 
-        Assert.Equal(OperationCode.Done, result);
+        Assert.Equal(OperationCode.Done, result.Code);
+        Assert.Equal((await db.BlogPage.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).DeletedAtUtc,
+            Assert.IsType<DateTime>(result.DeletedAtUtc));
         Assert.True((await db.BlogPage.SingleAsync(TestContext.Current.CancellationToken)).IsDeleted);
         Assert.NotNull(await db.StyleSheet.FindAsync([Guid.Parse(page.CssId)], TestContext.Current.CancellationToken));
     }
@@ -232,6 +381,7 @@ public class PageCommandTests
         var pageId = Guid.NewGuid();
         var page = CreatePageEntity(pageId);
         page.IsDeleted = true;
+        page.DeletedAtUtc = DateTime.UtcNow;
         db.BlogPage.Add(page);
         db.StyleSheet.Add(CreateStyleSheet(page));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -240,7 +390,8 @@ public class PageCommandTests
 
         var result = await handler.HandleAsync(new DeletePageCommand(pageId), TestContext.Current.CancellationToken);
 
-        Assert.Equal(OperationCode.Done, result);
+        Assert.Equal(OperationCode.Done, result.Code);
+        Assert.Null(result.DeletedAtUtc);
         Assert.Empty(await db.BlogPage.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Empty(await db.StyleSheet.ToListAsync(TestContext.Current.CancellationToken));
     }
@@ -265,8 +416,9 @@ public class PageCommandTests
 
         var delete = new DeletePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<DeletePageCommandHandler>>());
         var command = new DeletePageCommand(page.Id, SoftDelete: true, ActorId: actor);
-        await delete.HandleAsync(command, ct);
-        var stamp = Assert.IsType<DateTime>(command.DeletedAtUtc);
+        var result = await delete.HandleAsync(command, ct);
+        Assert.Equal(OperationCode.Done, result.Code);
+        var stamp = Assert.IsType<DateTime>(result.DeletedAtUtc);
         Assert.Equal(DateTimeKind.Utc, stamp.Kind);
         Assert.Equal(0, stamp.Ticks % TimeSpan.TicksPerMicrosecond);
         db.ChangeTracker.Clear();
@@ -308,7 +460,7 @@ public class PageCommandTests
         await Assert.ThrowsAsync<PageChangedException>(() => delete.HandleAsync(new DeletePageCommand(page.Id, CheckDeletion: true), ct));
         await Assert.ThrowsAsync<PageChangedException>(() => restore.HandleAsync(new RestorePageCommand(page.Id, true, stale, true), ct));
         var empty = new EmptyPageRecycleBinCommandHandler(db, events.Object, Mock.Of<ILogger<EmptyPageRecycleBinCommandHandler>>());
-        var version = EmptyPageRecycleBinCommand.Version([(page.Id, stale)]);
+        var version = PageRecycleBinVersion.Compute([(page.Id, stale)]);
         await Assert.ThrowsAsync<PageChangedException>(() => empty.HandleAsync(new EmptyPageRecycleBinCommand(version), ct));
         Assert.Equal(page.DeletedAtUtc, (await db.BlogPage.AsNoTracking().SingleAsync(ct)).DeletedAtUtc);
         Assert.Equal(Guid.Parse(page.CssId), (await db.StyleSheet.AsNoTracking().SingleAsync(ct)).Id);
@@ -429,10 +581,20 @@ public class PageCommandTests
         await using var staleDb = new BlogDbContext(options);
         await staleDb.BlogPage.SingleAsync(ct);
 
-        var edit = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
         var request = CreateEditPageRequest();
         request.CssContent = "body { color: blue; }";
-        await edit.HandleAsync(new UpdatePageCommand(page.Id, request), ct);
+        if (permanentlyDelete)
+        {
+            // A recycled page cannot be edited through the full editor.
+            page.UpdateTimeUtc = page.UpdateTimeUtc!.Value.AddMinutes(1);
+            (await db.StyleSheet.SingleAsync(ct)).CssContent = request.CssContent;
+            await db.SaveChangesAsync(ct);
+        }
+        else
+        {
+            var edit = new UpdatePageCommandHandler(db, Mock.Of<IEventMediator>(), Mock.Of<ILogger<UpdatePageCommandHandler>>());
+            await edit.HandleAsync(new UpdatePageCommand(page.Id, request), ct);
+        }
 
         var events = new Mock<IEventMediator>(MockBehavior.Strict);
         if (permanentlyDelete)

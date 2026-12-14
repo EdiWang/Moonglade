@@ -2979,4 +2979,5 @@
   <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>このページを非公開にして変更を下書きとして保存しますか？</value></data>
   <data name="Update live page" xml:space="preserve"><value>公開ページを更新</value></data>
   <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>英小文字、数字、ハイフンを使用し、英小文字または数字で始めてください。</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>このスラッグは既に使用されています。ごみ箱を確認するか、別のスラッグを選択してください。</value></data>
 </root>

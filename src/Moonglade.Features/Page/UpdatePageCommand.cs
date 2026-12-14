@@ -14,11 +14,13 @@ public class UpdatePageCommandHandler(
     public async Task<Guid> HandleAsync(UpdatePageCommand request, CancellationToken ct)
     {
         var (guid, payload) = request;
-        var page = await db.BlogPage.FindAsync([guid], ct) ?? throw new InvalidOperationException($"PageEntity with Id '{guid}' not found.");
+        var page = await db.BlogPage.FindAsync([guid], ct);
+        if (page is null || page.IsDeleted) return Guid.Empty;
+        var slug = await PageSlug.RequireAvailableAsync(db, payload.Slug, guid, ct);
         var utcNow = DateTime.UtcNow;
 
         page.Title = payload.Title.Trim();
-        page.Slug = payload.Slug.ToLower().Trim();
+        page.Slug = slug;
         page.MetaDescription = payload.MetaDescription;
         page.HtmlContent = payload.RawHtmlContent;
         page.HideSidebar = payload.HideSidebar;
@@ -26,7 +28,7 @@ public class UpdatePageCommandHandler(
         page.IsPublished = payload.IsPublished;
 
         await PageStyleSheet.ApplyAsync(db, page, payload.CssContent, utcNow, ct);
-        if (await db.SaveChangesAsync(ct) > 0)
+        if (await PageSlug.SaveAsync(db, page, ct) > 0)
         {
             await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
         }

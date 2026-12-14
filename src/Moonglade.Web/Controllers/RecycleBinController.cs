@@ -37,7 +37,7 @@ public class RecycleBinController(
 
         Response.Headers["X-Recycle-Bin-Version"] = EmptyRecycleBinCommand.Version(
             posts.Select(p => new DeletedPostVersion(p.Id, p.DeletedAtUtc)));
-        Response.Headers["X-Page-Recycle-Bin-Version"] = EmptyPageRecycleBinCommand.Version(
+        Response.Headers["X-Page-Recycle-Bin-Version"] = PageRecycleBinVersion.Compute(
             pages.Select(p => (p.Id, p.DeletedAtUtc)));
         return Ok(new RecycleBinListResponse(posts, pages));
     }

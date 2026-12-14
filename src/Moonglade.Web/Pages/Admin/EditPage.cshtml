@@ -1,6 +1,8 @@
 ﻿@page "/admin/page/edit/{id:guid?}"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
 @using Microsoft.AspNetCore.Mvc.TagHelpers
+@using Moonglade.Data.Entities
+@using Moonglade.Features.Page
 @{
     ViewBag.Title = SharedLocalizer["Edit Page"];
     ViewBag.XData = "pageEditor";
@@ -18,6 +20,7 @@
 
 <div id="localizedStrings" hidden
      data-page-saved="@SharedLocalizer["Page saved successfully."]"
+     data-preview-error="@SharedLocalizer["Could not load preview."]"
      data-confirm-unpublish="@SharedLocalizer["Unpublish this page and save your changes as a draft?"]">
 </div>
 
@@ -38,14 +41,14 @@
             <div class="flex-fill">
                 <label for="pageTitle" class="form-label small mb-1">@SharedLocalizer["Title"]</label>
                 <input id="pageTitle" type="text" class="form-control" x-model="formData.title"
-                       maxlength="128" pattern=".*\S.*" required />
+                       maxlength="@PageEntity.TitleMaxLength" pattern=".*\S.*" required />
             </div>
             <div class="flex-fill">
                 <label for="pageSlug" class="form-label small mb-1">@SharedLocalizer["Slug"]</label>
                 <div class="input-group">
                     <span class="input-group-text">/page/</span>
                     <input id="pageSlug" type="text" class="form-control" x-model="formData.slug"
-                           maxlength="128" pattern="[a-z0-9][a-z0-9\-]*" required spellcheck="false"
+                           maxlength="@PageEntity.SlugMaxLength" pattern="@EditPageRequest.SlugPattern" required spellcheck="false"
                            title="@SharedLocalizer["Use lowercase letters, numbers and hyphens. Start with a letter or number."]" />
                 </div>
             </div>
@@ -56,7 +59,7 @@
         </div>
         <div class="input-group input-group-sm">
             <label for="metaDescription" class="input-group-text">@SharedLocalizer["Meta Description"]</label>
-            <textarea id="metaDescription" class="form-control" rows="2" maxlength="256" required
+            <textarea id="metaDescription" class="form-control" rows="2" maxlength="@PageEntity.DescriptionMaxLength" required
                       x-model="formData.metaDescription" data-required="@SharedLocalizer["This field is required."]"
                       x-effect="$el.setCustomValidity(formData.metaDescription.trim() ? '' : $el.dataset.required)"></textarea>
         </div>
@@ -100,9 +103,9 @@
                         <span x-show="previewing">@SharedLocalizer["Updating preview..."]</span>
                     </button>
                 </div>
-                <div class="preview-stage bg-body-tertiary border" x-ref="previewStage">
-                    <iframe id="preview-frame" x-ref="previewFrame" sandbox="" title="@SharedLocalizer["Live preview"]"
-                            :style="mobile ? {} : { width: desktopWidth + 'px', zoom: desktopScale }" :class="{ mobile }"></iframe>
+                <div class="preview-stage bg-body-tertiary border" x-data="pageViewport">
+                    <iframe id="preview-frame" :srcdoc="previewHtml" sandbox="" title="@SharedLocalizer["Live preview"]"
+                            :style="frameStyle"></iframe>
                 </div>
             </div>
         </div>
@@ -130,10 +133,12 @@
 </div>
 
 <dialog x-ref="siteDialog" class="site-dialog bg-body text-body border rounded" aria-labelledby="sitePreviewTitle"
-        x-on:close="$refs.siteFrame.removeAttribute('srcdoc')">
+        x-on:close="siteHtml = ''">
     <div class="d-flex align-items-center justify-content-between mb-2">
         <h5 id="sitePreviewTitle" class="mb-0">@SharedLocalizer["Site preview"]</h5>
         <button type="button" class="btn-close" aria-label="@SharedLocalizer["Close"]" x-on:click="$refs.siteDialog.close()"></button>
     </div>
-    <iframe x-ref="siteFrame" sandbox="allow-same-origin" title="@SharedLocalizer["Site preview"]" :class="{ mobile }"></iframe>
+    <div class="preview-stage" x-data="pageViewport">
+        <iframe :srcdoc="siteHtml" sandbox="allow-same-origin" title="@SharedLocalizer["Site preview"]" :style="frameStyle"></iframe>
+    </div>
 </dialog>

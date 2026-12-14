@@ -2,6 +2,10 @@ namespace Moonglade.Data.Entities;
 
 public class PageEntity
 {
+    public const int TitleMaxLength = 128;
+    public const int SlugMaxLength = 128;
+    public const int DescriptionMaxLength = 256;
+
     public Guid Id { get; set; }
     public string Title { get; set; }
     public string Slug { get; set; }

@@ -4,18 +4,20 @@ namespace Moonglade.Features.Page;
 
 public class EditPageRequest
 {
+    public const string SlugPattern = @"[a-z0-9][a-z0-9\-]*";
+
     [Required]
-    [MaxLength(128)]
+    [MaxLength(PageEntity.TitleMaxLength)]
     public string Title { get; set; }
 
     [Required]
-    [RegularExpression(@"[a-z0-9\-]+", ErrorMessage = "Only lower case letters and hyphens are allowed.")]
-    [MaxLength(128)]
+    [RegularExpression(SlugPattern, ErrorMessage = "Use lowercase letters, numbers and hyphens. Start with a letter or number.")]
+    [MaxLength(PageEntity.SlugMaxLength)]
     public string Slug { get; set; }
 
     [Required]
     [DataType(DataType.MultilineText)]
-    [MaxLength(256)]
+    [MaxLength(PageEntity.DescriptionMaxLength)]
     public string MetaDescription { get; set; }
 
     [DataType(DataType.MultilineText)]

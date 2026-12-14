@@ -6,10 +6,9 @@ using System.Text.Json.Serialization;
 namespace Moonglade.Features.Page;
 
 public record PageProperties(
-    [Required, MaxLength(128)] string Title,
-    [Required, MaxLength(256)] string MetaDescription,
-    [property: JsonRequired] bool HideSidebar,
-    [property: JsonRequired] DateTimeOffset? ExpectedUpdateTimeUtc);
+    [Required, MaxLength(PageEntity.TitleMaxLength)] string Title,
+    [Required, MaxLength(PageEntity.DescriptionMaxLength)] string MetaDescription,
+    [property: JsonRequired] bool HideSidebar);
 
 public record UpdatePagePropertiesCommand(Guid Id, PageProperties Properties) : ICommand<PageEntity>;
 
@@ -22,9 +21,6 @@ public class UpdatePagePropertiesCommandHandler(BlogDbContext db, IEventMediator
         if (page is null) return null;
 
         var properties = request.Properties;
-        if (page.UpdateTimeUtc != properties.ExpectedUpdateTimeUtc?.UtcDateTime)
-            throw new PageChangedException();
-
         page.Title = properties.Title.Trim();
         page.MetaDescription = properties.MetaDescription.Trim();
         page.HideSidebar = properties.HideSidebar;
