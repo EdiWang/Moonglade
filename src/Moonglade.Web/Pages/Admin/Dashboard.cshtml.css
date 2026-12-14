@@ -27,10 +27,6 @@
     outline-offset: 3px;
 }
 
-.admin-dashboard ::deep a:not(.btn):hover {
-    text-decoration: underline;
-}
-
 .dashboard-title {
     overflow-wrap: anywhere;
 }

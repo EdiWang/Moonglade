@@ -131,10 +131,6 @@
     color: var(--bs-emphasis-color);
 }
 
-.mention-domain:hover {
-    text-decoration: underline;
-}
-
 .mention-post {
     display: -webkit-box;
     -webkit-line-clamp: 2;

@@ -92,6 +92,9 @@ article.post-row:focus-within {
 .post-title:hover,
 .post-title:focus-visible {
     color: var(--accent-color1);
+}
+
+.post-title:focus-visible {
     text-decoration: underline;
 }
 
