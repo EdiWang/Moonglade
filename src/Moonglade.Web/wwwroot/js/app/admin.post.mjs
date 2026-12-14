@@ -6,7 +6,7 @@ import { success, error } from './toastService.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
-import { createPostTools } from './admin.post.tools.mjs';
+import { createPostTools } from './admin.post.tools.mjs?v=2';
 
 const sizeKey = 'admin.posts.pageSize';
 const densityKey = 'admin.posts.density';

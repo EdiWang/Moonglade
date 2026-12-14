@@ -128,6 +128,7 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
+- `_TagInput.cshtml` and `admin.tag-input.mjs` share tag entry between the full editor (comma-separated names) and Quick Edit (name array). Suggestions are optional. The full editor also uses this control for existing categories only: preserve numeric IDs even when names repeat or contain commas. Commit pending input on manual save, not during draft auto-save or IME composition.
 - Load the local Mermaid bundle only when the post or draft preview contains a Mermaid block. Exclude Mermaid blocks from highlight.js. Register code sample languages in both `post.highlight.mjs` and `admin.editor.module.mjs`.
 - Both post editors reject invalid tags with HTTP 400. Match tags by normalized name and keep existing display names and links, including historical duplicates. For new links, prefer the lowest matching tag ID. Resolve all missing names in one query and use the first submitted spelling for newly created tags.
 

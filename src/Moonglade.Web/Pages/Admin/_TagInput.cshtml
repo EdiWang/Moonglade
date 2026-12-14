@@ -1,0 +1,34 @@
+@model (string Id, string Field, string Label)
+
+<div class="admin-tag-input form-control d-flex flex-wrap align-items-center gap-1 position-relative"
+     x-data="{ field: @Model.Field }" x-on:click.self="$refs.entry.focus()">
+    <template x-for="(item, index) in field.selected" :key="index">
+        <span class="admin-tag-chip" x-show="field.editing !== index"
+              x-on:dblclick="field.edit(index, $refs.entry)">
+            <span x-text="field.label(item)"></span>
+            <button type="button" class="btn-close" data-remove="@SharedLocalizer["Delete"]"
+                    :aria-label="$el.dataset.remove + ' ' + field.label(item)"
+                    x-on:click.stop="field.remove(index); $refs.entry.focus()"></button>
+        </span>
+    </template>
+    <input id="@Model.Id" type="text" x-ref="entry" role="combobox" autocomplete="off"
+           placeholder="@SharedLocalizer[Model.Label]" aria-label="@SharedLocalizer[Model.Label]"
+           aria-autocomplete="list" aria-controls="@(Model.Id)-options"
+           :aria-expanded="field.matches.length > 0"
+           :aria-activedescendant="field.active < 0 ? null : '@(Model.Id)-option-' + field.active"
+           :readonly="field.full" :value="field.text"
+           x-on:focus="field.show($el)" x-on:click="field.show($el)"
+           x-on:compositionstart="field.composing = true"
+           x-on:compositionend="field.composing = false; field.change($event)"
+           x-on:input="field.change($event)" x-on:keydown="field.keydown($event, $refs.options)"
+           x-on:blur="field.commit(); field.close()" />
+    <span class="small text-muted" x-show="field.full" x-text="field.selected.length + '/' + field.limit"></span>
+    <div id="@(Model.Id)-options" role="listbox" x-ref="options" x-cloak
+         class="admin-tag-options shadow-sm rounded border" :class="{ 'above': field.above }"
+         x-show="field.matches.length" x-on:mousedown.prevent>
+        <template x-for="(item, index) in field.matches" :key="field.identity(item)">
+            <span role="option" :id="'@(Model.Id)-option-' + index" :aria-selected="field.active === index"
+                  x-text="field.label(item)" x-on:click="field.choose(item)"></span>
+        </template>
+    </div>
+</div>

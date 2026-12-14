@@ -6,9 +6,9 @@ import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs';
-import { createTagifyMixin } from './admin.editpost.tagify.mjs?v=1672';
+import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=2';
-import { createFormMixin } from './admin.editpost.form.mjs?v=2';
+import { createFormMixin } from './admin.editpost.form.mjs?v=3';
 
 const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
 const AUTO_SAVE_STORAGE_KEY = 'moonglade.postEditor.autoSaveEnabled';
@@ -38,19 +38,18 @@ Alpine.data('postEditor', () => ({
         languageCode: '',
         abstract: '',
         keywords: '',
-        tags: '',
         publishDate: null,
         scheduledPublishLocalTime: null,
         scheduledPublishTimeUtc: null,
         clientTimeZoneId: '',
         lastModifiedUtc: null,
-        selectedCatIds: [],
         contentType: ''
     },
 
     ...createSlugMixin(),
     ...createEditorMixin(),
-    ...createTagifyMixin(),
+    tagInput: createTagInput(),
+    categoryInput: createTagInput(true),
     ...createScheduleMixin(),
     ...createFormMixin(),
 
@@ -66,15 +65,16 @@ Alpine.data('postEditor', () => ({
 
         await this.loadMeta();
 
+        this.categoryInput.options = this.categories;
         if (this.postId) {
             await this.loadPostData();
         }
 
+        loadTagNames().then(names => this.tagInput.options = names);
         this.isLoading = false;
 
         this.$nextTick(async () => {
             await this.initEditor();
-            await this.initTagify();
             this.updateMinScheduleDate();
             this.initScheduleState();
             this.setupKeyboardShortcuts();
@@ -114,6 +114,8 @@ Alpine.data('postEditor', () => ({
             const data = await fetch2(`/api/post/${this.postId}`, 'GET');
             if (!data) return;
 
+            this.tagInput.reset((data.tags || '').split(',').filter(tag => tag.trim()));
+            this.categoryInput.reset(data.selectedCatIds || [], this.categories);
             this.formData = {
                 ...this.formData,
                 postId: data.postId || '',
@@ -130,11 +132,9 @@ Alpine.data('postEditor', () => ({
                 languageCode: data.languageCode || '',
                 abstract: data.contentAbstract || '',
                 keywords: data.keywords || '',
-                tags: data.tags || '',
                 publishDate: data.publishDate ? data.publishDate.substring(0, 10) : null,
                 scheduledPublishTimeUtc: data.scheduledPublishTimeUtc || null,
                 lastModifiedUtc: data.lastModifiedUtc || null,
-                selectedCatIds: data.selectedCatIds || [],
                 contentType: data.contentType || this.editorChoice || 'html'
             };
 
@@ -171,8 +171,8 @@ Alpine.data('postEditor', () => ({
             languageCode: this.formData.languageCode,
             abstract: this.formData.abstract,
             keywords: this.formData.keywords,
-            tags: this.formData.tags,
-            selectedCatIds: [...this.formData.selectedCatIds],
+            tags: this.tagInput.values.join(','),
+            selectedCatIds: this.categoryInput.values,
             publishDate: this.formData.publishDate,
             scheduledPublishLocalTime: this.formData.scheduledPublishLocalTime || null,
             clientTimeZoneId: this.formData.clientTimeZoneId,
@@ -187,7 +187,6 @@ Alpine.data('postEditor', () => ({
 
     updateSavedSnapshot() {
         this.syncEditorContent();
-        this.syncTags();
         this.lastSavedSnapshot = this.createPostSnapshot();
     },
 
@@ -221,7 +220,11 @@ Alpine.data('postEditor', () => ({
         if (automatic && !this.isDraftPost()) return;
 
         this.syncEditorContent();
-        this.syncTags();
+        if (this.tagInput.composing || this.categoryInput.composing) return;
+        if (!automatic) {
+            this.tagInput.commit();
+            this.categoryInput.commit();
+        }
         if (!this.validatePostForm(!automatic)) {
             if (automatic) this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
             return;
@@ -260,8 +263,7 @@ Alpine.data('postEditor', () => ({
                 ? this.createPostSnapshot({ ...payload, slug: resp.slug })
                 : snapshot;
             this.syncEditorContent();
-            this.syncTags();
-            this.isFormDirty = this.createPostSnapshot() !== this.lastSavedSnapshot;
+            this.isFormDirty = this.hasUnsavedChanges();
 
             if (automatic) {
                 const savedAt = new Date().toLocaleTimeString();

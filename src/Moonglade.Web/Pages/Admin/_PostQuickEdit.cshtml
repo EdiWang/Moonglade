@@ -29,7 +29,9 @@
                 </fieldset>
             </template>
             <label class="form-label" for="quickTags">@SharedLocalizer["Tags"]</label>
-            <input type="text" id="quickTags" x-ref="quickTags" placeholder="@SharedLocalizer["Tags"]" />
+            <fieldset :disabled="saving">
+                <partial name="_TagInput" model='("quickTags", "tagInput", "Tags")' />
+            </fieldset>
         </div>
     </div>
     <div class="p-3 border-top d-flex gap-2">

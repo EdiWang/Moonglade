@@ -5,12 +5,13 @@ import { createOffcanvas } from './admin.offcanvas.mjs';
 import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { createPostPreview } from './admin.post.preview.mjs';
 import { createQuickOpen } from './admin.post.quick-open.mjs';
+import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 
 const scroller = () => document.querySelector('.admin-main-body');
 const sameSet = (a, b) => a.length === b.length && a.every(item => b.includes(item));
 
 export function createPostTools() {
-    let editor, tagInput, viewsKey;
+    let editor, viewsKey;
     let editVersion = 0;
 
     return {
@@ -18,6 +19,7 @@ export function createPostTools() {
         ...createQuickOpen(),
         editPost: null,
         editDraft: null,
+        tagInput: createTagInput(),
         editLoading: false,
         savedViews: [],
         viewName: '',
@@ -38,8 +40,7 @@ export function createPostTools() {
             this.initFinder();
             this.$refs.quickEditor.addEventListener('hidden.bs.offcanvas', () => {
                 editVersion++;
-                tagInput?.destroy();
-                tagInput = null;
+                this.tagInput.reset([]);
                 this.editDraft = null;
             });
         },
@@ -48,7 +49,6 @@ export function createPostTools() {
             this.destroyFinder();
             this.closePreview();
             editVersion++;
-            tagInput?.destroy();
             editor?.dispose();
         },
 
@@ -103,7 +103,7 @@ export function createPostTools() {
             try {
                 const [detail, names] = await Promise.all([
                     fetch2(`/api/post/${post.id}/metadata`, 'GET'),
-                    fetch2('/api/tags/names', 'GET'),
+                    loadTagNames(),
                     this.loadCategories()
                 ]);
                 if (version !== editVersion) return;
@@ -113,13 +113,7 @@ export function createPostTools() {
                     featured: detail.featured,
                     outdated: detail.outdated
                 };
-                // Tagify leaves its serialized selection on the original input after destroy().
-                this.$refs.quickTags.value = '';
-                tagInput = new Tagify(this.$refs.quickTags, {
-                    whitelist: names, maxTags: Math.max(10, detail.tags.length),
-                    dropdown: { enabled: 0, maxItems: 30, classname: 'tags-dropdown', closeOnSelect: false }
-                });
-                tagInput.addTags(detail.tags);
+                this.tagInput.reset(detail.tags, names);
             } catch (err) {
                 if (version === editVersion) {
                     editor.hide();
@@ -131,12 +125,13 @@ export function createPostTools() {
         },
 
         async saveQuickEdit() {
-            if (this.saving || !tagInput || !this.editDraft) return;
+            if (this.saving || this.tagInput.composing || !this.editDraft) return;
             const original = this.editPost;
             const draft = this.editDraft;
             const changes = {};
             const ids = draft.categoryIds.map(Number);
-            const tags = tagInput.value.map(t => t.value);
+            this.tagInput.commit();
+            const tags = this.tagInput.values;
             if (!sameSet(ids, original.categoryIds)) changes.categoryIds = ids;
             if (!sameSet(tags, original.tags)) changes.tags = tags;
             if (draft.featured !== original.featured) changes.featured = draft.featured;

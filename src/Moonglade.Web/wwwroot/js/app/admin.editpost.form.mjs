@@ -4,6 +4,11 @@ export function createFormMixin() {
     return {
         isFormDirty: false,
 
+        hasUnsavedChanges() {
+            return !!this.tagInput.text.trim() || !!this.categoryInput.text.trim()
+                || this.createPostSnapshot() !== this.lastSavedSnapshot;
+        },
+
         setupKeyboardShortcuts() {
             window.addEventListener('keydown', (event) => {
                 if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -24,8 +29,7 @@ export function createFormMixin() {
 
             window.addEventListener('beforeunload', (event) => {
                 this.syncEditorContent();
-                this.syncTags();
-                if (this.createPostSnapshot() !== this.lastSavedSnapshot) {
+                if (this.hasUnsavedChanges()) {
                     event.preventDefault();
                     const message = getLocalizedString('unsavedChanges');
                     event.returnValue = message;

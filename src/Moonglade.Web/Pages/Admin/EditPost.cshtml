@@ -9,7 +9,6 @@
 }
 
 @section scripts {
-    <script src="~/lib/tagify/tagify.js"></script>
     <script type="module" src="~/js/app/admin.editpost.mjs"></script>
 }
 
@@ -31,7 +30,6 @@
 }
 
 @section head {
-    <link href="~/lib/tagify/tagify.css" rel="stylesheet" />
     <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
@@ -185,7 +183,7 @@
                     </div>
                     <div class="card-body border-top">
                         <div class="mb-1">
-                            <input type="text" id="post-tags-input" placeholder="@SharedLocalizer["Tags"]" />
+                            <partial name="_TagInput" model='("post-tags-input", "tagInput", "Tags")' />
                         </div>
 
                         <div class="form-floating">
@@ -206,9 +204,7 @@
                             </a>
                         </h6>
 
-                        <input type="text" id="post-categories-input"
-                               placeholder="@SharedLocalizer["Categories"]"
-                               aria-label="@SharedLocalizer["Categories"]" />
+                        <partial name="_TagInput" model='("post-categories-input", "categoryInput", "Categories")' />
                     </div>
                 </div>
             </div>
