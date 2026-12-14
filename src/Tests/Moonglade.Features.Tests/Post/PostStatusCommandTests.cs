@@ -88,12 +88,76 @@ public class PostStatusCommandTests
         post.IsDeleted = deleted;
         db.Post.Add(post);
         await db.SaveChangesAsync(ct);
-        var handler = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>());
+        var events = new Mock<IEventMediator>();
+        var handler = new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), events.Object);
         await Assert.ThrowsAsync<PostChangedException>(() => handler.HandleAsync(new PublishPostCommand(post.Id), ct));
+        Assert.Empty(events.Invocations);
         await db.Entry(post).ReloadAsync(ct);
         Assert.Equal(status, post.PostStatus);
         Assert.Equal(time, post.ScheduledPublishTimeUtc);
         Assert.Equal(deleted, post.IsDeleted);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task PublishNow_CacheFailure_HandsOffCommittedSnapshot(bool scheduled, bool returning)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "manual",
+            returning ? new DateTime(2025, 1, 2, 0, 0, 0, DateTimeKind.Utc) : null);
+        if (scheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        var previous = post.LastModifiedUtc;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var events = new Mock<IEventMediator>();
+        PostEntity? committed = null;
+        events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), CancellationToken.None))
+            .Returns(async () =>
+            {
+                committed = await db.Post.AsNoTracking().SingleAsync(ct);
+                post.PostContent = "changed by cache";
+                post.RouteLink = "changed";
+                throw new InvalidOperationException("cache unavailable");
+            });
+
+        if (scheduled)
+            Assert.Equal(ScheduleResult.Changed, await ScheduleHandler(db, events: events.Object).HandleAsync(
+                new(post.Id, ScheduleAction.Publish, post.ScheduledPublishTimeUtc, previous, null), ct));
+        else
+            await new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), events.Object)
+                .HandleAsync(new(post.Id), ct);
+
+        Assert.NotNull(committed);
+        Assert.Equal(PostStatus.Published, committed.PostStatus);
+        Assert.Equal([typeof(PostChangedEvent), typeof(PostPublishedEvent)],
+            events.Invocations.Select(call => call.Arguments[0]!.GetType()));
+        var notice = Assert.IsType<PostPublishedEvent>(events.Invocations[1].Arguments[0]);
+        Assert.Equal(new PostPublication(post.Id, committed.RouteLink!, "Content", !returning, previous), notice.Post);
+        Assert.Equal(CancellationToken.None, events.Invocations[1].Arguments[2]);
+    }
+
+    [Theory]
+    [InlineData(ScheduleAction.Schedule)]
+    [InlineData(ScheduleAction.Reschedule)]
+    [InlineData(ScheduleAction.Cancel)]
+    [InlineData(ScheduleAction.Recycle)]
+    [InlineData(ScheduleAction.Publish)]
+    public async Task Schedule_NonPublication_DoesNotNotify(ScheduleAction action)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "silent");
+        if (action != ScheduleAction.Schedule) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var events = new Mock<IEventMediator>();
+        var stale = action == ScheduleAction.Publish;
+        var result = await ScheduleHandler(db, events: events.Object).HandleAsync(new(post.Id, action,
+            post.ScheduledPublishTimeUtc, stale ? null : post.LastModifiedUtc, DateTime.UtcNow.AddDays(2), Guid.NewGuid()), ct);
+        Assert.Equal(stale ? ScheduleResult.Conflict : ScheduleResult.Changed, result);
+        Assert.DoesNotContain(events.Invocations, call => call.Arguments[0] is PostPublishedEvent or ScheduledPostsPublishedEvent);
     }
 
     [Fact]

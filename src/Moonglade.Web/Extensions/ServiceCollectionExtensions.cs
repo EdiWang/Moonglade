@@ -315,6 +315,7 @@ public static class ServiceCollectionExtensions
                 .Validate(options => options.QueueCapacity > 0, "CannonService:QueueCapacity must be greater than 0.")
                 .ValidateOnStart();
         services.AddSingleton<CannonService>();
+        services.AddSingleton<PostPublicationDispatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<CannonService>());
 
         return services;

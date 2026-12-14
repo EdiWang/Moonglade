@@ -33,6 +33,8 @@ public class UpdatePostCommandHandler(
             post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
             throw new PostChangedException(postId);
 
+        var previousModifiedUtc = post.LastModifiedUtc;
+        var firstPublication = post.PubDateUtc == null && postEditModel.Action == PostSaveAction.Publish;
         PostEntityHelper.ApplySaveAction(post, postEditModel, utcNow);
         await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, ct);
         UpdatePostDetails(post, postEditModel, utcNow);
@@ -48,6 +50,8 @@ public class UpdatePostCommandHandler(
             RouteLink = post.RouteLink,
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
+            IsFirstPublication = firstPublication,
+            PreviousModifiedUtc = previousModifiedUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }

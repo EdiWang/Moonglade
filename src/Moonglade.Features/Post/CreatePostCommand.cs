@@ -58,6 +58,7 @@ public class CreatePostCommandHandler(
             RouteLink = post.RouteLink,
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
+            IsFirstPublication = post.PostStatus == PostStatus.Published,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }

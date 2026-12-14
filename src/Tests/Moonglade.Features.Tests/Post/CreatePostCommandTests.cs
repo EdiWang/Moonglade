@@ -68,6 +68,7 @@ public class CreatePostCommandTests
 
         Assert.Null(result.PubDateUtc);
         Assert.Null(result.RouteLink);
+        Assert.False(result.IsFirstPublication);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Draft, post.PostStatus);
@@ -80,7 +81,8 @@ public class CreatePostCommandTests
     public async Task HandleAsync_PublishedPost_SetsPublishDateAndRouteLink()
     {
         using var db = CreateDbContext();
-        var handler = CreateHandler(db);
+        var events = new Mock<IEventMediator>();
+        var handler = new CreatePostCommandHandler(db, Mock.Of<ILogger<CreatePostCommandHandler>>(), events.Object);
         var before = DateTime.UtcNow;
 
         var model = CreatePostEditModel(PostStatus.Draft);
@@ -89,6 +91,9 @@ public class CreatePostCommandTests
 
         var after = DateTime.UtcNow;
         var publishDate = result.PubDateUtc;
+        Assert.True(result.IsFirstPublication);
+        Assert.Null(result.PreviousModifiedUtc);
+        Assert.IsType<PostChangedEvent>(Assert.Single(events.Invocations).Arguments[0]);
         Assert.NotNull(publishDate);
         Assert.InRange(publishDate.Value, before, after);
         Assert.Equal(FormattableString.Invariant($"{publishDate:yyyy/M/d}/test-post"), result.RouteLink);

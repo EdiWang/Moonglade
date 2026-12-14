@@ -194,7 +194,9 @@ Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag.
 
 Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
 
-Site verification files are served at the URL root. SEO settings also control metadata and IndexNow.
+Site verification files are served at the URL root. Set **Canonical URL prefix** in SEO settings to the public HTTP or HTTPS base URL, including any base path. Publication notifications prefer this URL. If it is empty, manual saves and Publish Now use the request origin. Automatic publication has no request origin, so it logs a warning and skips notifications without affecting publication or activity history.
+
+Editor publication, edits to published articles, Publish Now and automatic publication queue outgoing Webmentions when enabled. With `IndexNow:ApiKey` configured, first publication submits immediately. Republication and published edits submit only when more than `IndexNow:MinimalIntervalMinutes` have elapsed since the previous modification, or when there is no previous modification time. Saving or scheduling a draft does not notify either service. Delivery is best effort through the in-memory queue.
 
 ## Health Checks
 

@@ -28,6 +28,7 @@ using Moonglade.Features.Tag;
 using Moonglade.Syndication;
 using Moonglade.Theme;
 using Moonglade.Utils;
+using Moonglade.Web.Services;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Extensions;
 using Moonglade.Web.Handlers;
@@ -399,6 +400,8 @@ public partial class PostCacheInvalidationTests
             services.AddSingleton<PageCacheInvalidator>();
             services.AddSingleton<ThemeCacheInvalidator>();
             services.AddSingleton<ScheduledPublishWakeUp>();
+            services.AddSingleton<CannonService>();
+            services.AddSingleton<PostPublicationDispatcher>();
             services.AddSingleton<ConfigurationWriteGate>();
             services.AddSingleton(new BlogConfig(new BlogSettingsSnapshot
             {

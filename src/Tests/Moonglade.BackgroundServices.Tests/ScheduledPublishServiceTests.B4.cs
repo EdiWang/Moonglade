@@ -47,6 +47,7 @@ public partial class ScheduledPublishServiceTests
         var handoffFailure = new OperationCanceledException("B4 synthetic handoff failure");
         var cacheFailure = new InvalidOperationException("B4 synthetic cache failure");
         var notices = new List<Type>();
+        PostPublication[] publications = [];
         var events = new Mock<IEventMediator>();
         events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()))
             .Returns((PostChangedEvent item, EventMediationSettings _, CancellationToken token) =>
@@ -60,6 +61,7 @@ public partial class ScheduledPublishServiceTests
             {
                 Assert.Equal(CancellationToken.None, token);
                 notices.Add(item.GetType());
+                publications = item.Posts.Select(post => post.Publication).ToArray();
                 Assert.Equal(ids, item.Posts.Select(post => post.PostId));
                 return scenario == "handoff-failure" ? Task.FromException(handoffFailure) : Task.CompletedTask;
             });
@@ -112,6 +114,8 @@ public partial class ScheduledPublishServiceTests
         db.ChangeTracker.Clear();
         var posts = await db.Post.AsNoTracking().ToListAsync(ct);
         Assert.Equal(scenario == "zero" ? 0 : 2, posts.Count);
+        Assert.Equal(posts.Select(post => new PostPublication(post.Id, post.RouteLink!, "Worker body", true,
+            cutoff.UtcDateTime.AddDays(-1))), publications);
         Assert.All(posts, post =>
         {
             Assert.Equal(PostStatus.Published, post.PostStatus);

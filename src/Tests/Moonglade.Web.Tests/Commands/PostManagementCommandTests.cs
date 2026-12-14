@@ -10,6 +10,8 @@ using Moonglade.Data;
 using Moonglade.Data.DTO;
 using Moonglade.Features.Post;
 using Moonglade.Web.Commands;
+using Moonglade.Web.Services;
+using Moonglade.Web.Tests.TestSupport;
 using Moq;
 using System.Text.Json;
 
@@ -201,8 +203,8 @@ public class PostManagementCommandTests
     [InlineData(false)]
     public async Task SavePostCommand_InvalidIndexInterval_OnlyReportsFailureWhenIndexingConfigured(bool configured)
     {
-        var logger = new Mock<ILogger<SavePostCommandHandler>>();
-        var handler = CreateSavePostHandler(logger: logger.Object, indexInterval: "invalid", indexingConfigured: configured);
+        var logger = new Mock<ILogger<PostPublicationDispatcher>>();
+        var handler = CreateSavePostHandler(dispatchLogger: logger.Object, indexInterval: "invalid", indexingConfigured: configured);
         var postId = Guid.NewGuid();
         var savedAt = DateTime.UtcNow;
         _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(new PostCommandResult
@@ -231,8 +233,64 @@ public class PostManagementCommandTests
         Assert.Contains(nameof(FormatException), error.Arguments[2]!.ToString());
     }
 
+    [Theory]
+    [InlineData("create", true, true)]
+    [InlineData("publish", true, true)]
+    [InlineData("update", true, false)]
+    [InlineData("older", true, true)]
+    [InlineData("republish", true, false)]
+    [InlineData("draft", false, false)]
+    [InlineData("schedule", false, false)]
+    [InlineData("conflict", false, false)]
+    public async Task SavePostCommand_DispatchesOnlyCommittedPublications(string scenario, bool mention, bool index)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var capture = new PublicationCapture();
+        var services = new ServiceCollection();
+        capture.Register(services);
+        using var provider = services.BuildServiceProvider();
+        using var queue = new CannonService(Mock.Of<ILogger<CannonService>>(), provider.GetRequiredService<IServiceScopeFactory>());
+        var handler = CreateSavePostHandler(indexingConfigured: true, queue: queue);
+        var model = CreatePostEditModel(scenario is "update" or "older" ? PostStatus.Published : PostStatus.Draft);
+        var id = Guid.NewGuid();
+        if (scenario != "create") model.PostId = id;
+        if (scenario is "create" or "publish" or "republish" or "conflict") model.Action = PostSaveAction.Publish;
+        if (scenario == "schedule")
+        {
+            model.Action = PostSaveAction.Schedule;
+            model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        }
+        var saved = new PostCommandResult
+        {
+            Id = id, RouteLink = "2026/5/21/Settled-2", PostContent = "Persisted body",
+            IsFirstPublication = scenario is "create" or "publish",
+            PreviousModifiedUtc = scenario switch
+            {
+                "create" => null,
+                "older" => DateTime.UtcNow.AddHours(-1),
+                _ => DateTime.UtcNow
+            },
+            LastModifiedUtc = DateTime.UtcNow
+        };
+        _commandMediator.SetResult<CreatePostCommand, PostCommandResult>(saved);
+        _commandMediator.SetResult<UpdatePostCommand, PostCommandResult>(saved);
+        if (scenario == "conflict") _commandMediator.BeforeSend = (_, _) => throw new PostChangedException(id);
+        // A recent client timestamp must not override an older stored modification, or vice versa.
+        var save = handler.HandleAsync(new(model, scenario == "older" ? DateTimeOffset.UtcNow : null, CreateContext()), ct);
+        if (scenario == "conflict")
+            await Assert.ThrowsAsync<PostChangedException>(() => save);
+        else
+            Assert.Equal(id, (await save).PostId);
+
+        await PublicationCapture.DrainAsync(queue, ct);
+        const string url = "https://example.com/post/2026/5/21/settled-2";
+        Assert.Equal(mention ? [(url, "Persisted body")] : Array.Empty<(string, string)>(), capture.Mentions);
+        Assert.Equal(index ? [url] : Array.Empty<string>(), capture.Indexed);
+    }
+
     private SavePostCommandHandler CreateSavePostHandler(ScheduledPublishWakeUp? wakeUp = null,
-        ILogger<SavePostCommandHandler>? logger = null, string indexInterval = "10", bool indexingConfigured = false)
+        ILogger<SavePostCommandHandler>? logger = null, string indexInterval = "10", bool indexingConfigured = false,
+        ILogger<PostPublicationDispatcher>? dispatchLogger = null, CannonService? queue = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -246,17 +304,17 @@ public class PostManagementCommandTests
         {
             AdvancedSettings = new AdvancedSettings
             {
-                EnableWebmention = false
+                EnableWebmention = queue != null
             }
         });
 
         return new SavePostCommandHandler(
-            configuration,
             _commandMediator,
             blogConfig,
             wakeUp ?? new ScheduledPublishWakeUp(),
             logger ?? Mock.Of<ILogger<SavePostCommandHandler>>(),
-            CreateCannonService(),
+            new PostPublicationDispatcher(configuration, queue ?? CreateCannonService(), TimeProvider.System,
+                dispatchLogger ?? Mock.Of<ILogger<PostPublicationDispatcher>>()),
             TimeProvider.System);
     }
 

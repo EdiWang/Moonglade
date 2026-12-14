@@ -6,7 +6,9 @@ using LiteBus.Messaging;
 using LiteBus.Queries;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Moonglade.ActivityLog;
 using Moonglade.Auth;
@@ -20,6 +22,7 @@ using Moonglade.Features.Comment;
 using Moonglade.Theme;
 using Moonglade.Web.Commands;
 using Moonglade.Web.Handlers;
+using Moonglade.Web.Services;
 using Moonglade.Widgets;
 using Moq;
 
@@ -73,6 +76,9 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
         services.AddSingleton<ThemeCacheInvalidator>();
         services.AddSingleton<ScheduledPublishWakeUp>();
         services.AddSingleton<CannonService>();
+        services.TryAddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddHttpContextAccessor();
+        services.AddSingleton<PostPublicationDispatcher>();
         services.AddSingleton(TimeProvider.System);
         services.Configure<AuthenticationSettings>(_ => { });
         services.AddSingleton<ILocalAccountTotpService, LocalAccountTotpService>();

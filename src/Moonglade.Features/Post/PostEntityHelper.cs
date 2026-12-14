@@ -8,10 +8,36 @@ public sealed class InvalidPostTagsException : Exception;
 
 internal static class PostEntityHelper
 {
+    public static async Task PublishNowAsync(BlogDbContext db, PostEntity post, DateTime now,
+        IEventMediator events, ILogger logger, CancellationToken ct)
+    {
+        var firstPublication = !post.PubDateUtc.HasValue;
+        var previousModifiedUtc = post.LastModifiedUtc;
+        Publish(post, now);
+        post.LastModifiedUtc = now;
+        if (await SaveWithRoutesAsync(db, [post], ct) == 0) return;
+
+        var publication = new PostPublication(post.Id, post.RouteLink, post.PostContent, firstPublication, previousModifiedUtc);
+        await InvalidateCacheAsync(events, logger, post.Id);
+        try
+        {
+            await events.PublishAsync(new PostPublishedEvent(publication), cancellationToken: CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("Post {PostId} was published, but notification handoff failed. Failure type: {FailureType}",
+                publication.PostId, ex.GetType().Name);
+        }
+    }
+
     public static async Task SavePostAsync(BlogDbContext db, PostEntity post, IEventMediator events, ILogger logger, CancellationToken ct)
     {
         if (await SaveWithRoutesAsync(db, [post], ct) == 0) return;
+        await InvalidateCacheAsync(events, logger, post.Id);
+    }
 
+    private static async Task InvalidateCacheAsync(IEventMediator events, ILogger logger, Guid postId)
+    {
         try
         {
             await events.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
@@ -19,7 +45,7 @@ internal static class PostEntityHelper
         catch (Exception ex)
         {
             logger.LogError("Post {PostId} was saved, but cache invalidation failed. Failure type: {FailureType}",
-                post.Id, ex.GetType().Name);
+                postId, ex.GetType().Name);
         }
     }
 

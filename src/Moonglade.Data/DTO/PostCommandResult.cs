@@ -8,4 +8,6 @@ public record PostCommandResult
     public string PostContent { get; init; }
     public DateTime? PubDateUtc { get; init; }
     public DateTime? LastModifiedUtc { get; init; }
+    public bool IsFirstPublication { get; init; }
+    public DateTime? PreviousModifiedUtc { get; init; }
 }

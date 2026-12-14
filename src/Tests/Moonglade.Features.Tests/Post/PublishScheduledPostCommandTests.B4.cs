@@ -61,9 +61,8 @@ public partial class PublishScheduledPostCommandTests
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
 
-        var handler = new PublishScheduledPostCommandHandler(db,
-            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), Mock.Of<IEventMediator>(),
-            NullLogger<PublishScheduledPostCommandHandler>.Instance);
+        var notices = new List<IEvent>();
+        var handler = ProbeHandler(db, RecordingEvents(notices).Object);
         Assert.Equal(2, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
 
         var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
@@ -80,10 +79,17 @@ public partial class PublishScheduledPostCommandTests
         Assert.Equal(SuccessfulPublishTimeUtc.UtcDateTime, newcomer.PubDateUtc);
         Assert.Matches(@"^shared-[^/\s]+$", newcomer.Slug);
         Assert.Equal($"2026/8/15/{newcomer.Slug}", newcomer.RouteLink);
+        var publications = Assert.Single(notices.OfType<ScheduledPostsPublishedEvent>()).Posts.ToDictionary(p => p.PostId);
+        Assert.Equal(new PostPublication(fresh.Id, newcomer.RouteLink!, fresh.PostContent, true, fresh.LastModifiedUtc),
+            publications[fresh.Id].Publication);
+        Assert.Equal(new PostPublication(returning.Id, owner.RouteLink!, returning.PostContent, false, returning.LastModifiedUtc),
+            publications[returning.Id].Publication);
     }
 
-    [Fact]
-    public async Task HandleAsync_OverlappingWorkers_PublishesAndNotifiesOnce()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_OverlappingWorkers_PublishesAndNotifiesOnce(bool retryHasWinner)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -94,13 +100,15 @@ public partial class PublishScheduledPostCommandTests
         var cutoff = new DateTimeOffset(2026, 12, 31, 23, 59, 59, TimeSpan.Zero);
         var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "overlap", cutoff.UtcDateTime);
         winnerDb.Post.Add(post);
+        var remaining = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "remaining", cutoff.UtcDateTime.AddSeconds(1));
+        if (retryHasWinner) winnerDb.Post.Add(remaining);
         await winnerDb.SaveChangesAsync(ct);
 
         var staleSaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resumeStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pause = new PublicationTransactionProbe(async token =>
         {
-            staleSaving.SetResult();
+            staleSaving.TrySetResult();
             await resumeStale.Task.WaitAsync(token);
         });
         await using var staleDb = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>(options)
@@ -111,7 +119,7 @@ public partial class PublishScheduledPostCommandTests
             new SequenceTimeProvider(cutoff, cutoff), RecordingEvents(winnerEvents).Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
         var stale = new PublishScheduledPostCommandHandler(staleDb,
-            new SequenceTimeProvider(cutoff, cutoff.AddSeconds(2)), RecordingEvents(staleEvents).Object,
+            new SequenceTimeProvider(cutoff.AddSeconds(1), cutoff.AddSeconds(2)), RecordingEvents(staleEvents).Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
 
         var staleResult = stale.HandleAsync(new(), ct);
@@ -119,19 +127,35 @@ public partial class PublishScheduledPostCommandTests
         {
             await staleSaving.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
             Assert.Equal(1, await winner.HandleAsync(new(), ct));
+            if (retryHasWinner)
+            {
+                remaining.PostContent = "Updated before retry";
+                remaining.LastModifiedUtc = cutoff.UtcDateTime;
+                await winnerDb.SaveChangesAsync(ct);
+            }
         }
         finally
         {
             resumeStale.TrySetResult();
         }
 
-        Assert.Equal(0, await staleResult);
-        Assert.Empty(staleEvents);
+        Assert.Equal(retryHasWinner ? 1 : 0, await staleResult);
+        if (retryHasWinner)
+        {
+            Assert.Equal([typeof(PostChangedEvent), typeof(ScheduledPostsPublishedEvent)], staleEvents.Select(e => e.GetType()));
+            var retried = Assert.Single(Assert.IsType<ScheduledPostsPublishedEvent>(staleEvents[1]).Posts);
+            Assert.Equal(remaining.Id, retried.PostId);
+            Assert.Equal(new PostPublication(remaining.Id, "2027/1/1/remaining", "Updated before retry", true,
+                cutoff.UtcDateTime), retried.Publication);
+        }
+        else Assert.Empty(staleEvents);
         var publication = Assert.Single(Assert.Single(winnerEvents.OfType<ScheduledPostsPublishedEvent>()).Posts);
         Assert.Equal(post.Id, publication.PostId);
         Assert.Equal(cutoff.UtcDateTime, publication.PublishedTimeUtc);
-        var saved = await winnerDb.Post.AsNoTracking().SingleAsync(ct);
+        var saved = await winnerDb.Post.AsNoTracking().SingleAsync(p => p.Id == post.Id, ct);
         Assert.Equal("2026/12/31/overlap", saved.RouteLink);
+        Assert.Equal(new PostPublication(post.Id, saved.RouteLink!, post.PostContent, true, post.LastModifiedUtc),
+            publication.Publication);
         Assert.Equal(cutoff.UtcDateTime, saved.PubDateUtc);
     }
 
@@ -288,6 +312,8 @@ public partial class PublishScheduledPostCommandTests
                 if (item is PostChangedEvent)
                 {
                     first.Title = "Renamed first";
+                    first.PostContent = "Replaced";
+                    first.RouteLink = "replaced";
                     first.PubDateUtc = DueCutoffUtc.UtcDateTime.AddDays(20);
                     db.Post.Remove(second);
                 }
@@ -304,11 +330,13 @@ public partial class PublishScheduledPostCommandTests
             (second.Id, "Captured second", SuccessfulPublishTimeUtc.UtcDateTime)
         };
         Assert.Equal(expected, captured.Posts.Select(post => (post.PostId, post.Title, post.PublishedTimeUtc)));
+        Assert.Equal(new PostPublication(first.Id, "2026/8/15/first", "Content", true, first.LastModifiedUtc),
+            captured.Posts[0].Publication);
         if (captured.Posts is IList<ScheduledPostPublication> list)
         {
             Assert.True(list.IsReadOnly);
             Assert.Throws<NotSupportedException>(() => list.RemoveAt(0));
-            Assert.Throws<NotSupportedException>(() => list[0] = new(Guid.NewGuid(), "replacement", DueCutoffUtc.UtcDateTime));
+            Assert.Throws<NotSupportedException>(() => list[0] = list[0] with { Title = "replacement" });
         }
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(expected, captured.Posts.Select(post => (post.PostId, post.Title, post.PublishedTimeUtc)));

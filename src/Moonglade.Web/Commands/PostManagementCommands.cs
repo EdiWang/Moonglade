@@ -3,13 +3,10 @@
 using LiteBus.Commands.Abstractions;
 using Moonglade.ActivityLog;
 using Moonglade.BackgroundServices;
-using Moonglade.Data.DTO;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
-using Moonglade.IndexNow.Client;
 using Moonglade.Web.Models;
 using Moonglade.Web.Services;
-using Moonglade.Webmention;
 using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Commands;
@@ -34,12 +31,11 @@ public record SavePostCommand(
     PostOperationContext Context) : ICommand<SavePostResponse>;
 
 public class SavePostCommandHandler(
-    IConfiguration configuration,
     ICommandMediator commandMediator,
     IBlogConfig blogConfig,
     ScheduledPublishWakeUp wakeUp,
     ILogger<SavePostCommandHandler> logger,
-    CannonService cannonService,
+    PostPublicationDispatcher dispatcher,
     TimeProvider timeProvider) : ICommandHandler<SavePostCommand, SavePostResponse>
 {
     public async Task<SavePostResponse> HandleAsync(SavePostCommand request, CancellationToken ct)
@@ -93,7 +89,8 @@ public class SavePostCommandHandler(
         if (status == PostStatus.Published)
         {
             AfterSave(postEntity.Id, "publication notification handoff", () =>
-                ProcessPublishedPost(request.PreviousLastModifiedUtc, postEntity, request.Context, settings.AdvancedSettings));
+                dispatcher.Dispatch(new PostPublication(postEntity.Id, postEntity.RouteLink, postEntity.PostContent,
+                    postEntity.IsFirstPublication, postEntity.PreviousModifiedUtc), settings, request.Context.RootUrl));
         }
 
         return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc, postEntity.Slug);
@@ -111,47 +108,4 @@ public class SavePostCommandHandler(
                 postId, operation, ex.GetType().Name);
         }
     }
-
-    private void ProcessPublishedPost(DateTimeOffset? lastModifiedUtc, PostCommandResult postEntity, PostOperationContext context, AdvancedSettings settings)
-    {
-        logger.LogInformation("Trying to Ping URL for post: {PostId}", postEntity.Id);
-
-        var link = GetPostUri(context, postEntity.RouteLink);
-
-        NotifyExternalServices(postEntity.PostContent, link, settings);
-        ProcessIndexing(lastModifiedUtc, postEntity.LastModifiedUtc == postEntity.PubDateUtc, link);
-    }
-
-    private void NotifyExternalServices(string postContent, Uri link, AdvancedSettings advancedSettings)
-    {
-        if (advancedSettings.EnableWebmention)
-        {
-            cannonService.FireAsync<IWebmentionSender>(async sender => await sender.SendWebmentionAsync(link.ToString(), postContent));
-        }
-    }
-
-    private void ProcessIndexing(DateTimeOffset? lastModifiedUtc, bool isNewPublish, Uri link)
-    {
-        if (string.IsNullOrWhiteSpace(configuration["IndexNow:ApiKey"])) return;
-
-        bool indexCoolDown = true;
-        var minimalIntervalMinutes = int.Parse(configuration["IndexNow:MinimalIntervalMinutes"]!);
-        if (lastModifiedUtc.HasValue)
-        {
-            var lastSavedInterval = timeProvider.GetUtcNow() - lastModifiedUtc.Value;
-            indexCoolDown = lastSavedInterval.TotalMinutes > minimalIntervalMinutes;
-        }
-
-        if (isNewPublish || indexCoolDown)
-        {
-            cannonService.FireAsync<IIndexNowClient>(async sender => await sender.SendRequestAsync(link));
-        }
-    }
-
-    private static Uri GetPostUri(PostOperationContext context, string routeLink)
-    {
-        var rootUrl = context.RootUrl.EndsWith('/') ? context.RootUrl : $"{context.RootUrl}/";
-        return new Uri(new Uri(rootUrl), $"post/{routeLink.ToLower()}");
-    }
-
 }

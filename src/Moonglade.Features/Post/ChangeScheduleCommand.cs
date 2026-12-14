@@ -38,9 +38,8 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 post.LastModifiedUtc = now;
                 break;
             case ScheduleAction.Publish:
-                PostEntityHelper.Publish(post, now);
-                post.LastModifiedUtc = now;
-                break;
+                await PostEntityHelper.PublishNowAsync(db, post, now, events, logger, ct);
+                return ScheduleResult.Changed;
             case ScheduleAction.Cancel:
                 post.ScheduledPublishTimeUtc = null;
                 post.LastModifiedUtc = now;

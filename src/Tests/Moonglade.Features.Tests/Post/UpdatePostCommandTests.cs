@@ -28,12 +28,17 @@ public class UpdatePostCommandTests
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = CreateHandler(db);
+        var events = new Mock<IEventMediator>();
+        var handler = new UpdatePostCommandHandler(db, Mock.Of<ILogger<UpdatePostCommandHandler>>(), events.Object);
         var model = CreatePostEditModel(PostStatus.Published);
         model.Slug = "new-slug";
+        var previous = existingPost.LastModifiedUtc;
 
         var result = await handler.HandleAsync(new UpdatePostCommand(postId, model), TestContext.Current.CancellationToken);
 
+        Assert.False(result.IsFirstPublication);
+        Assert.Equal(previous, result.PreviousModifiedUtc);
+        Assert.IsType<PostChangedEvent>(Assert.Single(events.Invocations).Arguments[0]);
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(originalPubDate, post.PubDateUtc);
         Assert.Equal(PostStatus.Published, post.PostStatus);
@@ -43,20 +48,24 @@ public class UpdatePostCommandTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HandleAsync_UnpublishedToPublished_SetsPublishDateAndClearsSchedule(bool scheduled)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task HandleAsync_UnpublishedToPublished_SetsPublishDateAndClearsSchedule(bool scheduled, bool returning)
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        var existingPost = CreatePostEntity(postId, PostStatus.Draft, "unpublished-post");
+        var original = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var existingPost = CreatePostEntity(postId, PostStatus.Draft, "unpublished-post", returning ? original : null);
         existingPost.ScheduledPublishTimeUtc = scheduled ? DateTime.UtcNow.AddDays(1) : null;
         db.Post.Add(existingPost);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = CreateHandler(db);
+        var events = new Mock<IEventMediator>();
+        var handler = new UpdatePostCommandHandler(db, Mock.Of<ILogger<UpdatePostCommandHandler>>(), events.Object);
         var model = CreatePostEditModel(PostStatus.Draft);
         model.Action = PostSaveAction.Publish;
+        var previous = existingPost.LastModifiedUtc;
         var before = DateTime.UtcNow;
 
         var result = await handler.HandleAsync(new UpdatePostCommand(postId, model)
@@ -65,10 +74,14 @@ public class UpdatePostCommandTests
         }, TestContext.Current.CancellationToken);
 
         var after = DateTime.UtcNow;
+        Assert.Equal(!returning, result.IsFirstPublication);
+        Assert.Equal(previous, result.PreviousModifiedUtc);
+        Assert.IsType<PostChangedEvent>(Assert.Single(events.Invocations).Arguments[0]);
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Published, post.PostStatus);
         Assert.NotNull(post.PubDateUtc);
-        Assert.InRange(post.PubDateUtc.Value, before, after);
+        if (returning) Assert.Equal(original, post.PubDateUtc.Value);
+        else Assert.InRange(post.PubDateUtc.Value, before, after);
         Assert.NotNull(result.RouteLink);
         Assert.Contains("test-post", result.RouteLink);
         Assert.Equal(result.RouteLink, post.RouteLink);
