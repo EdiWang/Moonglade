@@ -9,7 +9,7 @@
 }
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.editpost.mjs"></script>
+    <script type="module" src="~/js/app/admin.editpost.mjs" asp-append-version="true"></script>
 }
 
 @section navbarActions {
@@ -51,6 +51,10 @@
      data-post-unpublished="@SharedLocalizer["Post unpublished"]"
      data-confirm="@SharedLocalizer["Confirm"]"
      data-modify="@SharedLocalizer["Modify"]"
+     data-update-scheduled="@SharedLocalizer["Update scheduled post"]"
+     data-update-published="@SharedLocalizer["Update published post"]"
+     data-update-preview="@SharedLocalizer["Update and preview"]"
+     data-update-warning="@SharedLocalizer["Readers will see these changes immediately."]"
      data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"></div>
 
 <div x-show="isLoading" class="text-muted mb-3" :class="{ 'd-flex align-items-center': isLoading }">
@@ -214,8 +218,7 @@
             <button type="submit"
                     class="btn btn-outline-accent"
                     id="btn-save"
-                    x-bind:disabled="isSaving"
-                    x-on:click="submitAction = 'save'">
+                    x-bind:disabled="isSaving">
                 <span x-show="formData.postStatus === 'Draft'" x-cloak>@SharedLocalizer["Save"]</span>
                 <span x-show="formData.postStatus === 'Published' || formData.postStatus === 'Scheduled'" x-cloak>@SharedLocalizer["Update"]</span>
             </button>
@@ -225,9 +228,10 @@
                     id="btn-preview"
                     x-show="formData.postStatus !== 'Published'"
                     x-cloak
-                    x-bind:disabled="isSaving"
-                    x-on:click="submitAction = 'preview'">
-                <i class="bi-eye me-1"></i>@SharedLocalizer["Preview"]
+                    x-bind:disabled="isSaving">
+                <i class="bi-eye me-1"></i>
+                <span x-show="isDraftPost()">@SharedLocalizer["Preview"]</span>
+                <span x-show="formData.postStatus === 'Scheduled'">@SharedLocalizer["Update and preview"]</span>
             </button>
 
             <button x-show="formData.postStatus !== 'Published'" x-cloak
@@ -248,7 +252,7 @@
         </div>
     </form>
 
-    <div class="modal fade" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
+    <div class="modal" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
@@ -271,14 +275,19 @@
                         <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
                     </div>
                     <div x-show="enableSchedule" x-cloak class="mb-2">
-                        <label class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
-                        <input type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
+                        <label for="publishTime" class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
+                        <input id="publishTime" type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
                                :disabled="!enableSchedule" required />
+                        <small class="text-muted" x-text="formData.clientTimeZoneId"></small>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                    <button type="button" class="btn btn-accent" x-on:click="submitPublish">@SharedLocalizer["Submit"]</button>
+                    <button type="button" class="btn btn-accent" x-on:click="submitPublish" :disabled="isSaving">
+                        <span x-show="!enableSchedule">@SharedLocalizer["Publish Now"]</span>
+                        <span x-show="enableSchedule && isDraftPost()">@SharedLocalizer["Schedule Publish"]</span>
+                        <span x-show="enableSchedule && !isDraftPost()">@SharedLocalizer["Reschedule"]</span>
+                    </button>
                 </div>
             </div>
         </div>

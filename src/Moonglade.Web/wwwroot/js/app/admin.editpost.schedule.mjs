@@ -5,6 +5,7 @@ export function createScheduleMixin() {
         enableSchedule: false,
         publishTime: '',
         publishFeedIncluded: true,
+        retryPublish: false,
         scheduleInfoHtml: '',
         minScheduleDate: '',
 
@@ -22,20 +23,27 @@ export function createScheduleMixin() {
         },
 
         openPublishModal() {
-            this.enableSchedule = this.formData.postStatus === 'Scheduled';
-            this.publishTime = this.formData.scheduledPublishLocalTime || '';
-            this.publishFeedIncluded = this.formData.feedIncluded;
+            if (this.isSaving) return;
+            if (!this.retryPublish) {
+                this.enableSchedule = this.formData.postStatus === 'Scheduled';
+                this.publishTime = this.formData.scheduledPublishLocalTime || '';
+                this.publishFeedIncluded = this.formData.feedIncluded;
+            }
+            // Dismissal discards the selection unless a submit starts another retry.
+            this.retryPublish = false;
             this.updateMinScheduleDate();
             const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('publishModal'));
             modal.show();
         },
 
         submitPublish() {
-            if (this.enableSchedule && !document.querySelector('#publishModal input[type=datetime-local]').reportValidity()) return;
-            const modal = bootstrap.Modal.getInstance(document.getElementById('publishModal'));
-            if (modal) modal.hide();
-
-            this.savePost('publish');
+            if (this.isSaving || this.retryPublish) return;
+            const dialog = document.getElementById('publishModal');
+            if (this.enableSchedule && !dialog.querySelector('input[type=datetime-local]').reportValidity()) return;
+            this.retryPublish = true;
+            // Close synchronously so validation can focus the editor before another save starts.
+            bootstrap.Modal.getInstance(dialog).hide();
+            return this.savePost('publish');
         },
 
         updateMinScheduleDate() {

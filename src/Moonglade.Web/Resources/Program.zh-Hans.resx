@@ -2980,4 +2980,8 @@
   <data name="Update live page" xml:space="preserve"><value>更新线上页面</value></data>
   <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>只能使用小写英文字母、数字和连字符，且须以字母或数字开头。</value></data>
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>此页面地址已被占用。请检查回收站或使用其他地址。</value></data>
+  <data name="Update scheduled post" xml:space="preserve"><value>更新定时文章</value></data>
+  <data name="Update published post" xml:space="preserve"><value>更新已发布文章</value></data>
+  <data name="Update and preview" xml:space="preserve"><value>更新并预览</value></data>
+  <data name="Readers will see these changes immediately." xml:space="preserve"><value>读者将立即看到这些更改。</value></data>
 </root>

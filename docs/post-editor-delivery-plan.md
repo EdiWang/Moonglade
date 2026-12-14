@@ -2,11 +2,11 @@
 
 ## Resume here
 
-**Current state** — Scope and sequence approved. Planning only. No implementation batch has started. Await the owner's explicit instruction to start B1.
+**Current state** — B1 implemented and verified on top of `ca004d24d`. Awaiting owner acceptance. No batch commit yet. B2–B13 pending.
 
-**Next action** — Once authorized, reproduce B1 on the current checkout. Inspect the existing save, schedule and keyboard paths before changing anything. No implementation tests or acceptance evidence have been recorded.
+**Next action** — Wait for the owner's B1 review. Address feedback and reverify if needed. After acceptance, update the tracker and commit only B1 locally. Stop until the owner starts B2.
 
-**Blockers** — None for planning. Resolve the decision gates below before the affected work.
+**Blockers** — None for B1. Resolve the decision gates below before the affected work.
 
 This is the current source of truth for the Moonglade **post** editor at `/admin/post/edit/{id?}`. Independent pages use a separate editor. Keep this file in English. Replace stale status, evidence and decisions in place. Keep only the current contract, remaining questions, current results and next action. Exclude conversation transcripts, rejected options, discussion history, credentials and article bodies.
 
@@ -26,7 +26,7 @@ Use separate fields for implementation, verification, owner acceptance and commi
 
 | Batch | Deliverable | Work | Checks | Owner | Local commit | Evidence / blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| B1 | Schedule and update safety | Pending | Unrun | Pending | — | — |
+| B1 | Schedule and update safety | Complete | Pass | Pending | — | [B1 checks](#b1-checks) |
 | B2 | New installation defaults | Pending | Unrun | Pending | — | — |
 | B3 | Incomplete server drafts | Pending | Unrun | Pending | — | — |
 | B4 | Reliable draft autosave | Pending | Unrun | Pending | — | — |
@@ -39,6 +39,14 @@ Use separate fields for implementation, verification, owner acceptance and commi
 | B11 | Revision storage and commands | Pending | Unrun | Pending | — | — |
 | B12 | Revision workflow | Pending | Unrun | Pending | — | — |
 | B13 | Revision isolation and final acceptance | Pending | Unrun | Pending | — | — |
+
+### B1 checks
+
+- Target `ca004d24d` plus B1 working tree changes to EditPost, the form, schedule and main editor modules, five localized resources, frontend tests and documentation. No server or schema changes.
+- Pass — `dotnet test --project src/Tests/Moonglade.Web.Tests/Moonglade.Web.Tests.csproj` 970/970, `node --test src/Tests/Moonglade.Web.Tests/JavaScript/*.mjs` 153/153, Web Release publish outside the repo, five resource key checks and `git diff --check`.
+- Pass — isolated Production host, fresh PostgreSQL 18, Edge 1440 × 900, English owner, Asia/Taipei. Missing abstract and simulated HTTP 409 preserved options. Cancel, close and Escape restored saved choices. A past time blocked submission. Local 09:00 persisted as 01:00 UTC with feed inclusion off.
+- Pass — draft Ctrl+S saved directly. Scheduled Ctrl+S, Meta+S, update and update-and-preview required confirmation. Dismissal sent no request. Each confirmed action sent one write and preview opened the saved article. Immediate publication cleared scheduling. Published update warned about reader impact and stored the confirmed edit.
+- Limits — Meta+S simulated on Windows. SQL Server runtime, upgrade and full locale browser coverage unrun for this frontend batch. Scheduled preview writes until B6. Temporary host and database stopped. Local policy blocked removal of the temporary publish directory.
 
 ### Evidence format
 
@@ -60,6 +68,8 @@ Keep one concise current result per batch, linked from the table if detailed. In
 ### B1 — Schedule and update safety
 
 Preserve selected time, scheduling mode and feed choice through validation failures. Give immediate publication, scheduling and updates distinct labels. Handle Ctrl+S and the existing platform equivalent consistently.
+
+Cancel, close and Escape discard pending publication options. Validation and request failures retain them for retry. Both the update button and shortcut require confirmation. Show the saved schedule for scheduled posts and immediate reader impact for published posts. Until B6, label scheduled preview “Update and preview” and require the same confirmation. B6 replaces this transitional action with read-only preview.
 
 **Verify** — Set a future date and change feed inclusion with an empty abstract. Submit, correct the abstract and reopen review. Confirm the same choices, time zone and resulting UTC schedule. Check cancellation, invalid times, draft save, scheduled update and published update. Canceling confirmation must leave storage unchanged. Test the client transitions and affected HTTP paths.
 

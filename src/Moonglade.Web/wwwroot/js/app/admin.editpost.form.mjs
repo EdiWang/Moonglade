@@ -9,11 +9,18 @@ export function createFormMixin() {
                 || this.createPostSnapshot() !== this.lastSavedSnapshot;
         },
 
+        handleSubmit(event) {
+            if (this.isLoading || this.isSaving) return;
+            const action = event?.submitter?.id === 'btn-preview' ? 'preview' : 'save';
+            if (this.isDraftPost()) return this.savePost(action);
+            this.confirmUpdate(action);
+        },
+
         setupKeyboardShortcuts() {
             window.addEventListener('keydown', (event) => {
                 if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
                     event.preventDefault();
-                    this.submitAction = 'save';
+                    if (event.repeat || event.isComposing || document.querySelector('.modal.show')) return;
                     this.handleSubmit();
                 }
             });

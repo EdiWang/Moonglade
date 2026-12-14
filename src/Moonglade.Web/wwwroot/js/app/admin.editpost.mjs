@@ -7,8 +7,8 @@ import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
-import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=2';
-import { createFormMixin } from './admin.editpost.form.mjs?v=3';
+import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=3';
+import { createFormMixin } from './admin.editpost.form.mjs?v=4';
 
 const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
 const AUTO_SAVE_STORAGE_KEY = 'moonglade.postEditor.autoSaveEnabled';
@@ -17,7 +17,6 @@ Alpine.data('postEditor', () => ({
     postId: null,
     isLoading: true,
     isSaving: false,
-    submitAction: 'save',
     categories: [],
     languages: [],
     autoSaveTimerId: null,
@@ -208,10 +207,22 @@ Alpine.data('postEditor', () => ({
         return true;
     },
 
-    handleSubmit() {
-        const action = this.submitAction;
-        this.submitAction = 'save';
-        return this.savePost(action);
+    confirmUpdate(action) {
+        const scheduled = this.formData.postStatus === 'Scheduled';
+        const title = this.getString(scheduled ? 'updateScheduled' : 'updatePublished');
+        const message = scheduled
+            ? this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString())
+            : this.getString('updateWarning');
+        showConfirmModal({
+            title,
+            body: escapeHtml(message),
+            confirmText: action === 'preview' ? this.getString('updatePreview') : title,
+            confirmClass: 'btn-accent',
+            onConfirm: () => {
+                hideConfirmModal();
+                this.savePost(action);
+            }
+        });
     },
 
     async savePost(action) {
@@ -253,6 +264,7 @@ Alpine.data('postEditor', () => ({
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
             if (action === 'publish') {
+                this.retryPublish = false;
                 this.formData.postStatus = payload.postStatus;
                 this.formData.scheduledPublishLocalTime = payload.scheduledPublishLocalTime;
                 this.formData.feedIncluded = payload.feedIncluded;

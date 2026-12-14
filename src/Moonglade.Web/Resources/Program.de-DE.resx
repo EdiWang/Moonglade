@@ -2980,4 +2980,8 @@
   <data name="Update live page" xml:space="preserve"><value>Öffentliche Seite aktualisieren</value></data>
   <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche. Beginnen Sie mit einem Buchstaben oder einer Ziffer.</value></data>
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>Dieser Slug wird bereits verwendet. Prüfen Sie den Papierkorb oder wählen Sie einen anderen Slug.</value></data>
+  <data name="Update scheduled post" xml:space="preserve"><value>Geplanten Beitrag aktualisieren</value></data>
+  <data name="Update published post" xml:space="preserve"><value>Veröffentlichten Beitrag aktualisieren</value></data>
+  <data name="Update and preview" xml:space="preserve"><value>Aktualisieren und Vorschau anzeigen</value></data>
+  <data name="Readers will see these changes immediately." xml:space="preserve"><value>Diese Änderungen sind für Leser sofort sichtbar.</value></data>
 </root>
