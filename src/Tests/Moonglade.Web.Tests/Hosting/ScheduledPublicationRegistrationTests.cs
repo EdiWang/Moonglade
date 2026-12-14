@@ -116,9 +116,17 @@ public class ScheduledPublicationRegistrationTests
             var slug = scheduled ? "scheduled-now" : "plain-now";
             var draft = new PostEntity
             {
-                Id = Guid.NewGuid(), Slug = slug, Title = slug, Author = "Author", PostContent = $"Body {slug}",
-                ContentAbstract = "Abstract", ContentType = "html", ContentLanguageCode = "en-us",
-                PostStatus = PostStatus.Draft, CreateTimeUtc = occurrence, LastModifiedUtc = occurrence,
+                Id = Guid.NewGuid(),
+                Slug = slug,
+                Title = slug,
+                Author = "Author",
+                PostContent = $"Body {slug}",
+                ContentAbstract = "Abstract",
+                ContentType = "html",
+                ContentLanguageCode = "en-us",
+                PostStatus = PostStatus.Draft,
+                CreateTimeUtc = occurrence,
+                LastModifiedUtc = occurrence,
                 ScheduledPublishTimeUtc = scheduled ? occurrence.AddDays(1) : null
             };
             db.Post.Add(draft);

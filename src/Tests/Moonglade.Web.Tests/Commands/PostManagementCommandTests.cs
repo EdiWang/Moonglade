@@ -262,7 +262,9 @@ public class PostManagementCommandTests
         }
         var saved = new PostCommandResult
         {
-            Id = id, RouteLink = "2026/5/21/Settled-2", PostContent = "Persisted body",
+            Id = id,
+            RouteLink = "2026/5/21/Settled-2",
+            PostContent = "Persisted body",
             IsFirstPublication = scenario is "create" or "publish",
             PreviousModifiedUtc = scenario switch
             {

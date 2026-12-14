@@ -386,10 +386,16 @@ public partial class ActivityLogHttpTests
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var request = new PostEditRequest
         {
-            Title = "Past schedule", Slug = "past-schedule", Abstract = "Abstract",
-            EditorContent = "Content", ContentType = "html", LanguageCode = "en-us",
-            PostStatus = PostStatus.Draft, Action = PostSaveAction.Schedule,
-            ScheduledPublishLocalTime = new DateTime(2020, 1, 2, 12, 0, 0), ClientTimeZoneId = "UTC"
+            Title = "Past schedule",
+            Slug = "past-schedule",
+            Abstract = "Abstract",
+            EditorContent = "Content",
+            ContentType = "html",
+            LanguageCode = "en-us",
+            PostStatus = PostStatus.Draft,
+            Action = PostSaveAction.Schedule,
+            ScheduledPublishLocalTime = new DateTime(2020, 1, 2, 12, 0, 0),
+            ClientTimeZoneId = "UTC"
         };
         using var response = await client.PostAsJsonAsync("/api/post/createoredit", request, ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

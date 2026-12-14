@@ -410,7 +410,10 @@ public class PageCommandTests
         db.BlogPage.Add(page);
         db.BlogAccount.Add(new BlogAccountEntity
         {
-            Id = actor, DisplayName = "Editor", Email = "test@example.org", NormalizedEmail = "TEST@EXAMPLE.ORG"
+            Id = actor,
+            DisplayName = "Editor",
+            Email = "test@example.org",
+            NormalizedEmail = "TEST@EXAMPLE.ORG"
         });
         await db.SaveChangesAsync(ct);
 
