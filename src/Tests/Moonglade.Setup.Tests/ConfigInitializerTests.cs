@@ -268,6 +268,13 @@ public sealed class ConfigInitializerTests
 
         var commands = commandMediator.Commands.OfType<AddDefaultConfigurationCommand>().ToArray();
         Assert.Equal(typeof(BlogSettingsSnapshot).GetProperties().Length + 1 - (isNew ? 0 : 1), commands.Length);
+        Assert.Equal(isNew ? EditorChoice.Markdown : EditorChoice.Html, config.Capture().ContentSettings.DefaultEditor);
+        if (isNew)
+        {
+            var savedContent = Assert.Single(commands, command => command.CfgKey == nameof(ContentSettings));
+            Assert.Equal(config.Capture().ContentSettings.ToJson(), savedContent.DefaultJson);
+        }
+
         var manifestCommand = Assert.Single(commands, command => command.CfgKey == nameof(SystemManifestSettings));
         var savedManifest = SystemManifestSettings.ParseStored(manifestCommand.DefaultJson);
         Assert.Equal(DateTimeKind.Utc, savedManifest.InstallTimeUtc.Kind);

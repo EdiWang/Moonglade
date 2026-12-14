@@ -56,7 +56,7 @@ Runtime settings and caches are local to the application process. See [Deploymen
 
 ## Default Post Editor
 
-Choose HTML (default) or Markdown for new posts under **Settings > Content > Default editor**. Existing posts retain their content type. See [Writing Markdown posts](writing.md) for formatting examples.
+New installations start with Markdown and include a Markdown welcome post. Choose Markdown or HTML under **Settings > Content > Default editor**. The selection applies to new posts immediately. Existing posts retain their content type. Upgrades preserve the configured editor. Existing sites still fall back to HTML when the editor setting is missing or the content settings need repair. See [Writing Markdown posts](writing.md) for formatting examples.
 
 ## Authentication
 

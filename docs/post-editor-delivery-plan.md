@@ -2,11 +2,11 @@
 
 ## Resume here
 
-**Current state** — B1 implemented and verified on top of `ca004d24d`. Awaiting owner acceptance. No batch commit yet. B2–B13 pending.
+**Current state** — B1 accepted and committed. B2 implemented and verified on `d2dce819d`, awaiting owner acceptance. B3–B13 pending.
 
-**Next action** — Wait for the owner's B1 review. Address feedback and reverify if needed. After acceptance, update the tracker and commit only B1 locally. Stop until the owner starts B2.
+**Next action** — Wait for B2 acceptance. Address any feedback and reverify. After acceptance, update this tracker and commit only B2 locally. Wait for the owner to start B3.
 
-**Blockers** — None for B1. Resolve the decision gates below before the affected work.
+**Blockers** — None for B2. Resolve the B3 storage and validation decisions before implementation.
 
 This is the current source of truth for the Moonglade **post** editor at `/admin/post/edit/{id?}`. Independent pages use a separate editor. Keep this file in English. Replace stale status, evidence and decisions in place. Keep only the current contract, remaining questions, current results and next action. Exclude conversation transcripts, rejected options, discussion history, credentials and article bodies.
 
@@ -26,8 +26,8 @@ Use separate fields for implementation, verification, owner acceptance and commi
 
 | Batch | Deliverable | Work | Checks | Owner | Local commit | Evidence / blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| B1 | Schedule and update safety | Complete | Pass | Pending | — | [B1 checks](#b1-checks) |
-| B2 | New installation defaults | Pending | Unrun | Pending | — | — |
+| B1 | Schedule and update safety | Complete | Pass | Accepted | `827fb6cae` | [B1 checks](#b1-checks) |
+| B2 | New installation defaults | Complete | Pass | Pending | — | [B2 checks](#b2-checks) |
 | B3 | Incomplete server drafts | Pending | Unrun | Pending | — | — |
 | B4 | Reliable draft autosave | Pending | Unrun | Pending | — | — |
 | B5 | Writing workspace | Pending | Unrun | Pending | — | — |
@@ -47,6 +47,13 @@ Use separate fields for implementation, verification, owner acceptance and commi
 - Pass — isolated Production host, fresh PostgreSQL 18, Edge 1440 × 900, English owner, Asia/Taipei. Missing abstract and simulated HTTP 409 preserved options. Cancel, close and Escape restored saved choices. A past time blocked submission. Local 09:00 persisted as 01:00 UTC with feed inclusion off.
 - Pass — draft Ctrl+S saved directly. Scheduled Ctrl+S, Meta+S, update and update-and-preview required confirmation. Dismissal sent no request. Each confirmed action sent one write and preview opened the saved article. Immediate publication cleared scheduling. Published update warned about reader impact and stored the confirmed edit.
 - Limits — Meta+S simulated on Windows. SQL Server runtime, upgrade and full locale browser coverage unrun for this frontend batch. Scheduled preview writes until B6. Temporary host and database stopped. Local policy blocked removal of the temporary publish directory.
+
+### B2 checks
+
+- Target `d2dce819d` plus the B2 working tree changes to configuration initialization, seed data, startup tests, operations guide and tracker. No upgrade scripts or changes to existing posts.
+- Pass — `dotnet test --project` for Moonglade.Setup.Tests 85/85, Moonglade.Configuration.Tests 304/304 and Moonglade.Web.Tests 970/970. Includes missing, partial, invalid and explicit content settings across startup, persisted defaults and editor metadata. Web Release publish and `git diff --check` passed.
+- Pass — fresh PostgreSQL 18, isolated Production host, Edge 1440 × 900, English owner. New posts opened in Markdown. Welcome rendered headings, lists, inline code, links with nofollow and a quotation. Changing to HTML immediately affected new posts while Welcome reopened in Markdown. HTML persisted across restart. Switching back immediately opened new posts in Markdown and preserved a saved HTML draft. Database checks confirmed both content types.
+- Limits — legacy settings cases exercised in automated tests. Live SQL Server and previous-version upgrades remain for B10. Temporary host and database stopped. Local policy blocked recursive cleanup of the temporary publish directory.
 
 ### Evidence format
 
@@ -75,7 +82,7 @@ Cancel, close and Escape discard pending publication options. Validation and req
 
 ### B2 — New installation defaults
 
-Trace ContentSettings, initialization, metadata and editor startup. Apply Markdown to fresh installations. Keep the site setting effective on future new posts. Consult the [settings skill](../.agents/skills/moonglade-blog-settings/SKILL.md). Confirm legacy missing-field semantics with the owner before changing a shared fallback.
+Seed Markdown only on a fresh installation, including the welcome post body and its explicit Markdown content type. Keep the site setting effective on future new posts. Preserve explicit defaults and the HTML fallback for existing sites with an omitted field or a missing or invalid content group. Leave untyped legacy posts and their handling unchanged. Follow the [settings skill](../.agents/skills/moonglade-blog-settings/SKILL.md).
 
 **Verify** — Fresh site, existing explicit HTML and Markdown, partial legacy settings, restart and a settings change without restart. Open saved posts of each format under the opposite default. Check settings tests, metadata responses and rendered editor selection.
 
