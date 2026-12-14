@@ -10,24 +10,24 @@ namespace Moonglade.Email.Tests.Notifications;
 public partial class EmailNotificationEventHandlerTests
 {
     [Fact]
-    public async Task CommentNotification_UsesSuppliedCaptureAcrossPublication_AndDirectNextOperationRefreshes()
+    public async Task CommentNotification_UsesSnapshotSuppliedByEachOperation()
     {
         var config = CreateBlogConfig();
         var retained = config.Capture();
         var queue = new CapturingEmailNotificationQueue();
         var profiles = new ProfileReader();
-        var handler = new CommentNotificationEventHandler(queue, config, CreateAvailableStatus(), profiles);
+        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), profiles);
         config.Publish(retained with
         {
             NotificationSettings = retained.NotificationSettings with { EnableEmailSending = false }
         });
 
-        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content") { Snapshot = retained },
+        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content", retained),
             TestContext.Current.CancellationToken);
 
         Assert.Equal("admin@example.com", Assert.Single(queue.Notifications).DistributionList);
 
-        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content"),
+        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content", config.Capture()),
             TestContext.Current.CancellationToken);
 
         Assert.Single(queue.Notifications);
@@ -42,10 +42,10 @@ public partial class EmailNotificationEventHandlerTests
         var blogConfig = CreateBlogConfig();
         blogConfig.Publish(blogConfig.Capture() with { CommentSettings = blogConfig.Capture().CommentSettings with { EnableMarkdownLinks = enableLinks ?? false } });
         var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(queue, blogConfig, CreateAvailableStatus(), new ProfileReader());
+        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
         const string markdown = "[example](https://example.com)";
 
-        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", markdown),
+        await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", markdown, blogConfig.Capture()),
             TestContext.Current.CancellationToken);
 
         var payload = Deserialize<NewCommentPayload>(Assert.Single(queue.Notifications).MessageBody);
@@ -64,10 +64,10 @@ public partial class EmailNotificationEventHandlerTests
     public async Task CommentNotificationEventHandler_WhenEmailSendingEnabled_EnqueuesNewCommentNotification()
     {
         var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(queue, CreateBlogConfig(), CreateAvailableStatus(), new ProfileReader());
+        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
-            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "**Great** post"),
+            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "**Great** post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
         var notification = Assert.Single(queue.Notifications);
@@ -88,10 +88,10 @@ public partial class EmailNotificationEventHandlerTests
         var queue = new CapturingEmailNotificationQueue();
         var blogConfig = CreateBlogConfig();
         blogConfig.Publish(blogConfig.Capture() with { NotificationSettings = blogConfig.Capture().NotificationSettings with { EnableEmailSending = false } });
-        var handler = new CommentNotificationEventHandler(queue, blogConfig, CreateAvailableStatus(), new ProfileReader());
+        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
-            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post"),
+            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post", blogConfig.Capture()),
             TestContext.Current.CancellationToken);
 
         Assert.Empty(queue.Notifications);
@@ -101,13 +101,10 @@ public partial class EmailNotificationEventHandlerTests
     public async Task CommentNotificationEventHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
         var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(
-            queue,
-            CreateBlogConfig(),
-            CreateUnavailableStatus(), new ProfileReader());
+        var handler = new CommentNotificationEventHandler(queue, CreateUnavailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
-            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post"),
+            new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
         Assert.Empty(queue.Notifications);
@@ -117,7 +114,7 @@ public partial class EmailNotificationEventHandlerTests
     public async Task CommentReplyNotificationHandler_WhenEmailSendingEnabled_EnqueuesAdminReplyNotification()
     {
         var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentReplyNotificationHandler(queue, CreateBlogConfig(), CreateAvailableStatus());
+        var handler = new CommentReplyNotificationHandler(queue, CreateAvailableStatus());
 
         await handler.HandleAsync(
             new CommentReplyEvent(
@@ -125,7 +122,7 @@ public partial class EmailNotificationEventHandlerTests
                 "Original comment",
                 "Hello Post",
                 "<p>Thanks</p>",
-                "https://blog.example/post"),
+                "https://blog.example/post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
         var notification = Assert.Single(queue.Notifications);
@@ -144,10 +141,7 @@ public partial class EmailNotificationEventHandlerTests
     public async Task CommentReplyNotificationHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
         var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentReplyNotificationHandler(
-            queue,
-            CreateBlogConfig(),
-            CreateUnavailableStatus());
+        var handler = new CommentReplyNotificationHandler(queue, CreateUnavailableStatus());
 
         await handler.HandleAsync(
             new CommentReplyEvent(
@@ -155,7 +149,7 @@ public partial class EmailNotificationEventHandlerTests
                 "Original comment",
                 "Hello Post",
                 "<p>Thanks</p>",
-                "https://blog.example/post"),
+                "https://blog.example/post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
         Assert.Empty(queue.Notifications);

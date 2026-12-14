@@ -1,20 +1,14 @@
-﻿using Edi.WordFilter;
+using Edi.WordFilter;
 
 namespace Moonglade.Moderation;
 
-public class LocalWordFilter
+public class LocalWordFilter(string words)
 {
-    private readonly IMaskWordFilter _filter;
+    private readonly IMaskWordFilter _filter = new TrieTreeWordFilter(new StringWordSource(words ?? string.Empty));
 
-    public LocalWordFilter(string words)
-    {
-        var sw = new StringWordSource(words);
+    public string ModerateContent(string input) =>
+        string.IsNullOrWhiteSpace(input) ? input : _filter.FilterContent(input);
 
-        IMaskWordFilter filter = new TrieTreeWordFilter(sw);
-        _filter = filter;
-    }
-
-    public string ModerateContent(string input) => _filter.FilterContent(input);
-
-    public bool HasBadWord(params string[] input) => input?.Any(s => _filter.ContainsAnyWord(s)) == true;
+    public bool HasBadWord(params string[] input) =>
+        input?.Any(s => !string.IsNullOrWhiteSpace(s) && _filter.ContainsAnyWord(s)) == true;
 }

@@ -2,31 +2,17 @@ namespace Moonglade.Moderation;
 
 public interface IModeratorService
 {
-    string Mask(string input);
-    bool Detect(params string[] input);
-    string Mask(string input, string keywords);
+    (string Username, string Content) Mask(string username, string content, string keywords);
     bool Detect(string[] input, string keywords);
 }
 
-public class MoongladeModeratorService(IModerationKeywordProvider keywordProvider) : IModeratorService
+public class MoongladeModeratorService : IModeratorService
 {
-    public string Mask(string input) =>
-        string.IsNullOrWhiteSpace(input) ? input : CreateWordFilter().ModerateContent(input);
-
-    public string Mask(string input, string keywords) =>
-        string.IsNullOrWhiteSpace(input) ? input : new LocalWordFilter(keywords ?? string.Empty).ModerateContent(input);
-
-    public bool Detect(string[] input, string keywords)
+    public (string Username, string Content) Mask(string username, string content, string keywords)
     {
-        var validInputs = input?.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
-        return validInputs is { Length: > 0 } && new LocalWordFilter(keywords ?? string.Empty).HasBadWord(validInputs);
+        var filter = new LocalWordFilter(keywords);
+        return (filter.ModerateContent(username), filter.ModerateContent(content));
     }
 
-    public bool Detect(params string[] input)
-    {
-        var validInputs = input?.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
-        return validInputs is { Length: > 0 } && CreateWordFilter().HasBadWord(validInputs);
-    }
-
-    private LocalWordFilter CreateWordFilter() => new(keywordProvider.GetKeywords() ?? string.Empty);
+    public bool Detect(string[] input, string keywords) => new LocalWordFilter(keywords).HasBadWord(input);
 }

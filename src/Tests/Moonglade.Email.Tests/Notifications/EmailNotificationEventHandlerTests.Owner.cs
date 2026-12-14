@@ -23,8 +23,8 @@ public partial class EmailNotificationEventHandlerTests
         var queue = new PausedQueue();
         Task Send() => kind switch
         {
-            "comment" => new CommentNotificationEventHandler(queue, config, CreateAvailableStatus(), profiles)
-                .HandleAsync(new CommentEvent("Visitor", "visitor@example.test", "192.0.2.1", "Retained post", "**Body**"), ct),
+            "comment" => new CommentNotificationEventHandler(queue, CreateAvailableStatus(), profiles)
+                .HandleAsync(new CommentEvent("Visitor", "visitor@example.test", "192.0.2.1", "Retained post", "**Body**", config.Capture()), ct),
             "mention" => new MentionNotificationHandler(queue, config, CreateAvailableStatus(), profiles)
                 .HandleAsync(new MentionEvent("Retained post", "source.example.test", "192.0.2.1", "https://source.example.test/post", "Source"), ct),
             _ => new TestNotificationHandler(queue, config, CreateAvailableStatus(), profiles).HandleAsync(new TestEmailEvent(), ct)
@@ -63,16 +63,16 @@ public partial class EmailNotificationEventHandlerTests
         var config = CreateBlogConfig();
         var status = CreateAvailableStatus();
 
-        await new CommentNotificationEventHandler(queue, config, status, profiles)
-            .HandleAsync(new CommentEvent("Visitor", "visitor@example.test", "192.0.2.1", "Post", "Body"), ct);
+        await new CommentNotificationEventHandler(queue, status, profiles)
+            .HandleAsync(new CommentEvent("Visitor", "visitor@example.test", "192.0.2.1", "Post", "Body", config.Capture()), ct);
         await new MentionNotificationHandler(queue, config, status, profiles)
             .HandleAsync(new MentionEvent("Post", "source.example.test", "192.0.2.1", "https://source.example.test/post", "Source"), ct);
         await new TestNotificationHandler(queue, config, status, profiles).HandleAsync(new TestEmailEvent(), ct);
         Assert.Empty(queue.Notifications);
         Assert.Equal(3, profiles.Reads);
 
-        await new CommentReplyNotificationHandler(queue, config, status).HandleAsync(
-            new CommentReplyEvent("visitor@example.test", "Original body", "Post", "<p>Reply</p>", "https://blog.example.test/post"), ct);
+        await new CommentReplyNotificationHandler(queue, status).HandleAsync(
+            new CommentReplyEvent("visitor@example.test", "Original body", "Post", "<p>Reply</p>", "https://blog.example.test/post", config.Capture()), ct);
 
         var reply = Assert.Single(queue.Notifications);
         Assert.Equal(MessageTypes.AdminReplyNotification, reply.MessageType);
@@ -106,12 +106,12 @@ public partial class EmailNotificationEventHandlerTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var queue = new DbEmailNotificationQueue(db, Mock.Of<ILogger<DbEmailNotificationQueue>>());
         var profiles = new ProfileReader();
-        var handler = new CommentNotificationEventHandler(queue, CreateBlogConfig(), CreateAvailableStatus(), profiles);
-        await handler.HandleAsync(new CommentEvent("First visitor", "first@example.test", "192.0.2.1", "First post", "First body"), ct);
+        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), profiles);
+        await handler.HandleAsync(new CommentEvent("First visitor", "first@example.test", "192.0.2.1", "First post", "First body", CreateBlogConfig().Capture()), ct);
         var first = await db.EmailOutboxMessage.AsNoTracking().SingleAsync(ct);
 
         profiles.Owner = profiles.Owner! with { Email = "changed@example.test" };
-        await handler.HandleAsync(new CommentEvent("Second visitor", "second@example.test", "192.0.2.2", "Second post", "Second body"), ct);
+        await handler.HandleAsync(new CommentEvent("Second visitor", "second@example.test", "192.0.2.2", "Second post", "Second body", CreateBlogConfig().Capture()), ct);
         db.ChangeTracker.Clear();
 
         var retained = await db.EmailOutboxMessage.AsNoTracking().SingleAsync(message => message.Id == first.Id, ct);

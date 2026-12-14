@@ -13,21 +13,17 @@ public record CommentEvent(
     string Email,
     string IPAddress,
     string PostTitle,
-    string CommentContent) : IEvent
-{
-    [JsonIgnore]
-    public BlogSettingsSnapshot Snapshot { get; init; }
-}
+    string CommentContent,
+    [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : IEvent;
 
 public class CommentNotificationEventHandler(
     IEmailNotificationQueue queue,
-    IBlogConfig blogConfig,
     EmailCapabilityStatus capabilityStatus,
     IOwnerProfileReader ownerProfiles) : IEventHandler<CommentEvent>
 {
     public async Task HandleAsync(CommentEvent notification, CancellationToken ct)
     {
-        var settings = notification.Snapshot ?? blogConfig.Capture();
+        var settings = notification.Snapshot;
         if (!capabilityStatus.IsAvailable || !settings.NotificationSettings.EnableEmailSending)
         {
             return;

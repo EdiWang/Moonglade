@@ -68,7 +68,7 @@ Use the [database guide](../database/README.md) for paired manual scripts, order
 
 ## Comments and Moderation
 
-- Apply host rate limiting and honeypot checks before `CreateCommentCommand`. Keep `formRenderedUtc` in the success response for older clients. Feature rules use captured settings and delegate keyword moderation to `Moonglade.Moderation`.
+- Apply host rate limiting and honeypot checks before `CreateCommentCommand`. Keep `formRenderedUtc` in the success response for older clients. Comment and reply commands and their notification events require the same settings snapshot captured by Web. Pass its keywords to `Moonglade.Moderation` and use one filter for both username and content.
 - Share the comment Markdown policy across public views, admin views, and email. Preserve URL validation and encoding. Use `TrustedHtml` only for rendered comment or reply bodies.
 - Commit explicit approval changes and their activity entries together. Use the generated activity ID to verify uncertain commits so a concurrent request's approval state cannot be mistaken for the current transaction's work.
 - Serialize approval and reply creation by holding the approved parent row through the reply transaction on both providers. The reply endpoint's optional `replyId` identifies one exact submission for safe retries. Only the first successful write dispatches activity and eligible email after commit. [Reply contract](comment-inbox-delivery-plan.md#implementation-boundaries)
