@@ -3011,4 +3011,5 @@
   <data name="Update published post" xml:space="preserve"><value>Mettre à jour l’article publié</value></data>
   <data name="Update and preview" xml:space="preserve"><value>Mettre à jour et prévisualiser</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Les lecteurs verront immédiatement ces modifications.</value></data>
+  <data name="About {0} min read" xml:space="preserve"><value>Environ {0} min de lecture</value></data>
 </root>

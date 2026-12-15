@@ -2,6 +2,10 @@
 
 Choose Markdown in the post editor. Preview the post before publishing. See [Default post editor](operations.md#default-post-editor) to change the default for new posts.
 
+Use the top bar to return to the list, save, preview or publish. **More actions** contains navigation and account links, plus **Unpublish** for published posts. Enter the abstract at the top of the right sidebar. The bottom bar shows the source format, an estimated word count, reading time and the auto-save switch for ordinary drafts.
+
+The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
+
 ## Markdown post formatting
 
 Use `~~outdated text~~` for strikethrough. Comments display the tildes literally.

@@ -1,3 +1,98 @@
-﻿.post-content-textarea {
+﻿.editor-toolbar {
+    min-height: 56px;
+    flex-shrink: 0;
+}
+
+.editor-actions {
+    display: flex;
+    gap: .5rem;
+}
+
+.editor-actions .btn {
+    min-width: 5rem;
+}
+
+[data-bs-theme="dark"] .editor-toolbar .btn-accent {
+    --bs-btn-bg: var(--accent-color1);
+    --bs-btn-border-color: var(--accent-color1);
+    --bs-btn-hover-bg: var(--accent-color2);
+}
+
+[data-bs-theme="dark"] .editor-toolbar .btn-outline-secondary {
+    --bs-btn-color: var(--bs-body-color);
+}
+
+.editor-toolbar .btn:focus-visible {
+    outline: 2px solid var(--bs-link-color);
+    outline-offset: 2px;
+}
+
+.post-editor-container {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    flex: 1;
     min-height: 0;
+}
+
+.post-editor-container ::deep .post-editor-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 400px);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.post-editor-main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0 1.25rem 1rem;
+}
+
+.editor-title {
+    width: 100%;
+    min-width: 0;
+    padding: 1rem .375rem;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--bs-body-color);
+    background: transparent;
+    border: 0;
+}
+
+.editor-title::placeholder {
+    color: var(--bs-secondary-color);
+}
+
+.editor-title:focus {
+    outline: none;
+    box-shadow: inset 0 -2px var(--bs-primary);
+}
+
+.post-editor-html-wrapper,
+.post-editor-md-wrapper,
+#html-content-editor,
+#markdown-content-editor {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+}
+
+.post-editor-html-wrapper ::deep .ProseMirror {
+    white-space: pre-wrap;
+}
+
+.post-content-textarea {
+    min-height: 0;
+}
+
+.post-editor-sidebar {
+    overflow-y: auto;
+}
+
+#post-abstract {
+    height: 8rem;
+}
+
+.editor-status {
+    min-height: 36px;
+    font-variant-numeric: tabular-nums;
 }

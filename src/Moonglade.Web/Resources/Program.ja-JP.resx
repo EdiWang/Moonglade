@@ -2962,4 +2962,5 @@
   <data name="Update published post" xml:space="preserve"><value>公開済みの投稿を更新</value></data>
   <data name="Update and preview" xml:space="preserve"><value>更新してプレビュー</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>変更はすぐに読者に表示されます。</value></data>
+  <data name="About {0} min read" xml:space="preserve"><value>読了時間 約 {0} 分</value></data>
 </root>

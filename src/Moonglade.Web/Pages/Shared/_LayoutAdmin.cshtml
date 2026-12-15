@@ -47,78 +47,72 @@
 </head>
 
 <body class="admin-body bg-gray-1">
-    <nav class="admin-navbar navbar navbar-expand navbar-moonglade @(hasAdminNavigation ? "admin-navbar-has-navigation" : null)" data-bs-theme="dark">
-        <a class="navbar-brand font-sairas" asp-page="@(isOwner ? "/Admin/Dashboard" : "/Admin/Post")" title="@snapshot.GeneralSettings.SiteTitle">
-            @snapshot.GeneralSettings.SiteTitle
-        </a>
-        @if (hasAdminNavigation)
-        {
-            @await RenderSectionAsync("adminnavigation")
-        }
-        <div class="navbar-collapse">
-            @if (!string.IsNullOrEmpty(adminBackUrl))
+    @if (!IsSectionDefined("editorToolbar"))
+    {
+        <nav class="admin-navbar navbar navbar-expand navbar-moonglade @(hasAdminNavigation ? "admin-navbar-has-navigation" : null)" data-bs-theme="dark">
+            <a class="navbar-brand font-sairas" asp-page="@(isOwner ? "/Admin/Dashboard" : "/Admin/Post")" title="@snapshot.GeneralSettings.SiteTitle">
+                @snapshot.GeneralSettings.SiteTitle
+            </a>
+            @if (hasAdminNavigation)
             {
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="btn-nav-back btn btn-sm btn-outline-light my-1 me-2" href="@adminBackUrl" title="Back">
-                            <i class="bi-arrow-left me-1"></i>
-                            @SharedLocalizer["Back"]
-                        </a>
-                    </li>
-                </ul>
+                @await RenderSectionAsync("adminnavigation")
             }
-
-            <ul class="navbar-nav align-items-center @(string.IsNullOrEmpty(adminBackUrl) ? "ms-auto" : "")">
-                @await RenderSectionAsync("navbarActions", false)
-                @if (isOwner)
+            <div class="navbar-collapse">
+                @if (!string.IsNullOrEmpty(adminBackUrl))
                 {
-                    <li class="nav-item">
-                        <a class="nav-link" asp-page="/Admin/About" title="about link">
-                            <i class="bi-info-circle"></i>
-                        </a>
-                    </li>
-                }
-                <li class="nav-item">
-                    <a class="nav-link" asp-page="/Index" target="_blank" title="home page link">
-                        <i class="bi-house"></i>
-                    </a>
-                </li>
-                <li class="nav-item dropdown me-0">
-                    <button class="nav-link dropdown-toggle admin-user-toggle d-flex align-items-center" type="button"
-                            id="admin-user-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="admin-user-menu">
-                        @if (isOwner)
-                        {
-                            <img src="@Url.Action("Avatar", "OwnerAvatar")" alt="" class="rounded-circle admin-nav-head-pic me-1 flex-shrink-0" />
-                        }
-                        else
-                        {
-                            <i class="bi-person-circle me-1" aria-hidden="true"></i>
-                        }
-                        <span class="admin-user-name">
-                            <userinfo user="User" user-info-display="@UserInfoDisplay.PreferName"></userinfo>
-                        </span>
-                        <span class="visually-hidden">@SharedLocalizer["Account"]</span>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end" id="admin-user-menu" aria-labelledby="admin-user-toggle">
-                        <li class="dropdown-header"><userinfo user="User" user-info-display="@UserInfoDisplay.PreferName"></userinfo></li>
-                        <li>
-                            <a class="dropdown-item" asp-page="@(isOwner ? "/Admin/LocalAccount" : "/Admin/CollaboratorPassword")">
-                                <i class="bi-person-gear me-2" aria-hidden="true"></i>@SharedLocalizer[isOwner ? "Account Settings" : "Change Password"]
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item" asp-controller="Auth" asp-action="SignOut">
-                                <i class="bi-box-arrow-right me-2" aria-hidden="true"></i>@SharedLocalizer["Sign Out"]
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <a class="btn-nav-back btn btn-sm btn-outline-light my-1 me-2" href="@adminBackUrl" title="Back">
+                                <i class="bi-arrow-left me-1"></i>
+                                @SharedLocalizer["Back"]
                             </a>
                         </li>
                     </ul>
-                </li>
-            </ul>
-        </div>
-    </nav>
+                }
+
+                <ul class="navbar-nav align-items-center @(string.IsNullOrEmpty(adminBackUrl) ? "ms-auto" : "")">
+                    @await RenderSectionAsync("navbarActions", false)
+                    @if (isOwner)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" asp-page="/Admin/About" title="about link">
+                                <i class="bi-info-circle"></i>
+                            </a>
+                        </li>
+                    }
+                    <li class="nav-item">
+                        <a class="nav-link" asp-page="/Index" target="_blank" title="home page link">
+                            <i class="bi-house"></i>
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown me-0">
+                        <button class="nav-link dropdown-toggle admin-user-toggle d-flex align-items-center" type="button"
+                                id="admin-user-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="admin-user-menu">
+                            @if (isOwner)
+                            {
+                                <img src="@Url.Action("Avatar", "OwnerAvatar")" alt="" class="rounded-circle admin-nav-head-pic me-1 flex-shrink-0" />
+                            }
+                            else
+                            {
+                                <i class="bi-person-circle me-1" aria-hidden="true"></i>
+                            }
+                            <span class="admin-user-name">
+                                <userinfo user="User" user-info-display="@UserInfoDisplay.PreferName"></userinfo>
+                            </span>
+                            <span class="visually-hidden">@SharedLocalizer["Account"]</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end" id="admin-user-menu" aria-labelledby="admin-user-toggle">
+                            <partial name="_AdminAccountItems" model="isOwner" />
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    }
     @if (hideAdminSidebar)
     {
         <div class="admin-editor-wrapper" x-data="@ViewBag.XData">
+            @await RenderSectionAsync("editorToolbar", false)
             @RenderBody()
         </div>
     }

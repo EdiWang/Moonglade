@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
+import { estimateWordCount } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.stats.mjs';
 import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
 import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
 
@@ -147,4 +148,19 @@ test('save shortcuts respect open dialogs, composition and held keys', t => {
     dialogOpen = true;
     press({ ctrlKey: true });
     assert.deepEqual(calls, ['save', 'save']);
+});
+
+test('editor estimates mixed-language prose without counting Markdown destinations or code', () => {
+    const content = [
+        '## 中文 かな Hello world',
+        "Don't [count this](https://example.org) ![alt](photo.png) `inline code`",
+        '~~~js', 'let x = 1;', '~~~', '```', 'unfinished code'
+    ].join('\n');
+    assert.equal(estimateWordCount(content, 'markdown'), 9);
+});
+
+test('editor counts HTML prose without scripts, markup, or code', () => {
+    const content = '<p>hel<b>lo</b>&nbsp;world</p><pre>skip this</pre><script>skip()</script><p>你好</p>';
+    assert.equal(estimateWordCount(content, 'html'), 4);
+    assert.equal(estimateWordCount('', 'html'), 0);
 });

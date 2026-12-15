@@ -2962,4 +2962,5 @@
   <data name="Update published post" xml:space="preserve"><value>Veröffentlichten Beitrag aktualisieren</value></data>
   <data name="Update and preview" xml:space="preserve"><value>Aktualisieren und Vorschau anzeigen</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Diese Änderungen sind für Leser sofort sichtbar.</value></data>
+  <data name="About {0} min read" xml:space="preserve"><value>Ca. {0} Min. Lesezeit</value></data>
 </root>

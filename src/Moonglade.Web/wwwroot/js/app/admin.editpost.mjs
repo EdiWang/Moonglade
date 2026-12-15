@@ -1,3 +1,4 @@
+import { estimateWordCount } from './admin.editpost.stats.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
@@ -17,6 +18,7 @@ Alpine.data('postEditor', () => ({
     postId: null,
     isLoading: true,
     isSaving: false,
+    wordCount: 0,
     categories: [],
     languages: [],
     autoSaveTimerId: null,
@@ -80,8 +82,23 @@ Alpine.data('postEditor', () => ({
             this.setupDirtyFormWarning();
             this.updateSavedSnapshot();
             this.setupAutoSave();
+            this.setupWordCount();
             keepAlive();
         });
+    },
+
+    setupWordCount() {
+        const refresh = () => {
+            this.wordCount = estimateWordCount(this.formData.editorContent, this.formData.contentType);
+        };
+        refresh();
+        let timer;
+        const schedule = () => {
+            clearTimeout(timer);
+            timer = setTimeout(refresh, 300);
+        };
+        this.$watch('formData.editorContent', schedule);
+        this.$watch('formData.contentType', schedule);
     },
 
     async loadMeta() {
