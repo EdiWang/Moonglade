@@ -1,136 +1,100 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { formatUtcTime, getLocalizedString, parseUtcDate } from './utils.module.mjs';
+import { getLocalizedString, formatDateString, parseUtcDate } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
-import { showDeleteConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
+import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 
 Alpine.data('recycleBinManager', () => ({
-    posts: [],
     pages: [],
-    mode: 'posts',
+    version: '',
     isLoading: true,
+    loadFailed: false,
 
     async init() {
-        this.mode = document.getElementById('localizedStrings')?.dataset.mode ?? 'posts';
-        await this.loadPosts();
+        await this.loadPages();
     },
 
-    async loadPosts() {
+    async loadPages() {
         this.isLoading = true;
+        this.loadFailed = false;
         try {
-            const data = await fetch2('/api/post/list/recyclebin', 'GET');
-            this.posts = data.posts ?? [];
+            const response = await fetch2('/api/post/list/recyclebin', 'GET', null, { rawResponse: true });
+            const data = await response.json();
+            this.version = response.headers.get('X-Page-Recycle-Bin-Version');
             this.pages = data.pages ?? [];
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         } finally {
             this.isLoading = false;
-            this.$nextTick(() => formatUtcTime());
         }
     },
 
-    confirmDelete(postId, postTitle) {
-        const template = getLocalizedString('confirmDelete');
-        const message = template.replace('{0}', escapeHtml(postTitle));
-        showDeleteConfirmModal(`<p>${message}</p>`, async () => {
-            try {
-                await fetch2(`/api/post/${postId}/destroy`, 'DELETE');
-                this.posts = this.posts.filter(p => p.id !== postId);
-                success(getLocalizedString('postDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
-            }
+    confirmRemoval(action, body, onConfirm) {
+        showConfirmModal({
+            title: getLocalizedString(action),
+            body,
+            confirmText: getLocalizedString(action),
+            confirmIcon: 'bi-trash',
+            confirmClass: 'btn-outline-danger',
+            onConfirm
         });
     },
 
-    async restorePost(postId) {
-        try {
-            await fetch2(`/api/post/${postId}/restore`, 'POST');
-            this.posts = this.posts.filter(p => p.id !== postId);
-            success(getLocalizedString('postRestored'));
-        } catch (err) {
-            error(err);
-        }
-    },
-
-    confirmDeletePage(pageId, pageTitle) {
-        const template = getLocalizedString('confirmDelete');
-        const message = template.replace('{0}', escapeHtml(pageTitle));
-        showDeleteConfirmModal(`<p>${message}</p>`, async () => {
+    confirmDeletePage(page) {
+        const pageId = page.id;
+        const message = `<p><strong>${escapeHtml(page.title)}</strong><br>/page/${escapeHtml(page.slug)}</p>${escapeHtml(getLocalizedString('confirmDelete'))}`;
+        this.confirmRemoval('delete', message, async () => {
             try {
-                await fetch2(`/api/post/page/${pageId}/destroy`, 'DELETE');
-                this.pages = this.pages.filter(p => p.id !== pageId);
+                await fetch2(`/api/post/page/${pageId}/destroy?deletedAt=${encodeURIComponent(page.deletedAtUtc ?? '')}`, 'DELETE');
                 success(getLocalizedString('pageDeleted'));
             } catch (err) {
                 error(err);
             } finally {
                 hideConfirmModal();
+                await this.loadPages();
             }
         });
     },
 
-    async restorePage(pageId) {
+    async restorePage(page, asUnpublished = false) {
+        const params = new URLSearchParams({ deletedAt: page.deletedAtUtc ?? '', asUnpublished });
         try {
-            await fetch2(`/api/post/page/${pageId}/restore`, 'POST');
-            this.pages = this.pages.filter(p => p.id !== pageId);
+            await fetch2(`/api/post/page/${page.id}/restore?${params}`, 'POST');
             success(getLocalizedString('pageRestored'));
         } catch (err) {
             error(err);
+        } finally {
+            await this.loadPages();
         }
     },
 
     confirmEmptyRecycleBin() {
-        showDeleteConfirmModal('<p>Are you sure you want to empty the recycle bin? This action cannot be undone.</p>', async () => {
+        const version = this.version;
+        if (!version) return;
+        this.confirmRemoval('empty', escapeHtml(getLocalizedString('confirmEmpty')), async () => {
             try {
-                if (this.mode === 'pages') {
-                    await fetch2('/api/post/page/recyclebin', 'DELETE');
-                    this.pages = [];
-                } else {
-                    await fetch2('/api/post/recyclebin', 'DELETE');
-                    this.posts = [];
-                }
+                await fetch2(`/api/post/page/recyclebin?version=${version}`, 'DELETE');
                 success(getLocalizedString('cleared'));
             } catch (err) {
                 error(err);
             } finally {
                 hideConfirmModal();
+                await this.loadPages();
             }
         });
     },
 
-    get hasPosts() {
-        return this.posts.length > 0;
-    },
-
     get hasPages() {
-        return this.pages.length > 0;
+        return !this.isLoading && !this.loadFailed && this.pages.length > 0;
     },
 
-    get hasItems() {
-        return this.mode === 'pages' ? this.hasPages : this.hasPosts;
-    },
-
-    get showPosts() {
-        return this.mode !== 'pages' && this.hasPosts;
-    },
-
-    get showPages() {
-        return this.mode === 'pages' && this.hasPages;
-    },
-
-    get sortedPosts() {
-        return [...this.posts].sort((a, b) => 
-            (parseUtcDate(b.createTimeUtc)?.getTime() ?? 0) -
-            (parseUtcDate(a.createTimeUtc)?.getTime() ?? 0)
-        );
-    },
+    formatDateString,
 
     get sortedPages() {
         return [...this.pages].sort((a, b) =>
-            (parseUtcDate(b.createTimeUtc)?.getTime() ?? 0) -
-            (parseUtcDate(a.createTimeUtc)?.getTime() ?? 0)
+            (parseUtcDate(b.deletedAtUtc)?.getTime() ?? 0) -
+            (parseUtcDate(a.deletedAtUtc)?.getTime() ?? 0)
         );
     }
 }));

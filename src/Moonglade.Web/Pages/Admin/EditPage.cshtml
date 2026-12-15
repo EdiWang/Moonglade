@@ -1,174 +1,144 @@
 ﻿@page "/admin/page/edit/{id:guid?}"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
 @using Microsoft.AspNetCore.Mvc.TagHelpers
+@using Moonglade.Data.Entities
+@using Moonglade.Features.Page
 @{
     ViewBag.Title = SharedLocalizer["Edit Page"];
     ViewBag.XData = "pageEditor";
     ViewBag.HideAdminSidebar = true;
-    ViewBag.AdminBackUrl = "/admin/page";
+    ViewBag.AdminBackUrl = "/admin/page" + Request.QueryString;
 }
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.editpage.mjs"></script>
+    <script type="module" src="~/js/app/admin.editpage.mjs" asp-append-version="true"></script>
 }
 
 @section head {
     <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
-<div id="localizedStrings" style="display:none"
-     data-page-saved="@SharedLocalizer["Page saved successfully."]">
+<div id="localizedStrings" hidden
+     data-page-saved="@SharedLocalizer["Page saved successfully."]"
+     data-preview-error="@SharedLocalizer["Could not load preview."]"
+     data-confirm-unpublish="@SharedLocalizer["Unpublish this page and save your changes as a draft?"]">
 </div>
-
-@section navbarActions {
-    <li class="nav-item">
-        <button type="button" class="btn btn-sm btn-outline-light my-1 me-2"
-                data-bs-toggle="offcanvas" data-bs-target="#pageSettingsCanvas"
-                aria-controls="pageSettingsCanvas">
-            <i class="bi-sliders me-1"></i>
-            @SharedLocalizer["Page Properties"]
-        </button>
-    </li>
-}
 
 @Html.AntiForgeryToken()
 
-<div x-show="isLoading" class="text-muted p-3" :class="{ 'd-flex align-items-center': isLoading }">
-    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-    <span>@SharedLocalizer["Loading page data..."]</span>
+<div x-show="isLoading" class="text-muted p-3" role="status">
+    <span class="spinner-border spinner-border-sm me-2"></span>
+    @SharedLocalizer["Loading page data..."]
+</div>
+<div x-show="loadFailed" x-cloak class="alert alert-danger" role="alert">
+    @SharedLocalizer["Page could not be loaded. Reload to try again."]
 </div>
 
-<div x-show="!isLoading" x-cloak class="page-editor-container d-flex flex-column">
-    <form id="page-edit-form" x-on:submit.prevent="handleSubmit" class="d-flex flex-column flex-grow-1">
-        <div class="page-editor-header px-3 pt-2">
-            <input type="text"
-                   x-model="formData.title"
-                   class="form-control form-control-lg mb-1"
-                   placeholder="@SharedLocalizer["Title"]"
-                   required />
+<div x-show="!isLoading && !loadFailed" x-cloak class="page-editor-container">
+    <form id="page-edit-form" x-ref="editorForm" data-page-id="@ViewContext.RouteData.Values["id"]"
+          x-on:submit.prevent="save(isPublished)" class="page-editor-form h-100 px-3 py-2">
+        <div class="d-flex align-items-end gap-3">
+            <div class="flex-fill">
+                <label for="pageTitle" class="form-label small mb-1">@SharedLocalizer["Title"]</label>
+                <input id="pageTitle" type="text" class="form-control" x-model="formData.title"
+                       maxlength="@PageEntity.TitleMaxLength" pattern=".*\S.*" required />
+            </div>
+            <div class="flex-fill">
+                <label for="pageSlug" class="form-label small mb-1">@SharedLocalizer["Slug"]</label>
+                <div class="input-group">
+                    <span class="input-group-text">/page/</span>
+                    <input id="pageSlug" type="text" class="form-control" x-model="formData.slug"
+                           maxlength="@PageEntity.SlugMaxLength" pattern="@EditPageRequest.SlugPattern" required spellcheck="false"
+                           title="@SharedLocalizer["Use lowercase letters, numbers and hyphens. Start with a letter or number."]" />
+                </div>
+            </div>
+            <div class="form-check form-switch mb-2">
+                <input type="checkbox" class="form-check-input" id="hideSidebar" x-model="formData.hideSidebar" />
+                <label for="hideSidebar" class="form-check-label">@SharedLocalizer["Hide Sidebar"]</label>
+            </div>
+        </div>
+        <div class="input-group input-group-sm">
+            <label for="metaDescription" class="input-group-text">@SharedLocalizer["Meta Description"]</label>
+            <textarea id="metaDescription" class="form-control" rows="2" maxlength="@PageEntity.DescriptionMaxLength" required
+                      x-model="formData.metaDescription" data-required="@SharedLocalizer["This field is required."]"
+                      x-effect="$el.setCustomValidity(formData.metaDescription.trim() ? '' : $el.dataset.required)"></textarea>
+        </div>
 
-            <div class="input-group input-group-sm">
-                <label class="input-group-text">
-                    <i class="bi-link-45deg"></i>
-                </label>
-                <input type="text"
-                       x-model="formData.slug"
-                       class="form-control form-control-sm"
-                       placeholder="@SharedLocalizer["Slug"]"
-                       required />
+        <div class="page-workspace">
+            <div class="editor-pane">
+                <div class="nav nav-tabs" role="tablist">
+                    <button type="button" class="nav-link active" id="html-tab" data-bs-toggle="tab"
+                            data-bs-target="#rawhtmlcontent-editor-box" role="tab" aria-controls="rawhtmlcontent-editor-box"
+                            aria-selected="true">@SharedLocalizer["HTML"]</button>
+                    <button type="button" class="nav-link" id="csscontent-tab" data-bs-toggle="tab"
+                            data-bs-target="#csscontent-editor-box" role="tab" aria-controls="csscontent-editor-box"
+                            aria-selected="false">@SharedLocalizer["CSS"]</button>
+                </div>
+                <div class="tab-content">
+                    <div class="tab-pane active h-100" id="rawhtmlcontent-editor-box" role="tabpanel" aria-labelledby="html-tab">
+                        <div id="RawHtmlContentEditor" class="h-100"></div>
+                    </div>
+                    <div class="tab-pane h-100" id="csscontent-editor-box" role="tabpanel" aria-labelledby="csscontent-tab">
+                        <div id="CssContentEditor" class="h-100"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="editor-pane">
+                <div class="d-flex align-items-center justify-content-between gap-2 border-bottom pb-2">
+                    <span class="fw-semibold">@SharedLocalizer["Live preview"]</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="@SharedLocalizer["Preview layout"]">
+                        <button type="button" class="btn btn-outline-secondary" :class="{ active: !mobile }"
+                                :aria-pressed="!mobile" x-on:click="mobile = false">
+                            <i class="bi-display me-1"></i>@SharedLocalizer["Desktop"]
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" :class="{ active: mobile }"
+                                :aria-pressed="mobile" x-on:click="mobile = true">
+                            <i class="bi-phone me-1"></i>@SharedLocalizer["Mobile"]
+                        </button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-accent" id="btn-preview"
+                            :disabled="previewing" x-on:click="previewSite">
+                        <i class="bi-eye me-1"></i>
+                        <span x-show="!previewing">@SharedLocalizer["Site preview"]</span>
+                        <span x-show="previewing">@SharedLocalizer["Updating preview..."]</span>
+                    </button>
+                </div>
+                <div class="preview-stage bg-body-tertiary border" x-data="pageViewport">
+                    <iframe id="preview-frame" :srcdoc="previewHtml" sandbox="" title="@SharedLocalizer["Live preview"]"
+                            :style="frameStyle"></iframe>
+                </div>
             </div>
         </div>
 
-        <div class="page-editor-tabs px-3 pt-2">
-            <ul class="nav nav-tabs mb-0" id="editor-box-tabs" role="tablist">
-                <li class="nav-item">
-                    <a class="nav-link active"
-                       id="profile-tab"
-                       data-bs-toggle="tab"
-                       href="#rawhtmlcontent-editor-box"
-                       role="tab"
-                       aria-controls="html"
-                       aria-selected="true">@SharedLocalizer["HTML"]</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"
-                       id="csscontent-tab"
-                       data-bs-toggle="tab"
-                       href="#csscontent-editor-box"
-                       role="tab"
-                       aria-controls="css"
-                       aria-selected="false">@SharedLocalizer["CSS"]</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"
-                       id="preview-tab"
-                       data-bs-toggle="tab"
-                       href="#preview-box"
-                       role="tab"
-                       aria-controls="preview"
-                       aria-selected="false">@SharedLocalizer["Preview"]</a>
-                </li>
-            </ul>
-        </div>
-
-        <div class="tab-content flex-grow-1 px-3">
-            <div class="tab-pane active h-100"
-                 id="rawhtmlcontent-editor-box"
-                 role="tabpanel"
-                 aria-labelledby="html-tab">
-                <div id="RawHtmlContentEditor" class="page-code-editor"></div>
-                <textarea x-model="formData.rawHtmlContent"
-                          class="page-rawhtmlcontent-textarea d-none"></textarea>
+        <div class="d-flex align-items-center gap-2 border-top pt-2">
+            <div class="d-flex align-items-center gap-2 me-auto" role="status">
+                <span class="badge text-bg-secondary" x-show="!isPublished">@SharedLocalizer["Draft"]</span>
+                <span class="badge text-bg-success" x-show="isPublished">@SharedLocalizer["Live"]</span>
+                <span class="small" x-show="isPublished">@SharedLocalizer["Saving updates the public page immediately."]</span>
+                <span class="small text-warning-emphasis" x-show="dirty && !isSaving">@SharedLocalizer["Unsaved changes"]</span>
+                <span class="small" x-show="isSaving">@SharedLocalizer["Saving..."]</span>
             </div>
-            <div class="tab-pane h-100"
-                 id="csscontent-editor-box"
-                 role="tabpanel"
-                 aria-labelledby="css-tab">
-                <div id="CssContentEditor" class="page-code-editor"></div>
-                <textarea x-model="formData.cssContent"
-                          class="page-csscontent-textarea d-none"></textarea>
-            </div>
-            <div class="tab-pane h-100"
-                 id="preview-box"
-                 role="tabpanel"
-                 aria-labelledby="preview-tab">
-                <iframe id="preview-frame" class="w-100 h-100 border-0 bg-white"></iframe>
-            </div>
-        </div>
-
-        <div class="page-editor-footer px-3 py-2 border-top bg-gray-1">
-            <button type="submit"
-                    class="btn btn-outline-accent"
-                    id="btn-submit"
-                    x-bind:disabled="isSaving"
-                    x-on:click="isPreview = false">
-                <span x-show="!isSaving">@SharedLocalizer["Save"]</span>
-                <span x-show="isSaving">@SharedLocalizer["Saving..."]</span>
+            <button type="submit" id="btn-submit" class="btn" aria-keyshortcuts="Control+S Meta+S"
+                    :class="isPublished ? 'btn-accent' : 'btn-outline-accent'" :disabled="isSaving">
+                <span x-show="!isPublished">@SharedLocalizer["Save draft"]</span>
+                <span x-show="isPublished">@SharedLocalizer["Update live page"]</span>
+                <kbd class="ms-1">Ctrl+S</kbd>
             </button>
-            <button type="submit"
-                    class="btn btn-outline-success"
-                    id="btn-preview"
-                    x-show="!formData.isPublished"
-                    x-bind:disabled="isSaving"
-                    x-on:click="isPreview = true">
-                @SharedLocalizer["Preview"]
-            </button>
+            <button type="button" class="btn btn-success" x-show="!isPublished" :disabled="isSaving"
+                    x-on:click="save(true)">@SharedLocalizer["Publish"]</button>
+            <button type="button" class="btn btn-outline-danger" x-show="isPublished" :disabled="isSaving"
+                    x-on:click="save(false)">@SharedLocalizer["Unpublish"]</button>
         </div>
     </form>
 </div>
 
-<div class="offcanvas offcanvas-end" tabindex="-1" id="pageSettingsCanvas" x-ref="settingsCanvas" aria-labelledby="pageSettingsCanvasLabel">
-    <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="pageSettingsCanvasLabel">@SharedLocalizer["Page Properties"]</h5>
-        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="@SharedLocalizer["Close"]"></button>
+<dialog x-ref="siteDialog" class="site-dialog bg-body text-body border rounded" aria-labelledby="sitePreviewTitle"
+        x-on:close="siteHtml = ''">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h5 id="sitePreviewTitle" class="mb-0">@SharedLocalizer["Site preview"]</h5>
+        <button type="button" class="btn-close" aria-label="@SharedLocalizer["Close"]" x-on:click="$refs.siteDialog.close()"></button>
     </div>
-    <div class="offcanvas-body">
-        <div class="mb-3">
-            <div class="form-check form-switch mb-2">
-                <input type="checkbox"
-                       x-model="formData.hideSidebar"
-                       class="form-check-input"
-                       id="hideSidebar">
-                <label for="hideSidebar" class="form-check-label">@SharedLocalizer["Hide Sidebar"]</label>
-            </div>
-            <div class="form-check form-switch mb-2">
-                <input type="checkbox"
-                       x-model="formData.isPublished"
-                       class="form-check-input"
-                       id="isPublished">
-                <label for="isPublished" class="form-check-label">@SharedLocalizer["Published"]</label>
-            </div>
-        </div>
-        <div class="border-top pt-3">
-            <div class="form-floating">
-                <textarea x-model="formData.metaDescription"
-                          placeholder="@SharedLocalizer["Meta Description"]"
-                          class="form-control form-control-sm h-200px"
-                          spellcheck="false"
-                          required
-                          id="metaDescription"></textarea>
-                <label class="form-label" for="metaDescription">@SharedLocalizer["Meta Description"]</label>
-            </div>
-        </div>
+    <div class="preview-stage" x-data="pageViewport">
+        <iframe :srcdoc="siteHtml" sandbox="allow-same-origin" title="@SharedLocalizer["Site preview"]" :style="frameStyle"></iframe>
     </div>
-</div>
+</dialog>

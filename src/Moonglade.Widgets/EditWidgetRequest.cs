@@ -41,6 +41,9 @@ public class EditWidgetRequest : IValidatableObject
             WidgetType.LinkList => ValidateLinkList(ContentCode),
             WidgetType.ImageLink => ValidateImageLink(ContentCode),
             WidgetType.ButtonLink => ValidateButtonLink(ContentCode),
+            WidgetType.HotTags => TryDeserialize(ContentCode, out HotTagsData tags) && tags.Count is >= 1 and <= 20
+                ? null
+                : InvalidContentCode("Enter a whole number from 1 to 20.", "ContentCode.Count"),
             _ => new ValidationResult("Unsupported widget type.", [nameof(WidgetType)])
         };
 

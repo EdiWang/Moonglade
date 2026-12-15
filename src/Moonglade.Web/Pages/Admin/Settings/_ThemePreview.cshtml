@@ -1,0 +1,90 @@
+@using System.Globalization
+@{
+    Layout = null;
+    var snapshot = ViewData.CaptureSettings(SettingsReader);
+    var posts = new[]
+    {
+        new
+        {
+            Date = new DateOnly(2026, 10, 24),
+            Title = SharedLocalizer["A weekend in the mountains"],
+            Summary = SharedLocalizer["A quiet trail, a pocket camera and the last warm days of autumn."],
+            Tag = SharedLocalizer["Travel"]
+        },
+        new
+        {
+            Date = new DateOnly(2026, 9, 2),
+            Title = SharedLocalizer["Building a better reading experience"],
+            Summary = SharedLocalizer["Small changes to typography and spacing can make long articles easier to read."],
+            Tag = SharedLocalizer["Design"]
+        }
+    };
+}
+<!doctype html>
+<html lang="@CultureInfo.CurrentUICulture.Name">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <link href="~/lib/twitter-bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/fonts/font.css" rel="stylesheet" />
+    <link href="~/css/base.css" rel="stylesheet" />
+    <link href="~/css/post.css" rel="stylesheet" />
+    <link href="~/css/rwd.css" rel="stylesheet" />
+    <style>
+        html { font-size: 14px; }
+        .navbar-brand { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+        .article-post-summary { padding: 14px 18px; gap: 16px; }
+        .post-date-box { flex: 0 0 56px; }
+        .post-date-day { font-size: 2.25rem; margin: -6px 0 0; height: 36px; }
+        .post-date-month { font-size: .9rem; }
+        .post-summary-text { line-height: 1.5; word-break: normal; }
+        .btn-sm { padding: 2px 8px; }
+        .page-heading { font-size: 1.25rem; }
+    </style>
+    <style id="scheme-colors"></style>
+    <style id="scheme-css"></style>
+</head>
+<body class="bg-gray-1 body-home-index">
+    <div inert>
+        <nav class="navbar navbar-expand navbar-moonglade px-4" data-bs-theme="dark" id="blog-nav">
+            <span class="navbar-brand font-sairas">@snapshot.GeneralSettings.LogoText</span>
+            <div class="navbar-nav ms-auto">
+                <span class="nav-link d-none d-sm-block">@SharedLocalizer["Categories"]</span>
+                <span class="nav-link">@SharedLocalizer["Tags"]</span>
+                <span class="nav-link">@SharedLocalizer["Archive"]</span>
+            </div>
+        </nav>
+        <main class="px-4 py-3" id="page-content">
+            <div id="scheme-home">
+                <h2 class="page-heading mb-3">@SharedLocalizer["All Posts"]</h2>
+                @foreach (var post in posts)
+                {
+                    <article class="article-post-summary d-flex rounded-3 shadow-sm border bg-white mb-3">
+                        <div class="post-date-box border-end d-none d-sm-block font-sairas pe-3">
+                            <div class="post-date-day">@post.Date.ToString("dd")</div>
+                            <div class="post-date-month">@post.Date.ToString("MMM").ToUpper(CultureInfo.CurrentCulture)</div>
+                        </div>
+                        <div class="post-summary-box">
+                            <h3 class="post-summary-title mb-2"><a href="#">@post.Title</a></h3>
+                            <p class="post-summary-text mb-2">@post.Summary</p>
+                            <div class="post-summary-tags"><a class="btn btn-sm btn-accent" href="#">@post.Tag</a></div>
+                        </div>
+                    </article>
+                }
+            </div>
+            <article id="scheme-article" class="article-post-slug rounded-3 shadow-sm border bg-white" hidden>
+                <header class="post-header mb-4">
+                    <h1 class="post-title">@posts[0].Title</h1>
+                    <time class="post-publish-info text-secondary">@posts[0].Date.ToString("D")</time>
+                </header>
+                <section class="post-content">
+                    <p>@posts[0].Summary</p>
+                    <p>@SharedLocalizer["By sunrise, the mist had lifted and the whole valley was visible from the ridge."]</p>
+                    <p><a href="#">@SharedLocalizer["View the photo gallery"]</a></p>
+                </section>
+                <a class="btn btn-sm btn-accent" href="#">@posts[0].Tag</a>
+            </article>
+        </main>
+    </div>
+</body>
+</html>

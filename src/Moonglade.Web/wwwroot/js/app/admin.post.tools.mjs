@@ -1,0 +1,152 @@
+import { fetch2 } from './httpService.mjs?v=1500';
+import { getLocalizedString } from './utils.module.mjs';
+import { success, error } from './toastService.mjs';
+import { createOffcanvas } from './admin.offcanvas.mjs';
+import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { createPostPreview } from './admin.post.preview.mjs';
+import { createQuickOpen } from './admin.post.quick-open.mjs';
+import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
+
+const sameSet = (a, b) => a.length === b.length && a.every(item => b.includes(item));
+
+export function createPostTools() {
+    let editor, viewsKey;
+    let editVersion = 0;
+
+    return {
+        ...createPostPreview(),
+        ...createQuickOpen(),
+        editPost: null,
+        editDraft: null,
+        tagInput: createTagInput(),
+        editLoading: false,
+        savedViews: [],
+        viewName: '',
+
+        initTools() {
+            const account = getLocalizedString('account');
+            if (account) {
+                viewsKey = 'admin.posts.views.' + account;
+                try {
+                    const views = JSON.parse(localStorage.getItem(viewsKey) || '[]');
+                    if (Array.isArray(views)) {
+                        this.savedViews = views.filter(v => typeof v?.name === 'string' && typeof v.query === 'string');
+                    }
+                } catch {
+                    error(getLocalizedString('viewsError'));
+                }
+            }
+            this.initFinder();
+            this.$refs.quickEditor.addEventListener('hidden.bs.offcanvas', () => {
+                editVersion++;
+                this.tagInput.reset([]);
+                this.editDraft = null;
+            });
+        },
+
+        destroyTools() {
+            this.destroyFinder();
+            this.closePreview();
+            editVersion++;
+            editor?.dispose();
+        },
+
+        saveViews(views) {
+            try {
+                if (!viewsKey) throw new Error();
+                localStorage.setItem(viewsKey, JSON.stringify(views));
+                this.savedViews = views;
+                return true;
+            } catch {
+                error(getLocalizedString('viewsError'));
+                return false;
+            }
+        },
+
+        saveView() {
+            const name = this.viewName.trim();
+            if (!name || this.savedViews.some(v => v.name === name)) return;
+            const query = new URLSearchParams(this.filterParams(this.searchText.trim()));
+            if (this.saveViews([...this.savedViews, { name, query: query.toString() }])) {
+                this.viewName = '';
+                success(getLocalizedString('saved'));
+            }
+        },
+
+        applyView(view) {
+            const params = new URLSearchParams(view.query);
+            this.readFilters(params);
+            bootstrap.Dropdown.getOrCreateInstance(this.$refs.viewsButton).hide();
+            this.refreshList();
+        },
+
+        deleteView(view) {
+            showConfirmModal({
+                title: getLocalizedString('deleteView'),
+                body: escapeHtml(view.name),
+                confirmText: getLocalizedString('delete'),
+                onConfirm: () => {
+                    this.saveViews(this.savedViews.filter(v => v.name !== view.name));
+                    hideConfirmModal();
+                }
+            });
+        },
+
+        async openQuickEdit(post) {
+            const version = ++editVersion;
+            this.editPost = post;
+            this.editLoading = true;
+            this.editDraft = null;
+            editor ??= createOffcanvas(this.$refs.quickEditor);
+            editor.show();
+            try {
+                const [detail, names] = await Promise.all([
+                    fetch2(`/api/post/${post.id}/metadata`, 'GET'),
+                    loadTagNames(),
+                    this.loadCategories()
+                ]);
+                if (version !== editVersion) return;
+                this.editPost = detail;
+                this.editDraft = {
+                    categoryIds: detail.categoryIds.map(String),
+                    featured: detail.featured,
+                    outdated: detail.outdated
+                };
+                this.tagInput.reset(detail.tags, names);
+            } catch (err) {
+                if (version === editVersion) {
+                    editor.hide();
+                    error(err);
+                }
+            } finally {
+                if (version === editVersion) this.editLoading = false;
+            }
+        },
+
+        async saveQuickEdit() {
+            if (this.saving || this.tagInput.composing || !this.editDraft) return;
+            const original = this.editPost;
+            const draft = this.editDraft;
+            const changes = {};
+            const ids = draft.categoryIds.map(Number);
+            this.tagInput.commit();
+            const tags = this.tagInput.values;
+            if (!sameSet(ids, original.categoryIds)) changes.categoryIds = ids;
+            if (!sameSet(tags, original.tags)) changes.tags = tags;
+            if (draft.featured !== original.featured) changes.featured = draft.featured;
+            if (draft.outdated !== original.outdated) changes.outdated = draft.outdated;
+            if (!Object.keys(changes).length) return editor.hide();
+            this.saving = true;
+            try {
+                await fetch2('/api/post/' + original.id + '/metadata', 'PATCH', changes);
+                editor.hide();
+                success(getLocalizedString('saved'));
+                await this.loadData(this.$refs.postList.scrollTop);
+            } catch (err) {
+                error(err);
+            } finally {
+                this.saving = false;
+            }
+        }
+    };
+}

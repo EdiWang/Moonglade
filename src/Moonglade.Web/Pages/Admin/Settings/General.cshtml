@@ -165,29 +165,6 @@
 
                     <div class="settings-entry row align-items-center">
                         <div class="col-auto">
-                            <i class="bi-tags settings-entry-icon"></i>
-                        </div>
-                        <div class="col">
-                            <label asp-for="@ViewModel.HotTagAmount"></label>
-                            <div class="text-muted">@SharedLocalizer["Set to 0 to hide tags widget"]</div>
-                        </div>
-                        <div class="col-4">
-                            <select asp-for="@ViewModel.HotTagAmount" data-setting-number="" class="form-select" required>
-                                @if (ViewModel.HotTagAmount is not (0 or 5 or 10 or 15 or 20))
-                                {
-                                    <option value="@ViewModel.HotTagAmount" disabled hidden>@ViewModel.HotTagAmount</option>
-                                }
-                                <option value="0">0</option>
-                                <option value="5">5</option>
-                                <option value="10">10</option>
-                                <option value="15">15</option>
-                                <option value="20">20</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="settings-entry row align-items-center">
-                        <div class="col-auto">
                             <i class="bi-folder2 settings-entry-icon"></i>
                         </div>
                         <div class="col">

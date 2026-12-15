@@ -15,17 +15,9 @@ public class PublishPostCommandHandler(
     public async Task HandleAsync(PublishPostCommand request, CancellationToken ct)
     {
         var post = await db.Post.FindAsync([request.Id], ct);
-        if (post == null) return;
+        if (post == null || post.ScheduledPublishTimeUtc.HasValue) throw new PostChangedException(request.Id);
 
-        var utcNow = DateTime.UtcNow;
-
-        PostEntityHelper.SetStatus(post, PostStatus.Published, utcNow);
-        post.LastModifiedUtc = utcNow;
-
-        if (await db.SaveChangesAsync(ct) > 0)
-        {
-            await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-        }
+        await PostEntityHelper.PublishNowAsync(db, post, DateTime.UtcNow, eventMediator, logger, ct);
 
         logger.LogInformation("Post [{PostId}] Published", request.Id);
     }

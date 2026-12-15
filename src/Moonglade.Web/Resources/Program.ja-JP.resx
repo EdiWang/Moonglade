@@ -459,9 +459,6 @@
   <data name="Menus" xml:space="preserve">
     <value>メニュー</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>ウェブサイトのキーワード</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Moonglade の構成</value>
   </data>
@@ -765,6 +762,9 @@
   <data name="Center" xml:space="preserve">
     <value>センター</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>CSV をエクスポート</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>輸出</value>
   </data>
@@ -1035,14 +1035,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>記事を読む</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>この投稿は公開される予定です。 今すぐ公開してもよろしいですか?</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>計画</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>延期する</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>今すぐ公開</value>
@@ -1052,9 +1046,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>公開予定日時</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>記事を公開する</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>じゃない</value>
@@ -1179,9 +1170,6 @@
   <data name="Post deleted." xml:space="preserve">
     <value>投稿を削除しました。</value>
   </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>投稿を{0}時間延期しました</value>
-  </data>
   <data name="Post published" xml:space="preserve">
     <value>投稿を公開しました</value>
   </data>
@@ -1190,9 +1178,6 @@
   </data>
   <data name="Post restored" xml:space="preserve">
     <value>投稿を復元しました</value>
-  </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>投稿スケジューラーが無効になっているため、保留中の投稿は自動的に公開されません。</value>
   </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>ユーザー名またはメールアドレスを検索</value>
@@ -1716,17 +1701,11 @@
   <data name="Saving..." xml:space="preserve">
     <value>保存中...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>予約をキャンセルし、投稿を下書きへ移動しました</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>送信</value>
   </data>
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>投稿を自動公開する時刻をローカルタイムゾーンで設定します。</value>
-  </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>0 に設定するとタグウィジェットを非表示にします</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
@@ -2037,9 +2016,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>コメントと返信の Markdown リンクを有効にする</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>変更するとスケジューラーが起動します。すでに開始した公開処理は取り消されません。</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>アカウントの認証アプリをリセットしました</value></data>
   <data name="Account signed in" xml:space="preserve"><value>アカウントにサインインしました</value></data>
   <data name="Account signed out" xml:space="preserve"><value>アカウントからサインアウトしました</value></data>
@@ -2194,8 +2170,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>プロフィールの前</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>タグの前</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>プロフィールの後</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>人気のタグ</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>1 から 20 までの整数を入力してください。</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>リンク一覧と人気のタグでは、このタイトルがブログに表示されます。</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>カテゴリーの前</value>
@@ -2250,9 +2235,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>項目はまだありません。追加すると詳細を編集できます。</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>このタイトルはリンク一覧の場合のみブログに表示されます。</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>保存済みウィジェットを再読み込み</value>
@@ -2641,4 +2623,343 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>別のタブでメニューが公開されました。最新のメニューを読み込むには、この下書きを破棄してください。</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>配色</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>標準の配色</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>マイカラー</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>配色を追加</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>カスタム CSS 有効</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>保存してプレビュー</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>白い文字とのコントラスト比</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>小さい文字にはコントラストが不十分です</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>小さい文字にも適しています</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>ブログと管理画面で使用中</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>プレビューのみ</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>プレビューを破棄</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>配色を適用</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>この配色を削除しますか？</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>別の配色に切り替えてから削除してください。</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>同じ名前の配色が既にあります。</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>山で過ごす週末</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>静かな山道と小さなカメラ。秋の終わりの暖かな日々を写真に収めました。</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>旅行</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>読みやすいページを作るには</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>書体や余白を少し調整するだけで、長い記事も読みやすくなります。</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>デザイン</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>日の出には霧が晴れ、尾根から谷全体を見渡せました。</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>フォトギャラリーを見る</value>
+  </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>最初の記事を書く</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>執筆を続ける</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>下書きの続きを書く</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>閲覧数の集計は無効です。</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>最近公開した記事</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>累計閲覧数</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>承認済みコメント</value>
+  </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>未公開のコメント</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>次の公開予定記事</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>公開予定を管理</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>公開予定時刻になりました</value>
+  </data>
+  <data name="Reading trend" xml:space="preserve">
+    <value>閲覧数の推移</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} 日間</value>
+  </data>
+  <data name="Recorded views" xml:space="preserve">
+    <value>記録された閲覧数</value>
+  </data>
+  <data name="Previous period" xml:space="preserve">
+    <value>前の期間</value>
+  </data>
+  <data name="Days with records: {0}/{1}" xml:space="preserve">
+    <value>記録のある日数：{0}/{1}</value>
+  </data>
+  <data name="Difference" xml:space="preserve">
+    <value>差分</value>
+  </data>
+  <data name="No record" xml:space="preserve">
+    <value>記録なし</value>
+  </data>
+  <data name="Daily views (UTC)" xml:space="preserve">
+    <value>日別閲覧数（UTC）</value>
+  </data>
+  <data name="No daily records for this period." xml:space="preserve">
+    <value>この期間の日別記録はありません。</value>
+  </data>
+  <data name="Calendar totals" xml:space="preserve">
+    <value>暦別の合計</value>
+  </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>人気記事</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>古い情報を含む記事</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>{0} 日間の閲覧数</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>この期間に閲覧数が記録された該当記事はありません。</value>
+  </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>すべてのメンション</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>サイト別</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>記事別</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>参照先の記事</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>参照元サイト</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>受信日時</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>最終受信日時</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>メンションを検索</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>一致するメンションはありません</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>サイト</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>このページをすべて選択</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>選択をすべて解除</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>その他の操作</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>メンションの詳細</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>新着順</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>メンション数順</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>リクエスト元 IP</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>参照元 URL</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>URL をコピーできませんでした</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>この表示に含まれないものも含め、全 {0} 件のメンションを削除しますか？</value>
+  </data>
+  <data name="Search by title" xml:space="preserve"><value>タイトルで検索</value></data>
+  <data name="Move to Recycle Bin" xml:space="preserve"><value>ごみ箱に移動</value></data>
+  <data name="List density" xml:space="preserve"><value>リストの密度</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>ゆったり</value></data>
+  <data name="Standard" xml:space="preserve"><value>標準</value></data>
+  <data name="Compact" xml:space="preserve"><value>コンパクト</value></data>
+  <data name="Add categories" xml:space="preserve"><value>カテゴリーを追加</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>カテゴリーを外す</value></data>
+  <data name="Add tags" xml:space="preserve"><value>タグを追加</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>タグを外す</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>このページのすべての投稿を選択</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>変更した投稿数：{0}</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>選択した投稿、カテゴリーまたはタグは利用できません。更新してから再度お試しください。</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>クイックオープン</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>クイック編集</value></data>
+  <data name="Saved views" xml:space="preserve"><value>保存したビュー</value></data>
+  <data name="View name" xml:space="preserve"><value>ビュー名</value></data>
+  <data name="Save view" xml:space="preserve"><value>ビューを保存</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>保存したビューを削除しますか？</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>保存したビューを利用できません。</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>タイトルとスラッグを検索</value></data>
+  <data name="Previous post" xml:space="preserve"><value>前の投稿</value></data>
+  <data name="Next post" xml:space="preserve"><value>次の投稿</value></data>
+  <data name="Today" xml:space="preserve"><value>今日</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>過去7日間</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>過去30日間</value></data>
+  <data name="Earlier" xml:space="preserve"><value>それ以前</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>更新が新しい順</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>更新が古い順</value></data>
+  <data name="Last edited" xml:space="preserve"><value>最終編集</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>下書きを検索</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>下書きはまだありません</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>該当する下書きはありません</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>下書きを読み込めませんでした。</value></data>
+  <data name="Pinned" xml:space="preserve"><value>ピン留め済み</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>下書きをピン留め</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>ピン留めを解除</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>ピン留めを保存できませんでした。</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>90日以上未編集</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>90日以上編集されていない下書き</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} 語</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} 語</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>下書きの操作メニューまたは投稿エディターから公開を予約できます。</value></data>
+  <data name="View drafts" xml:space="preserve"><value>下書きを表示</value></data>
+  <data name="No matching scheduled posts" xml:space="preserve"><value>該当する予約投稿はありません</value></data>
+  <data name="In {0} h {1} min" xml:space="preserve"><value>{0}時間{1}分後</value></data>
+  <data name="Next publication" xml:space="preserve"><value>次の公開予定</value></data>
+  <data name="Tomorrow" xml:space="preserve"><value>明日</value></data>
+  <data name="No scheduled posts" xml:space="preserve"><value>予約投稿はありません</value></data>
+  <data name="Missing publish time" xml:space="preserve"><value>公開日時未設定</value></data>
+  <data name="Publishing soon" xml:space="preserve"><value>まもなく公開</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>予約なし</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>公開予約を取り消す</value></data>
+  <data name="Could not load scheduled posts." xml:space="preserve"><value>予約投稿を読み込めませんでした。</value></data>
+  <data name="Refresh" xml:space="preserve"><value>更新</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>公開待ち</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>公開日時を変更</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>公開日時を変更しました</value></data>
+  <data name="Next week" xml:space="preserve"><value>来週</value></data>
+  <data name="New publish time" xml:space="preserve"><value>変更後の公開日時</value></data>
+  <data name="h" xml:space="preserve"><value>時間</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>同じ日の予約投稿</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>予約内容が変更されました。画面を閉じて最新の一覧を確認してください。</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>現在より後の公開日時を選択してください。</value></data>
+  <data name="Previous month" xml:space="preserve"><value>前の月</value></data>
+  <data name="Next month" xml:space="preserve"><value>次の月</value></data>
+  <data name="All dates" xml:space="preserve"><value>すべての日付</value></data>
+  <data name="Schedule overview" xml:space="preserve"><value>公開予定の概要</value></data>
+  <data name="Next 7 days" xml:space="preserve"><value>今後7日間</value></data>
+  <data name="Next 30 days" xml:space="preserve"><value>今後30日間</value></data>
+  <data name="All scheduled" xml:space="preserve"><value>すべての公開予定</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>削除済みの記事を読み込めませんでした。</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>完全に削除</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>削除した記事がここに表示されます。</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>作成日時の新しい順</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>条件に一致する削除済みの記事はありません</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>作成日時の古い順</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>ごみ箱は空です</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>削除済みの記事を検索</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>ごみ箱の内容が変更されました。一覧を確認して再試行してください。</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>この操作は取り消せません。</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>復元した記事は公開予約のない下書きとして保存されます。</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>フィルターで非表示の記事を含め、ごみ箱内のすべての記事を完全に削除します。</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>確認のため DELETE と入力してください</value></data>
+  <data name="View published posts" xml:space="preserve"><value>公開済みの記事を表示</value></data>
+  <data name="All users" xml:space="preserve"><value>すべてのユーザー</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>削除者</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>削除日時</value></data>
+  <data name="Just now" xml:space="preserve"><value>たった今</value></data>
+  <data name="Older" xml:space="preserve"><value>それ以前</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>削除日時の古い順</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>削除日時の新しい順</value></data>
+  <data name="Unknown" xml:space="preserve"><value>不明</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>削除日時不明</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>完了 {0} · スキップ {1} · 未確認 {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>ごみ箱に移動しました（{0} 件）</value></data>
+  <data name="Select all results" xml:space="preserve"><value>検索結果をすべて選択</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>Shift キーを押しながらクリックして範囲選択</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>変更された記事はスキップされます。</value></data>
+  <data name="New Page" xml:space="preserve"><value>ページを作成</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>タイトルまたは URL で検索</value></data>
+  <data name="View live page" xml:space="preserve"><value>公開ページを表示</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>複製</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>ページ一覧を読み込めませんでした。</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>自己紹介やお問い合わせなど、常設のコンテンツには固定ページを作成しましょう。</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>訪問者はこのページにアクセスできなくなります。</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>このページはごみ箱から復元できます。</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>このページを完全に削除します。この操作は取り消せません。</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>復元すると、このページは再び公開されます。</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>復元後もこのページは非公開のままです。</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>プレビューを読み込めませんでした。</value></data>
+  <data name="Live" xml:space="preserve"><value>公開中</value></data>
+  <data name="Live preview" xml:space="preserve"><value>ライブプレビュー</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>ナビゲーションにこのページへのリンクはありません。</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>ページを読み込めませんでした。再読み込みしてください。</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>プレビューウィンドウ</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>非公開で復元</value></data>
+  <data name="Save draft" xml:space="preserve"><value>下書きを保存</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>保存すると公開ページにすぐに反映されます。</value></data>
+  <data name="Site preview" xml:space="preserve"><value>サイトプレビュー</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>ページが変更されました。再読み込みしてからやり直してください。</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>このページを非公開にして変更を下書きとして保存しますか？</value></data>
+  <data name="Update live page" xml:space="preserve"><value>公開ページを更新</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>英小文字、数字、ハイフンを使用し、英小文字または数字で始めてください。</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>このスラッグは既に使用されています。ごみ箱を確認するか、別のスラッグを選択してください。</value></data>
+  <data name="Update scheduled post" xml:space="preserve"><value>予約投稿を更新</value></data>
+  <data name="Update published post" xml:space="preserve"><value>公開済みの投稿を更新</value></data>
+  <data name="Update and preview" xml:space="preserve"><value>更新してプレビュー</value></data>
+  <data name="Readers will see these changes immediately." xml:space="preserve"><value>変更はすぐに読者に表示されます。</value></data>
 </root>

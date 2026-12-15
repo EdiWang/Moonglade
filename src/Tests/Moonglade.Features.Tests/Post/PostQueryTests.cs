@@ -17,6 +17,82 @@ public class PostQueryTests
     }
 
     [Theory]
+    [InlineData("markdown", "# Hello世界 [Cloud](https://example.com) `skip me`\n\n```cs\nvar code = 123;\n```", 4)]
+    [InlineData("html", "<p>It's <em>one</em>中文 &amp; two</p><pre><code>skip this</code></pre>", 5)]
+    [InlineData("html", "<!-- ignore --><script>alert('test')</script><style>p {}</style><p>co<b>de</b></p><p>cats</p>", 2)]
+    [InlineData("html", "<img alt='image' src='photo.jpg'>", 0)]
+    public async Task DraftCounts_IncludeOnlyActiveDraftProse(string type, string content, int expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var draft = CreatePost(Guid.NewGuid(), "draft", PostStatus.Draft, null);
+        draft.ContentType = type;
+        draft.PostContent = content;
+        var deleted = CreatePost(Guid.NewGuid(), "old", PostStatus.Draft, null, isDeleted: true);
+        db.Post.AddRange(draft, deleted, CreatePost(Guid.NewGuid(), "other", PostStatus.Draft, null));
+        await db.SaveChangesAsync(ct);
+
+        var counts = await new DraftWordCountsQueryHandler(db).HandleAsync(new([draft.Id, deleted.Id]), ct);
+
+        Assert.Single(counts);
+        Assert.Equal(expected, counts[draft.Id]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StatusSegments_IncludeMetadataAndExcludeDeletedAndOtherStatuses(bool scheduled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        const PostStatus status = PostStatus.Draft;
+        var post = CreatePost(Guid.NewGuid(), "target", status, null);
+        if (scheduled) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        post.PostCategory.Add(new PostCategoryEntity
+        {
+            Category = new CategoryEntity { Id = 100, DisplayName = "Cloud", Slug = "cloud" }
+        });
+        post.Tags.Add(new TagEntity { DisplayName = "Azure", NormalizedName = "azure" });
+        db.Post.AddRange(post, CreatePost(Guid.NewGuid(), "deleted", status, null, isDeleted: true),
+            CreatePost(Guid.NewGuid(), "published", PostStatus.Published, DateTime.UtcNow));
+        await db.SaveChangesAsync(ct);
+
+        var posts = await new ListPostSegmentByStatusQueryHandler(db)
+            .HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
+
+        var result = Assert.Single(posts);
+        Assert.Equal(post.Id, result.Id);
+        Assert.Equal(post.ScheduledPublishTimeUtc, result.ScheduledPublishTimeUtc);
+        Assert.Equal(["Cloud"], result.Categories);
+        Assert.Equal(["Azure"], result.Tags);
+    }
+
+    [Fact]
+    public async Task PostLists_IncludeScheduledDraftsAndSeparateDeletedPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var plain = CreatePost(Guid.NewGuid(), "plain", PostStatus.Draft, null);
+        var timed = CreatePost(Guid.NewGuid(), "timed", PostStatus.Draft, null);
+        timed.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        var published = CreatePost(Guid.NewGuid(), "published", PostStatus.Published, DateTime.UtcNow);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
+        db.Post.AddRange(plain, timed, published, deleted);
+        await db.SaveChangesAsync(ct);
+
+        var handler = new ListPostSegmentByStatusQueryHandler(db);
+        async Task<Guid[]> Ids(PostListKind kind) =>
+            (await handler.HandleAsync(new ListPostSegmentByStatusQuery(kind), ct)).Select(p => p.Id).Order().ToArray();
+
+        var drafts = await handler.HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
+        Assert.Equal(new[] { plain.Id, timed.Id }.Order(), drafts.Select(p => p.Id).Order());
+        Assert.Null(Assert.Single(drafts, p => p.Id == plain.Id).ScheduledPublishTimeUtc);
+        Assert.Equal(timed.ScheduledPublishTimeUtc, Assert.Single(drafts, p => p.Id == timed.Id).ScheduledPublishTimeUtc);
+        Assert.Equal([published.Id], await Ids(PostListKind.Published));
+        Assert.Equal([deleted.Id], await Ids(PostListKind.Deleted));
+    }
+
+    [Theory]
     [InlineData(-60)]
     [InlineData(0)]
     [InlineData(60)]
@@ -24,15 +100,15 @@ public class PostQueryTests
     {
         using var db = CreateDbContext();
         var expected = DateTime.UtcNow.AddMinutes(minutes);
-        var first = CreatePost(Guid.NewGuid(), "first", PostStatus.Scheduled, null);
+        var first = CreatePost(Guid.NewGuid(), "first", PostStatus.Draft, null);
         first.ScheduledPublishTimeUtc = expected;
-        var later = CreatePost(Guid.NewGuid(), "later", PostStatus.Scheduled, null);
+        var later = CreatePost(Guid.NewGuid(), "later", PostStatus.Draft, null);
         later.ScheduledPublishTimeUtc = expected.AddHours(1);
-        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Scheduled, null, isDeleted: true);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
         deleted.ScheduledPublishTimeUtc = expected.AddHours(-1);
-        var draft = CreatePost(Guid.NewGuid(), "draft", PostStatus.Draft, null);
-        draft.ScheduledPublishTimeUtc = expected.AddHours(-2);
-        db.Post.AddRange(first, later, deleted, draft, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Scheduled, null));
+        var published = CreatePost(Guid.NewGuid(), "published", PostStatus.Published, expected.AddDays(-1));
+        published.ScheduledPublishTimeUtc = expected.AddHours(-2);
+        db.Post.AddRange(first, later, deleted, published, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Draft, null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new GetNextScheduledPostTimeQueryHandler(db).HandleAsync(new GetNextScheduledPostTimeQuery(),
@@ -45,9 +121,9 @@ public class PostQueryTests
     public async Task NextScheduledTime_WithoutEligibleSchedules_ReturnsNull()
     {
         using var db = CreateDbContext();
-        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Scheduled, null, isDeleted: true);
+        var deleted = CreatePost(Guid.NewGuid(), "deleted", PostStatus.Draft, null, isDeleted: true);
         deleted.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);
-        db.Post.AddRange(deleted, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Scheduled, null));
+        db.Post.AddRange(deleted, CreatePost(Guid.NewGuid(), "missing-time", PostStatus.Draft, null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new GetNextScheduledPostTimeQueryHandler(db).HandleAsync(new GetNextScheduledPostTimeQuery(),
@@ -442,6 +518,42 @@ public class PostQueryTests
         Assert.Contains(result, a => a.Year == 2024 && a.Month == 1 && a.Count == 2);
         Assert.Contains(result, a => a.Year == 2024 && a.Month == 2 && a.Count == 1);
         Assert.Equal(2, result.Count);
+    }
+
+    [Fact]
+    public async Task PublishedList_CombinesMetadataAndHalfOpenLocalDayBeforeCounting()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(8));
+        var category = new CategoryEntity { Id = 100, DisplayName = "Cloud", Slug = "cloud" };
+        var tag = new TagEntity { DisplayName = "Azure", NormalizedName = "azure" };
+        foreach (var slug in new[] { "match", "early", "late", "other", "outdated", "ordinary" })
+        {
+            var date = slug switch
+            {
+                "early" => start.AddTicks(-1),
+                "late" => start.AddDays(1),
+                _ => start
+            };
+            var post = CreatePost(Guid.NewGuid(), slug, PostStatus.Published, date.UtcDateTime, isFeatured: slug != "ordinary");
+            post.IsOutdated = slug == "outdated";
+            if (slug != "other") post.PostCategory.Add(new PostCategoryEntity { Category = category });
+            post.Tags.Add(tag);
+            db.Post.Add(post);
+        }
+        await db.SaveChangesAsync(ct);
+
+        var filter = new PostFilter(CategoryId: 100, Featured: true, Outdated: false,
+            PublishedFrom: start, PublishedBefore: start.AddDays(1));
+        var result = await new ListPostSegmentQueryHandler(db).HandleAsync(
+            new ListPostSegmentQuery(PostStatus.Published, 0, 1, filter), ct);
+
+        Assert.Equal(1, result.TotalRows);
+        var match = Assert.Single(result.Posts);
+        Assert.Equal("match", match.Slug);
+        Assert.Equal("Cloud", Assert.Single(match.Categories));
+        Assert.Equal("Azure", Assert.Single(match.Tags));
     }
 
     private static async Task SeedPostsWithTiedSortFieldsAsync(BlogDbContext db, CancellationToken ct)

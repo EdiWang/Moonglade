@@ -22,8 +22,8 @@ public partial class ActivityLogModelTests
         var expected = SettingsActivityCases.Groups.Single(item => item.Group == group);
         var historicalKeys = group switch
         {
-            "general" => new[] { "UseDublinCoreMetaData", "UseGravatarAsProfilePicture" },
-            "advanced" => new[] { "EnableSiteMap", "EnableJsonLdBlogPosting" },
+            "general" => new[] { "UseDublinCoreMetaData", "UseGravatarAsProfilePicture", "HotTagAmount" },
+            "advanced" => new[] { "EnableSiteMap", "EnableJsonLdBlogPosting", "EnableFoaf", "EnablePostScheduler" },
             _ => []
         };
         Assert.Equal(expected.Allowed.Concat(historicalKeys).Order(), ActivityEvents.Get(expected.EventKey).SettingKeys!.Order());
@@ -33,7 +33,8 @@ public partial class ActivityLogModelTests
         var model = SettingsActivityCases.Get(store.Config.Capture(), group);
         var changes = expected.Allowed.Concat(historicalKeys).Select(key =>
         {
-            if (key == "UseGravatarAsProfilePicture") return new ActivityLogSettingChange(key, false, true);
+            if (key == "HotTagAmount") return new ActivityLogSettingChange(key, 10, 15);
+            if (key is "UseGravatarAsProfilePicture" or "EnableFoaf" or "EnablePostScheduler") return new ActivityLogSettingChange(key, false, true);
             var owner = historicalKeys.Contains(key) ? store.Config.Capture().SEOSettings : model;
             var old = owner.GetType().GetProperty(key)!.GetValue(owner);
             object? value = old switch

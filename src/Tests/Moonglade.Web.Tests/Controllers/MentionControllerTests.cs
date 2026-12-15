@@ -107,11 +107,30 @@ public class MentionControllerTests
     }
 
     [Fact]
+    public async Task ListMentions_GroupsUsingSearchAndSortBeforePaging()
+    {
+        var groups = new List<MentionGroup> { new() { Name = "example.org", Count = 12 } };
+        _queryMediator.Setup(x => x.QueryAsync(
+                It.Is<ListMentionGroupsQuery>(q => !q.ByPost && q.ByCount &&
+                    q.Criteria.Search == "cloud" && q.Criteria.PageSize == 10),
+                It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((groups, 1));
+
+        var result = await CreateController().ListMentions(groupBy: "website", sortBy: "count", search: "cloud");
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var page = Assert.IsType<PagedResult<MentionGroup>>(ok.Value);
+        Assert.Equal(12, Assert.Single(page.Items).Count);
+        Assert.Equal(1, page.TotalItemCount);
+    }
+
+    [Fact]
     public async Task ListMentions_ReturnsPagedMentionsAndClampsPaging()
     {
-        var mentions = new List<MentionEntity>
+        var mentions = new List<MentionRow>
         {
-            CreateMention()
+            new MentionRow(Guid.NewGuid(), "example.org", "https://example.org", "Source", "127.0.0.1",
+                Guid.NewGuid(), "Target", DateTime.UtcNow, null)
         };
         var startTimeUtc = DateTime.UtcNow.AddDays(-1);
         var endTimeUtc = DateTime.UtcNow;
@@ -135,7 +154,7 @@ public class MentionControllerTests
             sortDescending: false);
 
         var okResult = Assert.IsType<OkObjectResult>(result);
-        var pagedResult = Assert.IsType<PagedResult<MentionEntity>>(okResult.Value);
+        var pagedResult = Assert.IsType<PagedResult<MentionRow>>(okResult.Value);
         Assert.Same(mentions.Single(), pagedResult.Items.Single());
         Assert.Equal(1, pagedResult.PageNumber);
         Assert.Equal(100, pagedResult.PageSize);

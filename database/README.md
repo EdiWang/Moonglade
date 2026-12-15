@@ -23,18 +23,19 @@ Administrators apply the required SQL scripts directly. AI agents verify migrati
 
 ## Upgrade Order
 
-Use your current schema to identify the required scripts and apply them in numerical order for your provider. For databases older than 16.9.0, apply the category ID upgrade (1) if categories still use GUIDs, then the PostgreSQL naming upgrade (2) if applicable. Keep access restricted until any required [owner setup](../README.md#first-run) is complete.
+Apply only the upgrades needed for your current schema and target release, in numerical order. Fresh installations skip these scripts.
 
-For 16.9.0 to 16.10.0, run the following scripts in order for your provider. [PostgreSQL scripts](PostgreSql) · [SQL Server scripts](SqlServer)
+### Upgrade to 16.10.0 (10)
 
-1. `3.activity-log-events.sql` replaces legacy activity history and discards its existing entries.
-2. `4.seo-settings.sql` copies legacy SEO settings.
-3. `5.seo-robots-txt.sql` copies the existing robots.txt content.
-4. `6.owner-account.sql` creates owner account storage.
-5. `7.owner-account-cutover.sql` transfers the public owner email and removes legacy local credentials.
-6. `8.owner-avatar.sql` transfers the owner avatar and Gravatar preference.
-7. `9.owner-presentation.sql` transfers the owner name and description.
-8. `10.owner-oidc.sql` creates OIDC storage and the Data Protection key table required for local sign-in and antiforgery tokens. Run it even if you use only local sign-in.
+For the standard 16.9.0 schema or the earlier GUID category schema, run [PostgreSQL script 10](PostgreSql/10.upgrade-to-16.10.0.sql) or [SQL Server script 10](SqlServer/10.upgrade-to-16.10.0.sql). This file replaces scripts 1 through 10. If you completed only some of those scripts, run the entire file. If you already completed the former script 10 or have 16.10.0 or later, skip it.
+
+1. Stop every host, back up the database and rehearse on a restored copy. **Step 3 discards legacy activity history. Step 7 removes legacy local credentials.** Keep access restricted until any required [owner setup](../README.md#first-run) is complete.
+2. Run the file in a dedicated session outside any transaction with an explicit database target. Use `psql -v ON_ERROR_STOP=1 -f` as the table owner or `sqlcmd -b -i` with maintenance rights. SQL Server requires a client that handles `GO` batches. Stop on the first error.
+3. Verify category associations and integer IDs starting at 100, PostgreSQL snake_case names, SEO settings, robots.txt, owner email, avatar, Gravatar preference, name and description. Check OIDC and Data Protection storage even for local-only sign-in. Rerun on the rehearsal copy before applying the same upgrade to the stopped deployment.
+
+Each step commits separately. If a step fails, close the failed session, inspect the error and correct the cause before rerunning the file. Earlier committed steps remain in place. For rollback, restore the pre-upgrade backup and matching application together.
+
+### Upgrade to 16.11.0 (11)
 
 For 16.10.0 to 16.11.0, run `11.owner-oidc-binding-only.sql` after the earlier upgrades. It removes the OIDC enable/disable switch. Existing bindings are preserved, including previously disabled bindings, which resume allowing third-party sign-in.
 
@@ -63,3 +64,43 @@ Run [PostgreSQL script 13](PostgreSql/13.unified-accounts.sql) or [SQL Server sc
 4. Apply the scripts to the stopped deployment, then start the matching upgraded application. Verify owner sign-in or pending setup, the public profile and an existing OIDC binding where configured. In Account Settings, check the two available collaborator slots. [Account release checklist](../src/Tests/README.md#owner-account-release-acceptance)
 
 If rollback is needed, stop all upgraded hosts before restoring the pre-upgrade database backup and its matching application version. The old application expects the old owner table. Restoring the backup also reverts database changes made after that backup, including any new collaborator accounts and subsequent content changes.
+
+## Post Deletion Tracking (14)
+
+After script 13, stop all hosts and back up the database. Run [PostgreSQL script 14](PostgreSql/14.post-deletion-tracking.sql) or [SQL Server script 14](SqlServer/14.post-deletion-tracking.sql) before starting the release with post deletion tracking. Fresh installations create both columns directly. Rehearse on a restored copy and rerun to verify that deletion timestamps and account IDs remain intact.
+
+Both fields are nullable. Earlier deletions remain unknown. The account ID has no foreign key so removing a collaborator does not affect recycled posts. If recovery is necessary, stop hosts and restore the backup and matching application.
+
+## Hot Tags Widget (15)
+
+**Scheduled publishing is now always on.** If publishing was paused, review all scheduled posts **before** starting the upgraded application. Return posts that should stay unpublished to drafts or reschedule them using the previous application. Overdue posts can publish as soon as the new worker starts. Script 15 does not change posts.
+
+After script 14, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 15](PostgreSql/15.hot-tags-widget.sql) or [SQL Server script 15](SqlServer/15.hot-tags-widget.sql) before starting the release that replaces the fixed tags sidebar. Fresh installations seed an enabled widget showing up to 10 tags; skip this script.
+
+Verify that the new `HotTags` widget appears last in `BeforeTags`, leaving other widgets intact. `GeneralSettings.hotTagAmount` values 1–20 become the widget count. Zero creates a hidden widget with count 10; a missing field or group means enabled with count 10. The old settings JSON is preserved but no longer controls the widget. An existing `HotTags` widget is left intact. Keep the `Migration15HotTags` record in blog configuration: it marks the conversion, not a runtime setting. Rerun the script to confirm it preserves edits and does not recreate deleted widgets.
+
+Invalid or duplicate counts abort the transaction. On PostgreSQL, roll back the failed transaction before correcting the source and retrying. For recovery, stop all hosts and restore the backup and matching application together; the previous application does not recognize `HotTags`.
+
+## Page Deletion Tracking (16)
+
+After script 15, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 16](PostgreSql/16.page-deletion-tracking.sql) or [SQL Server script 16](SqlServer/16.page-deletion-tracking.sql) before starting the Pages phase 2 release. Skip this script for fresh installations.
+
+The nullable deletion UTC timestamp and account ID remain unknown for historical deletions. There is no account foreign key, so removing a collaborator preserves recycled pages. Check page IDs, slugs, publication status and stylesheet references, then rerun to verify existing deletion metadata is preserved. Incompatible columns abort the transaction; on PostgreSQL roll back or close the failed session before retrying. The old application can read the additive schema but cannot maintain deletion versions. For recovery, stop all hosts and restore the backup and matching application together.
+
+## Unique Page Slugs (17)
+
+After script 16, stop all hosts, back up the database and rehearse on a restored copy. Run [PostgreSQL script 17](PostgreSql/17.page-slug-uniqueness.sql) or [SQL Server script 17](SqlServer/17.page-slug-uniqueness.sql) before starting the release enforcing unique page slugs. Fresh installations create the index directly.
+
+`UX_BlogPage_Slug` covers published, draft and recycled pages. Recycling reserves the address until permanent deletion. Historical NULLs have no address and remain untouched. Duplicate addresses, non-NULL slugs outside `[a-z0-9][a-z0-9-]*` (including uppercase letters or a leading hyphen) or an incompatible index abort the transaction. No URLs are rewritten. On PostgreSQL, roll back or close the failed session. Review affected page IDs with the site owner and resolve conflicts manually before retrying.
+
+Verify the unique index, page IDs, slugs and deletion metadata, then rerun to confirm preservation. The old application can read the schema but may fail on duplicate writes. For rollback, stop all hosts and restore the backup and matching application together.
+
+## Draft Scheduling (18)
+
+After script 17, stop every host and publishing worker, back up the database and rehearse on a restored copy. Run [PostgreSQL script 18](PostgreSql/18.draft-scheduling.sql) or [SQL Server script 18](SqlServer/18.draft-scheduling.sql) before starting the draft scheduling release. Fresh installations skip this script.
+
+This data-only upgrade converts scheduled posts to drafts. Active schedules retain their exact UTC timestamps, including overdue times **eligible for publication when workers restart**. Recycled posts lose their schedules.
+
+Check publication dates, live URLs and deletion metadata. Published posts reserve their UTC day and slug even in the Recycle Bin. For duplicate addresses or stored routes, the live post wins; among recycled copies the lowest canonical GUID wins. Only conflicting recycled copies receive a new slug (up to 119 original characters plus a hyphen and eight hexadecimal characters) and matching `yyyy/M/d/slug` route. Review changed addresses before restarting. Rerun to verify converted rows and later schedule edits remain intact.
+
+A conflicting recycled route without a usable date and slug aborts the transaction. On PostgreSQL, roll back or close the failed session before retrying. The previous application cannot interpret draft schedules correctly. To roll back, stop all hosts and restore the backup and matching application together.

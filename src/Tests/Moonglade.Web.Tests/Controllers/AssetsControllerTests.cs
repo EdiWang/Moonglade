@@ -1,6 +1,5 @@
 using Edi.CacheAside.InMemory;
 using LiteBus.Commands.Abstractions;
-using LiteBus.Events.Abstractions;
 using LiteBus.Messaging.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Microsoft.AspNetCore.Hosting;
@@ -11,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Moonglade.ActivityLog;
+using Moonglade.Data;
 using Moonglade.Features.Asset;
 using Moonglade.Setup;
 using Moonglade.Web.Controllers;
@@ -28,7 +28,6 @@ public partial class AssetsControllerTests : IDisposable
     private readonly string _testTempDirectory = Path.Combine(Path.GetTempPath(), "moonglade-assets-tests", Guid.NewGuid().ToString("N"));
     private readonly Dictionary<string, string?> _originalTempVariables = new[] { "TEMP", "TMP", "TMPDIR" }
         .ToDictionary(name => name, Environment.GetEnvironmentVariable);
-    private readonly Mock<IEventMediator> _eventMediator = new();
     private readonly Mock<IQueryMediator> _queryMediator = new();
     private readonly Mock<IWebHostEnvironment> _environment = new();
     private readonly Mock<ICacheAside> _cache = new();
@@ -297,7 +296,6 @@ public partial class AssetsControllerTests : IDisposable
 
         var conflictResult = Assert.IsType<ConflictObjectResult>(result);
         Assert.Equal("Bad base64 data", conflictResult.Value);
-        _eventMediator.Verify(x => x.PublishAsync(It.IsAny<SaveAssetEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Empty(InMemoryIconGenerator.SiteIconDictionary);
         Assert.Empty(_commandMediator.Commands);
     }
@@ -312,13 +310,52 @@ public partial class AssetsControllerTests : IDisposable
 
         var conflictResult = Assert.IsType<ConflictObjectResult>(result);
         Assert.Equal("image height must be equal to width", conflictResult.Value);
-        _eventMediator.Verify(x => x.PublishAsync(It.IsAny<SaveAssetEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Empty(InMemoryIconGenerator.SiteIconDictionary);
         Assert.Empty(_commandMediator.Commands);
     }
 
     [Fact]
-    public async Task UpdateSiteIcon_WhenImageIsValid_PublishesEventRegeneratesIconsAndWritesActivityLog()
+    public async Task UpdateSiteIcon_WhenSaveFails_PreservesExistingIconWithoutLoggingSuccess()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var store = await ActivityLogTestStore.CreateAsync(ct: ct);
+        using var scope = store.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var commands = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+        var original = CreatePngBytes(32, 32);
+        var originalBase64 = Convert.ToBase64String(original);
+        await commands.SendAsync(new SaveAssetCommand(AssetId.SiteIconBase64, originalBase64), ct);
+        InMemoryIconGenerator.LoadIcon("favicon-32x32.png", original);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER reject_icon BEFORE UPDATE ON BlogAsset BEGIN SELECT RAISE(ABORT, 'Asset save rejected'); END;", ct);
+        var controller = CreateController(commandMediator: commands);
+        controller.HttpContext.RequestAborted = ct;
+        var replacement = Convert.ToBase64String(CreatePngBytes(64, 64, SKColors.Red));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => controller.UpdateSiteIcon(replacement));
+
+        Assert.Equal(originalBase64, (await db.BlogAsset.AsNoTracking().SingleAsync(ct)).Base64Data);
+        Assert.Equal(original, InMemoryIconGenerator.GetIcon("favicon-32x32.png"));
+        Assert.Empty(await store.ReadLogsAsync(ct));
+    }
+
+    [Fact]
+    public async Task UpdateSiteIcon_WhenRequestIsCanceled_DoesNotSaveRegenerateOrAudit()
+    {
+        using var mediator = new ConfigurationCommandRecorder();
+        var controller = CreateController(commandMediator: mediator);
+        controller.HttpContext.RequestAborted = new CancellationToken(canceled: true);
+        var base64 = Convert.ToBase64String(CreatePngBytes(64, 64));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.UpdateSiteIcon(base64));
+
+        Assert.False(await mediator.Db.BlogAsset.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(InMemoryIconGenerator.SiteIconDictionary);
+        Assert.IsType<SaveAssetCommand>(Assert.Single(mediator.Commands));
+    }
+
+    [Fact]
+    public async Task UpdateSiteIcon_WhenImageIsValid_SavesAssetRegeneratesIconsAndWritesActivityLog()
     {
         var controller = CreateController("admin", IPAddress.Parse("127.0.0.1"), "unit-test-agent");
         var base64 = Convert.ToBase64String(CreatePngBytes(64, 64));
@@ -326,12 +363,7 @@ public partial class AssetsControllerTests : IDisposable
         var result = await controller.UpdateSiteIcon(base64);
 
         Assert.IsType<NoContentResult>(result);
-        _eventMediator.Verify(
-            x => x.PublishAsync(
-                It.Is<SaveAssetEvent>(e => e.AssetId == AssetId.SiteIconBase64 && e.AssetBase64 == base64),
-                It.IsAny<EventMediationSettings>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        Assert.Equal(new SaveAssetCommand(AssetId.SiteIconBase64, base64), _commandMediator.Single<SaveAssetCommand>());
         var icon = InMemoryIconGenerator.GetIcon("favicon-32x32.png");
         Assert.NotNull(icon);
         using var bitmap = SKBitmap.Decode(icon);
@@ -366,7 +398,6 @@ public partial class AssetsControllerTests : IDisposable
         ILogger<AssetsController>? logger = null)
     {
         var controller = new AssetsController(
-            _eventMediator.Object,
             _queryMediator.Object,
             _environment.Object,
             logger ?? Mock.Of<ILogger<AssetsController>>(),

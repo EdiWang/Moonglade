@@ -4,21 +4,31 @@
 @{
     var isOwner = User.IsInRole(BlogAuthSchemas.AdministratorRole);
     ViewBag.Title = "Recycle Bin";
-    ViewBag.XData = "recycleBinManager";
+    ViewBag.XData = "deletedPosts";
 }
 
 @section scripts {
-    <script type="module" src="~/js/app/admin.recyclebin.mjs"></script>
+    <script type="module" src="~/js/app/admin.recyclebin.posts.mjs"></script>
 }
 
-<div id="localizedStrings" style="display:none"
-     data-mode="posts"
-     data-post-deleted="@SharedLocalizer["Post deleted"]" 
-     data-post-restored="@SharedLocalizer["Post restored"]" 
-     data-page-deleted="@SharedLocalizer["Page deleted"]"
-     data-page-restored="@SharedLocalizer["Page restored"]"
-     data-cleared="@SharedLocalizer["Cleared"]" 
-     data-confirm-delete="@SharedLocalizer["Are you sure you want to delete \"{0}\"?"]">
+<div id="localizedStrings" hidden
+     data-locale="@System.Globalization.CultureInfo.CurrentUICulture.Name"
+     data-today="@SharedLocalizer["Today"]"
+     data-yesterday="@SharedLocalizer["Yesterday"]"
+     data-week="@SharedLocalizer["Previous 7 days"]"
+     data-month="@SharedLocalizer["Previous 30 days"]"
+     data-older="@SharedLocalizer["Older"]"
+     data-unknown-date="@SharedLocalizer["Unknown deletion date"]"
+     data-unknown="@SharedLocalizer["Unknown"]"
+     data-just-now="@SharedLocalizer["Just now"]"
+     data-draft="@SharedLocalizer["Draft"]"
+     data-published="@SharedLocalizer["Published"]"
+     data-scheduled="@SharedLocalizer["Scheduled"]"
+     data-batch-summary="@SharedLocalizer["Completed {0} · Skipped {1} · Unconfirmed {2}"]"
+     data-selection="@SharedLocalizer["Selected ({0})"]"
+     data-post-deleted="@SharedLocalizer["Post permanently deleted"]"
+     data-post-restored="@SharedLocalizer["Post restored"]"
+     data-cleared="@SharedLocalizer["Cleared"]">
 </div>
 
 @section adminnavigation {
@@ -31,74 +41,164 @@
 
 @Html.AntiForgeryToken()
 
-<div class="admin-panel">
-    <div x-show="isLoading"
-         class="text-muted"
-         :class="{ 'd-flex align-items-center': isLoading }">
-        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-        <span>@SharedLocalizer["Loading..."]</span>
+<div x-cloak :aria-busy="isLoading || saving" x-on:pageshow.window="if ($event.persisted) load()">
+    <div class="alert d-flex align-items-center gap-2 py-2" :class="skipped ? 'alert-warning' : 'alert-success'" role="status" x-show.important="report">
+        <span x-text="report"></span>
+        <button class="btn-close ms-auto" aria-label="@SharedLocalizer["Close"]" x-on:click="report = ''"></button>
+    </div>
+    <div class="alert alert-warning" role="alert" x-show="failed">
+        @SharedLocalizer["Could not load deleted posts."]
+        <button class="btn btn-sm btn-outline-secondary ms-2" :disabled="isLoading" x-on:click="load()">@SharedLocalizer["Retry"]</button>
+    </div>
+    <div class="admin-panel text-muted" role="status" x-show="isLoading && !posts.length">
+        <span class="spinner-border spinner-border-sm me-2"></span>@SharedLocalizer["Loading..."]
+    </div>
+    <div class="admin-panel text-center py-5" x-show="!failed && !isLoading && !posts.length">
+        <i class="bi-trash3 display-4 text-muted" aria-hidden="true"></i>
+        <h5 class="mt-3">@SharedLocalizer["Recycle Bin is empty"]</h5>
+        <p class="text-muted">@SharedLocalizer["Deleted posts will appear here."]</p>
+        <a asp-page="./Post" class="btn btn-sm btn-outline-accent">@SharedLocalizer["View published posts"]</a>
     </div>
 
-    <div x-show="!isLoading && !hasItems">
-        <partial name="_NoPosts" />
-    </div>
-
-    <div x-show="!isLoading && showPosts" class="admin-main-entry-container admin-list">
-        <template x-for="post in sortedPosts" :key="post.id">
-            <div :id="`post-${post.id}`" class="admin-post-entry admin-list-item">
-                <div class="d-flex gap-3">
-                    <div class="flex-grow-1 admin-list-content">
-                        <h6 x-text="post.title"></h6>
-                        <div class="admin-list-actions flex-shrink-0">
-                            <i class="bi-calendar-event"></i>
-                            <time :data-utc-label="post.createTimeUtc" x-text="post.createTimeUtc"></time>
-                        </div>
-                    </div>
-                    <div>
-                        <button class="btn btn-sm btn-outline-accent btn-restore" 
-                                x-on:click="restorePost(post.id)">
-                            <i class="bi-reply-fill"></i> @SharedLocalizer["Restore"]
-                        </button>
-                        @if (isOwner)
-                        {
-                            <button class="btn btn-outline-danger btn-sm btn-delete"
-                                    x-on:click="confirmDelete(post.id, post.title)">
-                                <i class="bi-trash"></i> @SharedLocalizer["Delete"]
-                            </button>
-                        }
-                    </div>
-                </div>
+    <div x-show="posts.length">
+        <div class="bin-switches">
+            @foreach (var (status, label) in new[] { ("All", "All"), ("Published", "Published"), ("Draft", "Drafts") })
+            {
+                <button class="btn btn-sm" :aria-pressed="filters.status === '@status'" x-on:click="filters.status = '@status'">
+                    @SharedLocalizer[label] <span class="ms-1" x-text="view.counts.@status"></span>
+                </button>
+            }
+            <button class="btn btn-sm btn-link ms-auto" x-show="filters.search || filters.category || filters.tag || filters.actor || filters.from || filters.to || filters.status !== 'All'"
+                    x-on:click="clearFilters()">@SharedLocalizer["Clear"]</button>
+        </div>
+        <div class="bin-filters mb-3" id="deletedFilters" x-show="filterOpen">
+            <select class="form-select form-select-sm" aria-label="@SharedLocalizer["Categories"]" x-model="filters.category">
+                <option value="">@SharedLocalizer["All categories"]</option>
+                <template x-for="name in categories" :key="name"><option :value="name" x-text="name"></option></template>
+            </select>
+            <select class="form-select form-select-sm" aria-label="@SharedLocalizer["Tags"]" x-model="filters.tag">
+                <option value="">@SharedLocalizer["All Tags"]</option>
+                <template x-for="name in tags" :key="name"><option :value="name" x-text="name"></option></template>
+            </select>
+            <select class="form-select form-select-sm" aria-label="@SharedLocalizer["Deleted by"]" x-model="filters.actor">
+                <option value="">@SharedLocalizer["All users"]</option>
+                <template x-for="actor in actors" :key="actor.id"><option :value="actor.id" x-text="actor.name"></option></template>
+            </select>
+            <div class="d-flex align-items-center gap-2 flex-wrap small">
+                <span class="text-muted">@SharedLocalizer["Deleted on"]</span>
+                <input type="date" class="form-control form-control-sm w-auto" :max="filters.to || '9999-12-31'" :value="filters.from"
+                       aria-label="@SharedLocalizer["Start Date"]" x-on:change="changeDate($el, 'from')" />
+                <span>–</span>
+                <input type="date" class="form-control form-control-sm w-auto" :min="filters.from" max="9999-12-31" :value="filters.to"
+                       aria-label="@SharedLocalizer["End Date"]" x-on:change="changeDate($el, 'to')" />
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="setRange(1)">@SharedLocalizer["Today"]</button>
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="setRange(7)">@SharedLocalizer["Previous 7 days"]</button>
+                <button class="btn btn-sm btn-outline-secondary" x-on:click="setRange(30)">@SharedLocalizer["Previous 30 days"]</button>
             </div>
-        </template>
-    </div>
+        </div>
 
-    <div x-show="!isLoading && showPages" class="admin-main-entry-container admin-list mt-3">
-        <h5 class="mb-3">@SharedLocalizer["Pages"]</h5>
-        <template x-for="page in sortedPages" :key="page.id">
-            <div :id="`page-${page.id}`" class="admin-post-entry admin-list-item">
-                <div class="d-flex gap-3">
-                    <div class="flex-grow-1 admin-list-content">
-                        <h6 x-text="page.title"></h6>
-                        <div class="admin-list-actions flex-shrink-0">
-                            <i class="bi-calendar-event"></i>
-                            <time :data-utc-label="page.createTimeUtc" x-text="page.createTimeUtc"></time>
-                        </div>
-                    </div>
-                    <div>
-                        <button class="btn btn-sm btn-outline-accent btn-restore"
-                                x-on:click="restorePage(page.id)">
-                            <i class="bi-reply-fill"></i> @SharedLocalizer["Restore"]
-                        </button>
-                        @if (isOwner)
-                        {
-                            <button class="btn btn-outline-danger btn-sm btn-delete"
-                                    x-on:click="confirmDeletePage(page.id, page.title)">
-                                <i class="bi-trash"></i> @SharedLocalizer["Delete"]
-                            </button>
-                        }
-                    </div>
-                </div>
+        <div class="bin-selection sticky-top d-flex align-items-center gap-2 small" x-show.important="view.rows.length && !failed">
+            <label class="d-flex align-items-center gap-2 me-2">
+                <input type="checkbox" class="form-check-input mt-0" :checked="selected.length === view.rows.length"
+                       x-effect="$el.indeterminate = selected.length > 0 && selected.length < view.rows.length"
+                       :disabled="isLoading || saving" x-on:change="selectGroup(view.rows, $el.checked)" />
+                @SharedLocalizer["Select all results"] <span class="badge text-bg-secondary" x-text="view.rows.length"></span>
+            </label>
+            <span class="text-muted" x-show="!selected.length">@SharedLocalizer["Shift-click to select a range"]</span>
+            <div class="d-flex align-items-center gap-2 flex-grow-1" x-show.important="selected.length">
+                <strong role="status" x-text="labels.selection.replace('{0}', selected.length)"></strong>
+                <button class="btn btn-sm btn-link me-auto" x-on:click="resetSelection()">@SharedLocalizer["Deselect all"]</button>
+                <button class="btn btn-sm btn-accent" x-on:click="openBatch('restore', $el)">
+                    <i class="bi-arrow-counterclockwise"></i> @SharedLocalizer["Restore"]
+                </button>
+                @if (isOwner)
+                {
+                    <button class="btn btn-sm btn-outline-danger ms-2" x-on:click="openBatch('delete', $el)">
+                        <i class="bi-trash"></i> @SharedLocalizer["Delete permanently"]
+                    </button>
+                }
             </div>
-        </template>
+        </div>
+
+        <div class="admin-panel text-center py-5" x-show="!view.rows.length && !failed">
+            <i class="bi-search fs-3 text-muted"></i>
+            <h5 class="mt-3">@SharedLocalizer["No matching deleted posts"]</h5>
+        </div>
+        <div :class="{ 'with-preview': previewPost }" :style="{ '--preview-width': previewWidth + '%' }" :data-density="density"
+             x-on:keydown.arrow-down="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(1) }"
+             x-on:keydown.arrow-up="if (previewPost && $event.target.matches('.post-title, .preview-nav')) { $event.preventDefault(); movePreview(-1) }">
+            <div>
+                <template x-for="group in view.groups" :key="group.key">
+                    <section class="mb-4">
+                        <h6 class="small fw-semibold text-muted" x-show="group.key !== 'list'">
+                            <input type="checkbox" class="form-check-input mt-0 me-2" :aria-label="labels[group.key]"
+                                   :checked="groupCount(group.posts) === group.posts.length" :disabled="isLoading || saving || failed"
+                                   x-effect="$el.indeterminate = groupCount(group.posts) > 0 && groupCount(group.posts) < group.posts.length"
+                                   x-on:change="selectGroup(group.posts, $el.checked)" />
+                            <span x-text="labels[group.key]"></span>
+                            <span class="badge rounded-pill text-body-secondary bg-body-secondary ms-1" x-text="group.posts.length"></span>
+                        </h6>
+                        <div class="admin-panel p-0">
+                            <template x-for="post in group.posts" :key="post.id">
+                                <article class="bin-row" :id="'post-' + post.id" :class="{ selected: previewPost?.id === post.id, checked: selected.includes(post.id) }">
+                                    <input type="checkbox" class="form-check-input mt-0 flex-shrink-0" :aria-label="post.title"
+                                           :checked="selected.includes(post.id)" :disabled="isLoading || saving || failed"
+                                           x-on:click="selectPost(post, $event)" />
+                                    <div class="bin-content">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button class="bin-title" :aria-expanded="expanded === post.id" :aria-controls="'info-' + post.id"
+                                                    :aria-label="post.title" x-on:click="expanded = expanded === post.id ? null : post.id">
+                                                <i :class="expanded === post.id ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+                                            </button>
+                                            <button class="bin-title post-title text-truncate" :title="post.title" x-on:click="preview(post)" x-text="post.title"></button>
+                                        </div>
+                                        <div class="bin-meta">
+                                            <span class="status text-success-emphasis" x-show="post.status === 'Published'"><i class="bi-globe2"></i> @SharedLocalizer["Published"]</span>
+                                            <span class="status" x-show="post.status === 'Draft'"><i class="bi-file-earmark-text"></i> @SharedLocalizer["Draft"]</span>
+                                            <span class="text-truncate" x-show="density !== 'compact' && expanded !== post.id" x-text="post.metadata" :title="post.metadata"></span>
+                                        </div>
+                                        <div class="bin-details" :id="'info-' + post.id" x-show="expanded === post.id || density === 'comfortable'">
+                                            <p class="mb-1" x-show="expanded === post.id" x-text="post.metadata"></p>
+                                            <p class="mb-1" :class="{ excerpt: expanded !== post.id }" x-text="post.contentAbstract"></p>
+                                            <div>@SharedLocalizer["Create Time"] <time x-text="post.createdLabel"></time>
+                                                <span x-show="post.editedLabel"> · @SharedLocalizer["Last Modified"] <time x-text="post.editedLabel"></time></span>
+                                            </div>
+                                            <span class="text-muted">@SharedLocalizer["Slug"] · <span x-text="post.slug"></span></span>
+                                        </div>
+                                    </div>
+                                    <div class="bin-time small">
+                                        <time :datetime="post.deletedAtUtc" :title="post.deletedLabel" x-text="deletionTime(post)"></time>
+                                        <div class="text-muted text-truncate" :title="post.actorName" x-text="post.actorName"></div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-accent" :disabled="saving || isLoading || failed"
+                                            x-on:click="openAction('restore', post, $el)">
+                                        <i class="bi-arrow-counterclockwise"></i> @SharedLocalizer["Restore"]
+                                    </button>
+                                    <button class="btn btn-sm" x-show="!previewPost" x-on:click="preview(post)" aria-label="@SharedLocalizer["Preview"]"
+                                            title="@SharedLocalizer["Preview"]"><i class="bi-layout-split"></i></button>
+                                    @if (isOwner)
+                                    {
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@SharedLocalizer["Actions"]" :disabled="saving || isLoading || failed">
+                                                <i class="bi-three-dots"></i>
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-end">
+                                                <button class="dropdown-item text-danger" x-on:click="openAction('delete', post, $el.closest('.dropdown').querySelector('button'))">
+                                                    <i class="bi-trash me-2"></i>@SharedLocalizer["Delete permanently"]
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                </article>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+            </div>
+            <partial name="_PostPreviewPane" model="Moonglade.Features.Post.PostListKind.Deleted" />
+        </div>
     </div>
 </div>
+
+<partial name="_PostQuickOpen" />
+<partial name="_RecycleBinConfirm" />

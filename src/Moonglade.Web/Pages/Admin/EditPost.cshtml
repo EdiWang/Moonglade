@@ -9,8 +9,7 @@
 }
 
 @section scripts {
-    <script src="~/lib/tagify/tagify.js"></script>
-    <script type="module" src="~/js/app/admin.editpost.mjs"></script>
+    <script type="module" src="~/js/app/admin.editpost.mjs" asp-append-version="true"></script>
 }
 
 @section navbarActions {
@@ -31,7 +30,6 @@
 }
 
 @section head {
-    <link href="~/lib/tagify/tagify.css" rel="stylesheet" />
     <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
@@ -39,6 +37,7 @@
 
 <div id="localizedStrings" style="display:none"
      data-please-enter-content="@SharedLocalizer["Please enter content."]"
+     data-save-unconfirmed="@SharedLocalizer["Save not confirmed"]"
      data-post-saved="@SharedLocalizer["Post saved successfully."]"
      data-auto-save-on="@SharedLocalizer["Auto save is on."]"
      data-auto-save-off="@SharedLocalizer["Auto save is off."]"
@@ -52,6 +51,10 @@
      data-post-unpublished="@SharedLocalizer["Post unpublished"]"
      data-confirm="@SharedLocalizer["Confirm"]"
      data-modify="@SharedLocalizer["Modify"]"
+     data-update-scheduled="@SharedLocalizer["Update scheduled post"]"
+     data-update-published="@SharedLocalizer["Update published post"]"
+     data-update-preview="@SharedLocalizer["Update and preview"]"
+     data-update-warning="@SharedLocalizer["Readers will see these changes immediately."]"
      data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"></div>
 
 <div x-show="isLoading" class="text-muted mb-3" :class="{ 'd-flex align-items-center': isLoading }">
@@ -184,7 +187,7 @@
                     </div>
                     <div class="card-body border-top">
                         <div class="mb-1">
-                            <input type="text" id="post-tags-input" placeholder="@SharedLocalizer["Tags"]" />
+                            <partial name="_TagInput" model='("post-tags-input", "tagInput", "Tags")' />
                         </div>
 
                         <div class="form-floating">
@@ -205,9 +208,7 @@
                             </a>
                         </h6>
 
-                        <input type="text" id="post-categories-input"
-                               placeholder="@SharedLocalizer["Categories"]"
-                               aria-label="@SharedLocalizer["Categories"]" />
+                        <partial name="_TagInput" model='("post-categories-input", "categoryInput", "Categories")' />
                     </div>
                 </div>
             </div>
@@ -217,10 +218,9 @@
             <button type="submit"
                     class="btn btn-outline-accent"
                     id="btn-save"
-                    x-bind:disabled="isSaving"
-                    x-on:click="submitAction = 'save'">
-                <span x-show="formData.postStatus === 'Draft'" x-cloak>@SharedLocalizer["Save"]</span>
-                <span x-show="formData.postStatus === 'Published' || formData.postStatus === 'Scheduled'" x-cloak>@SharedLocalizer["Update"]</span>
+                    x-bind:disabled="isSaving">
+                <span x-show="isDraftPost()" x-cloak>@SharedLocalizer["Save"]</span>
+                <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
             </button>
 
             <button type="submit"
@@ -228,9 +228,10 @@
                     id="btn-preview"
                     x-show="formData.postStatus !== 'Published'"
                     x-cloak
-                    x-bind:disabled="isSaving"
-                    x-on:click="submitAction = 'preview'">
-                <i class="bi-eye me-1"></i>@SharedLocalizer["Preview"]
+                    x-bind:disabled="isSaving">
+                <i class="bi-eye me-1"></i>
+                <span x-show="isDraftPost()">@SharedLocalizer["Preview"]</span>
+                <span x-show="isScheduledPost()">@SharedLocalizer["Update and preview"]</span>
             </button>
 
             <button x-show="formData.postStatus !== 'Published'" x-cloak
@@ -249,41 +250,46 @@
 
             <div class="schedule-info d-inline-block text-muted ms-4" x-html="scheduleInfoHtml"></div>
         </div>
+    </form>
 
-        <!-- Publish Modal -->
-        <div class="modal fade" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="publishModalLabel">@SharedLocalizer["Publish"]</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+    <div class="modal" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="publishModalLabel">@SharedLocalizer["Publish"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-check form-switch mb-3">
+                        <input type="checkbox"
+                               x-model="publishFeedIncluded"
+                               class="form-check-input"
+                               id="publishFeedIncluded">
+                        <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
                     </div>
-                    <div class="modal-body">
-                        <div class="form-check form-switch mb-3">
-                            <input type="checkbox"
-                                   x-model="formData.feedIncluded"
-                                   class="form-check-input"
-                                   id="publishFeedIncluded">
-                            <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
-                        </div>
-                        <div class="form-check form-switch mb-3">
-                            <input type="checkbox"
-                                   x-model="enableSchedule"
-                                   class="form-check-input"
-                                   id="enableScheduleToggle">
-                            <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
-                        </div>
-                        <div x-show="enableSchedule" x-cloak class="mb-2">
-                            <label class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
-                            <input type="datetime-local" x-model="formData.scheduledPublishLocalTime" class="form-control" :min="minScheduleDate" />
-                        </div>
+                    <div class="form-check form-switch mb-3">
+                        <input type="checkbox"
+                               x-model="enableSchedule"
+                               class="form-check-input"
+                               id="enableScheduleToggle">
+                        <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                        <button type="button" class="btn btn-accent" x-on:click="submitPublish">@SharedLocalizer["Submit"]</button>
+                    <div x-show="enableSchedule" x-cloak class="mb-2">
+                        <label for="publishTime" class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
+                        <input id="publishTime" type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
+                               :disabled="!enableSchedule" required />
+                        <small class="text-muted" x-text="formData.clientTimeZoneId"></small>
                     </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
+                    <button type="button" class="btn btn-accent" x-on:click="submitPublish" :disabled="isSaving">
+                        <span x-show="!enableSchedule">@SharedLocalizer["Publish Now"]</span>
+                        <span x-show="enableSchedule && isDraftPost()">@SharedLocalizer["Schedule Publish"]</span>
+                        <span x-show="enableSchedule && !isDraftPost()">@SharedLocalizer["Reschedule"]</span>
+                    </button>
                 </div>
             </div>
         </div>
-    </form>
+    </div>
 </div>

@@ -11,20 +11,16 @@ public record CommentReplyEvent(
     string CommentContent,
     string Title,
     string ReplyContentHtml,
-    string PostLink) : IEvent
-{
-    [JsonIgnore]
-    public BlogSettingsSnapshot Snapshot { get; init; }
-}
+    string PostLink,
+    [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : IEvent;
 
 public class CommentReplyNotificationHandler(
     IEmailNotificationQueue queue,
-    IBlogConfig blogConfig,
     EmailCapabilityStatus capabilityStatus) : IEventHandler<CommentReplyEvent>
 {
     public async Task HandleAsync(CommentReplyEvent notification, CancellationToken ct)
     {
-        var settings = notification.Snapshot ?? blogConfig.Capture();
+        var settings = notification.Snapshot;
         if (!capabilityStatus.IsAvailable || !settings.NotificationSettings.EnableEmailSending)
         {
             return;

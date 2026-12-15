@@ -10,11 +10,6 @@ public sealed record SEOSettings : IBlogSettings<SEOSettings>
     [MaxLength(64)]
     public string CanonicalPrefix { get; init; }
 
-    [Required]
-    [Display(Name = "Meta keyword")]
-    [MaxLength(256)]
-    public string MetaKeyword { get; init; }
-
     [Display(Name = "Enable Site Map")]
     public bool EnableSiteMap { get; init; } = true;
 
@@ -33,5 +28,5 @@ public sealed record SEOSettings : IBlogSettings<SEOSettings>
     public string RobotsTxtContent { get; init; }
 
     [JsonIgnore]
-    public static SEOSettings DefaultValue => new() { MetaKeyword = "moonglade" };
+    public static SEOSettings DefaultValue => new();
 }

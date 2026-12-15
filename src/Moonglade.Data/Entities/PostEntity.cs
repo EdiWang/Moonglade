@@ -22,12 +22,14 @@ public class PostEntity
     public DateTime? PubDateUtc { get; set; }
     public DateTime? LastModifiedUtc { get; set; }
     public DateTime? ScheduledPublishTimeUtc { get; set; }
+    public DateTime? DeletedAtUtc { get; set; }
+    public Guid? DeletedByAccountId { get; set; }
     public bool IsDeleted { get; set; }
     public bool IsOutdated { get; set; }
     public bool IsFeatured { get; set; }
     public bool ContainsAiAssistedContent { get; set; }
     public string RouteLink { get; set; }
-    public PostStatus PostStatus { get; set; }
+    public PostStatus PostStatus { get; set; } = PostStatus.Draft;
     public string Keywords { get; set; }
     public string ContentType { get; set; }
 

@@ -7,13 +7,12 @@ using Moonglade.ActivityLog;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Category;
-using Moonglade.Features.Post;
+using Moonglade.Features.Comment;
 using Moonglade.Moderation;
 using Moonglade.Web.Controllers;
 using Moonglade.Web.Models;
 using Moonglade.Web.Services;
 using Moonglade.Web.Tests.TestSupport;
-using Moq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -31,13 +30,21 @@ public class CollaboratorAccessHttpTests
         ("GET", "/admin/post/recycle-bin"), ("GET", "/admin/page"), ("GET", "/admin/page/edit"),
         ("GET", $"/admin/page/edit/{Id}"), ("GET", $"/admin/page/preview/{Id}"),
         ("GET", "/admin/page/recycle-bin"), ("GET", "/admin/category"), ("GET", "/admin/tags"),
-        ("GET", "/admin/comments"),
+        ("GET", "/admin/comments"), ("GET", "/admin/comments?status=unpublished"),
         ("GET", "/api/post/list"), ("GET", "/api/post/meta"), ("GET", "/api/post/drafts"), ("GET", $"/api/post/{Id}"),
-        ("POST", "/api/post/createoredit"), ("PUT", $"/api/post/{Id}/publish"), ("PUT", $"/api/post/{Id}/unpublish"),
+        ("POST", $"/api/post/drafts/{Id}/preview"), ("POST", "/api/post/drafts/word-counts"),
+        ("PUT", $"/api/post/drafts/{Id}/recycle"),
+        ("GET", "/api/post/quick-open"), ("POST", $"/api/post/{Id}/preview"),
+        ("GET", $"/api/post/{Id}/metadata"), ("PATCH", $"/api/post/{Id}/metadata"),
+        ("POST", "/api/post/bulk"), ("POST", "/api/post/createoredit"), ("PUT", $"/api/post/{Id}/publish"), ("PUT", $"/api/post/{Id}/unpublish"),
         ("DELETE", $"/api/post/{Id}/recycle"), ("POST", "/api/post/keep-alive"), ("GET", "/api/post/list/recyclebin"),
-        ("GET", "/api/schedule/list"), ("PUT", $"/api/schedule/cancel/{Id}"), ("PUT", $"/api/schedule/postpone/{Id}"),
+        ("POST", $"/api/post/recyclebin/{Id}/preview"),
+        ("PUT", $"/api/schedule/{Id}/schedule"), ("PUT", $"/api/schedule/{Id}/reschedule"),
+        ("PUT", $"/api/schedule/{Id}/publish"), ("PUT", $"/api/schedule/{Id}/cancel"), ("PUT", $"/api/schedule/{Id}/recycle"),
+        ("POST", "/api/post/recyclebin/restore"),
         ("POST", $"/api/post/{Id}/restore"), ("POST", $"/api/post/page/{Id}/restore"),
         ("GET", "/api/page/segment/list"), ("GET", $"/api/page/{Id}"), ("POST", "/api/page"),
+        ("PATCH", $"/api/page/{Id}/properties"), ("POST", "/admin/page/preview?handler=Render"),
         ("PUT", $"/api/page/{Id}"), ("DELETE", $"/api/page/{Id}"),
         ("GET", "/api/category/list"), ("GET", "/api/category/100"), ("POST", "/api/category"),
         ("PUT", "/api/category/100"), ("DELETE", "/api/category/100"),
@@ -68,7 +75,7 @@ public class CollaboratorAccessHttpTests
         ("GET", "/api/widgets"), ("POST", "/api/widgets/preview"), ("PUT", "/api/widgets"),
         ("POST", "/api/theme"), ("DELETE", "/api/theme/100"),
         ("GET", "/api/mention/list"), ("DELETE", "/api/mention"), ("DELETE", "/api/mention/clear"),
-        ("GET", "/api/activitylog/eventtypes"), ("GET", "/api/activitylog/list"),
+        ("GET", "/api/activitylog/eventtypes"), ("GET", "/api/activitylog/list"), ("GET", "/api/activitylog/export"),
         ("GET", "/api/activitylog/1/metadata"), ("DELETE", "/api/activitylog/clear"),
         ("GET", "/api/dataporting/export/posts"), ("GET", "/api/dataporting/export/pages"),
         ("GET", "/api/site-verification-files/list"), ("GET", $"/api/site-verification-files/{Id}"),
@@ -78,6 +85,7 @@ public class CollaboratorAccessHttpTests
         ("PUT", "/api/account/email"), ("GET", "/api/account/password/generate"), ("PUT", "/api/account/password/local"),
         ("PUT", "/api/account/totp/local/reset"), ("POST", "/avatar"), ("POST", "/api/account/avatar"),
         ("PUT", "/api/account/avatar/gravatar"), ("GET", "/auth/me"),
+        ("POST", "/api/post/recyclebin/destroy"),
         ("DELETE", $"/api/post/{Id}/destroy"), ("DELETE", $"/api/post/page/{Id}/destroy"),
         ("DELETE", "/api/post/recyclebin"), ("DELETE", "/api/post/page/recyclebin")
     ];
@@ -90,6 +98,19 @@ public class CollaboratorAccessHttpTests
         ("HEAD", "/image/sample.svg"), ("POST", $"/api/comment/{Id}"), ("POST", "/webmention"),
         ("POST", "/api/postview"), ("POST", "/api/language/set")
     ];
+
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("collaborator")]
+    public async Task LegacyScheduled_RedirectsToFilteredDrafts(string user)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(ct: ct, enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, user, ct);
+        using var response = await client.GetAsync("/admin/post/scheduled", ct);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/admin/post/draft?filter=scheduled", response.Headers.Location?.OriginalString);
+    }
 
     [Fact]
     public async Task DirectRoutes_EnforceContentAndOwnerPermissionsWithValidAntiforgery()
@@ -123,11 +144,7 @@ public class CollaboratorAccessHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(Mock.Of<IModeratorService>());
-                services.AddSingleton<CommentSubmissionGuard>();
-            },
+            configureServices: AddCommentServices,
             enableAntiforgeryEndpoint: true,
             additionalControllers: [typeof(PostController), typeof(CategoryController), typeof(CommentController), typeof(RecycleBinController)]);
         using var collaborator = await CreateClientAsync(fixture, "collaborator", ct);
@@ -232,11 +249,7 @@ public class CollaboratorAccessHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
-            configureServices: services =>
-            {
-                services.AddSingleton(Mock.Of<IModeratorService>());
-                services.AddSingleton<CommentSubmissionGuard>();
-            },
+            configureServices: AddCommentServices,
             enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
         var commentId = Guid.NewGuid();
         var postId = Guid.NewGuid();
@@ -277,6 +290,80 @@ public class CollaboratorAccessHttpTests
         using var comments = JsonDocument.Parse(await collaborator.GetStringAsync("/api/comment/list?isApproved=false", ct));
         Assert.Equal(commentId, Assert.Single(comments.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
         Assert.Equal(2, (await fixture.Store.ReadLogsAsync(ct)).Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Anonymous_InvalidComment_ReturnsValidationProblem(bool missingBody)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            configureServices: AddCommentServices,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        var payload = missingBody ? null : new CommentRequest { Username = "Reader", Content = "Hello" };
+        using var response = await client.PostAsJsonAsync($"/api/comment/{Id}", payload, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+        Assert.NotEmpty(problem!.Errors[missingBody ? string.Empty : "postId"]);
+    }
+
+    [Fact]
+    public async Task Collaborator_BlankReply_ReturnsValidationProblem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            configureServices: AddCommentServices,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(CommentController)]);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        using var response = await client.PostAsJsonAsync($"/api/comment/{Id}/reply", " ", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+        Assert.NotEmpty(problem!.Errors[string.Empty]);
+    }
+
+    [Theory]
+    [InlineData("/post", "/post")]
+    [InlineData("https://example.test/", "/")]
+    public async Task Anonymous_SetLanguage_SetsCultureCookieAndRedirectsLocally(string returnUrl, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(LanguageController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        using var form = new FormUrlEncodedContent([new("culture", " en-GB "), new("returnUrl", returnUrl)]);
+        using var response = await client.PostAsync("/api/language/set", form, ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Location?.OriginalString);
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains(".AspNetCore.Culture=c=en-GB|uic=en-GB", Uri.UnescapeDataString(cookie));
+    }
+
+    [Theory]
+    [InlineData(" ", "Culture parameter is required")]
+    [InlineData("!", "Invalid culture format")]
+    public async Task Anonymous_InvalidCulture_ReturnsBadRequestWithoutCookie(string culture, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(LanguageController)]);
+        using var client = await CreateClientAsync(fixture, null, ct);
+        using var form = new FormUrlEncodedContent([new("culture", culture), new("returnUrl", "/")]);
+        using var response = await client.PostAsync("/api/language/set", form, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(expected, await response.Content.ReadAsStringAsync(ct));
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    private static void AddCommentServices(IServiceCollection services)
+    {
+        services.AddContentModerator();
+        services.AddSingleton<CommentSubmissionGuard>();
     }
 
     private static async Task<HttpClient> CreateClientAsync(ActivityLogHttpFixture fixture, string? user, CancellationToken ct)

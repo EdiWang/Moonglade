@@ -48,7 +48,6 @@
 .widget-editor-fields h3 { font-size: .9375rem; font-weight: 600; margin: 0 0 16px; }
 .widget-field-error { color: var(--bs-danger); font-size: .75rem; overflow-wrap: anywhere; }
 .widget-field-error:not(:empty) { margin-top: 5px; }
-.widget-move-actions { display: flex; gap: 8px; }
 .widget-content-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--bs-border-color); padding-top: 20px; margin-bottom: 16px; }
 .widget-content-heading h3 { margin: 0; }
 .widget-item { border: 1px solid var(--bs-border-color); border-radius: 6px; margin-bottom: 12px; background: var(--bs-tertiary-bg); }

@@ -12,7 +12,7 @@ public static class SettingsAuditFields
         [
             nameof(GeneralSettings.LogoText), nameof(GeneralSettings.SiteTitle),
             nameof(GeneralSettings.SideBarOption), nameof(GeneralSettings.WidgetsProfile),
-            nameof(GeneralSettings.HotTagAmount), nameof(GeneralSettings.WidgetsCategoryList),
+            nameof(GeneralSettings.WidgetsCategoryList),
             nameof(GeneralSettings.WidgetsSubscriptionButtons),
             nameof(GeneralSettings.DefaultLanguageCode)
         ],
@@ -55,8 +55,7 @@ public static class SettingsAuditFields
         nameof(AdvancedSettings) =>
         [
             nameof(AdvancedSettings.EnableWebmention), nameof(AdvancedSettings.EnableOpenSearch),
-            nameof(AdvancedSettings.EnableFoaf), nameof(AdvancedSettings.EnableOpml),
-            nameof(AdvancedSettings.EnablePostScheduler), nameof(AdvancedSettings.WarnPostExternalLink),
+            nameof(AdvancedSettings.EnableOpml), nameof(AdvancedSettings.WarnPostExternalLink),
             nameof(AdvancedSettings.WarnCommentExternalLink)
         ],
         nameof(AppearanceSettings) => [nameof(AppearanceSettings.ThemeId), nameof(AppearanceSettings.EnableCustomCss)],

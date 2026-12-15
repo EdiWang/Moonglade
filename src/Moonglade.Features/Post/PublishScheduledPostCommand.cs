@@ -18,24 +18,27 @@ public class PublishScheduledPostCommandHandler(
         var dueCutoffUtc = timeProvider.GetUtcNow().UtcDateTime;
         DateTime? publicationTime = null;
         List<PostEntity> scheduledPosts;
+        HashSet<Guid> firstPublications;
         int rows;
         while (true)
         {
             scheduledPosts = await db.Post
-                .Where(p => p.PostStatus == PostStatus.Scheduled && !p.IsDeleted && p.ScheduledPublishTimeUtc <= dueCutoffUtc)
+                .ScheduledDrafts()
+                .Where(p => p.ScheduledPublishTimeUtc <= dueCutoffUtc)
                 .ToListAsync(ct);
 
             if (scheduledPosts.Count == 0) return 0;
 
             publicationTime ??= timeProvider.GetUtcNow().UtcDateTime;
+            firstPublications = scheduledPosts.Where(p => !p.PubDateUtc.HasValue).Select(p => p.Id).ToHashSet();
             foreach (var post in scheduledPosts)
             {
-                PostEntityHelper.SetStatus(post, PostStatus.Published, publicationTime);
+                PostEntityHelper.Publish(post, publicationTime.Value);
             }
 
             try
             {
-                rows = await db.SaveChangesAsync(ct);
+                rows = await PostEntityHelper.SaveWithRoutesAsync(db, scheduledPosts, ct);
                 break;
             }
             catch (DbUpdateConcurrencyException ex) when (ex.Entries.Count > 0 && ex.Entries.All(entry =>
@@ -49,7 +52,9 @@ public class PublishScheduledPostCommandHandler(
         if (rows > 0)
         {
             var publications = Array.AsReadOnly(scheduledPosts
-                .Select(post => new ScheduledPostPublication(post.Id, post.Title, publicationTime.Value))
+                .Select(post => new ScheduledPostPublication(post.Id, post.Title, publicationTime.Value,
+                    new PostPublication(post.Id, post.RouteLink, post.PostContent,
+                        firstPublications.Contains(post.Id), post.LastModifiedUtc)))
                 .ToArray());
             try
             {
@@ -57,7 +62,7 @@ public class PublishScheduledPostCommandHandler(
             }
             finally
             {
-                // A cache failure after commit must not suppress the independent activity handoff.
+                // A cache failure after commit must not suppress activity or notifications.
                 try
                 {
                     await eventMediator.PublishAsync(new ScheduledPostsPublishedEvent(publications), cancellationToken: CancellationToken.None);

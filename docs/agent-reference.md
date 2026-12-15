@@ -7,7 +7,7 @@ Use this reference to locate the owning code and check task-specific contracts. 
 | Project under `src/` | Responsibility |
 | --- | --- |
 | `Moonglade.Web` | Host composition, Razor Pages, HTTP endpoints, and assets |
-| `Moonglade.Features` | Post, page, category, tag, comment, asset, recycle bin, and view-count commands and queries |
+| `Moonglade.Features` | Dashboard, post, page, category, tag, comment, asset, recycle bin and view-count commands and queries |
 | `Moonglade.Data` | `BlogDbContext`, entities, shared mappings, read models, and import/export |
 | `Moonglade.Data.PostgreSql`, `Moonglade.Data.SqlServer` | Provider registration and mappings |
 | `Moonglade.Configuration`, `Moonglade.Setup` | Ordinary settings and writes, database creation, installation metadata, and initialization |
@@ -33,7 +33,7 @@ Use this reference to locate the owning code and check task-specific contracts. 
 
 ### Migration Verification
 
-Use the [database guide](../database/README.md) for paired manual scripts, order, and execution. On disposable databases for both providers, verify schema and data after the first run and check that the second run preserves them. Remove temporary fixtures, run `Moonglade.Setup.Tests` for mapping or initialization changes, and report any unverified provider.
+Use the [database guide](../database/README.md) for script order and recovery. Follow the [upgrade skill](../.agents/skills/moonglade-db-upgrade/SKILL.md#verify-on-both-providers) for disposable databases, first-run and rerun checks, fresh initialization and cleanup. Run `Moonglade.Setup.Tests` for mapping or initialization changes. Report any unverified provider.
 
 ## Configuration
 
@@ -54,22 +54,30 @@ Use the [database guide](../database/README.md) for paired manual scripts, order
 
 ## Blog Content
 
-- Share the article Markdown path across public posts, previews, and full feeds. Preserve documented palette tokens and feed fallback colors. Add Bootstrap classes to Markdown pipe tables while preserving authored HTML tables. Keep comment Markdown on its own policy. [Post colors](../README.md#markdown-post-colors)
-- `PostEntityHelper.SetStatus` updates status, publication and schedule times, and the route together. Deletion is independent. Keep the date-and-slug URL and original publication date when editing a published post. Publication uses actual UTC time. Automatic publication preserves `LastModifiedUtc`.
+- Share the article Markdown path across public posts, previews, and full feeds. Preserve documented palette tokens and feed fallback colors. Add Bootstrap classes to Markdown pipe tables while preserving authored HTML tables. Keep comment Markdown on its own policy. [Post colors](writing.md#markdown-post-colors)
+- `PostStatus` is `Draft` or `Published`. `POST /api/post/createoredit` sends the **current** `postStatus` (`Draft` for new posts) and an `action`: `Save` preserves status and schedule, `Publish` publishes a draft, and `Schedule` sets a future deadline on a draft using `scheduledPublishLocalTime` and `clientTimeZoneId`. Invalid times return 400, not immediate publication. `PostEntityHelper.Publish` handles manual and automatic publication. Automatic publication preserves `LastModifiedUtc`.
+- Publication assigns a date and route on first publication only. Unpublish, recycle, restore and republish preserve both. Check status and deletion, not the date or route, for public visibility. `PostEntityHelper.SaveWithRoutesAsync` reserves routes even on drafts and recycled posts until a slug change or permanent deletion. Conflicts receive an eight-character suffix within the 128-character slug limit. The editor reflects the saved slug unless the author changed it during the request.
 - Web coordinates saves in `Commands/PostManagementCommands.cs`. Simple actions such as publish, unpublish, and recycle dispatch feature commands directly. Pass request cancellation through lookups and writes. After commit, cache invalidation, scheduler wake-up, activity, and notification handoff run independently of the request.
+- In the post editor, allow one save at a time. Compare current edits with the submitted snapshot, excluding the server-assigned ID and modification time. Keep changes made during the request dirty.
+- For editor saves, return HTTP 409 for missing posts and optimistic concurrency conflicts. Let the global exception handler handle unexpected write failures. Log postcommit notification failures and return the committed ID and timestamp. Bulk post edits retry only optimistic concurrency conflicts involving the selected posts or their targeted relationships.
 - Admin post lists and public search cap navigation at 2,000 pages, count all matches, and break sort ties by post ID. The admin API rejects over-limit requests. Public search redirects to the last available page, or page 1 for an empty result.
-- Scheduled publishing includes overdue, nondeleted posts with a schedule, rechecks the enable switch before dispatch, and uses the shared `TimeProvider`. Settings changes wake the service, and dispatched work completes.
-- Post writes use status, deletion, schedule and modification time for optimistic concurrency. Preserve the existing HTTP 409 responses for single-post conflicts. The scheduled batch reloads eligible rows and retries, and only the committing worker hands off results. `ScheduledPostsPublishedEvent` carries committed snapshots for best-effort System activity even if cache notification fails. Preserve the cache exception and keep Features independent of Web and ActivityLog.
+- Scheduled publishing always runs and includes overdue, nondeleted drafts with a schedule. It uses the shared `TimeProvider` and rechecks at least every five minutes, even for distant deadlines. A capped wait triggers a new query, not early publication. Committed schedule changes wake the worker without canceling dispatched work, even if cache invalidation fails. Apply database upgrade 18 before startup.
+- Post writes use status, deletion, schedule and modification time for optimistic concurrency. Preserve the existing HTTP 409 responses for single-post conflicts. The scheduled batch reloads eligible rows and retries, and only the committing worker hands off results. `ScheduledPostsPublishedEvent` carries committed snapshots for independent System activity and publication notifications even if cache notification fails. Preserve the cache exception and keep Features independent of Web and ActivityLog.
+- Editor saves of published content call `PostPublicationDispatcher` with the captured settings. Both Publish Now paths raise `PostPublishedEvent`; automatic publication uses the scheduled batch event instead. Capture first publication and previous modification time before mutation, but use the final route after collision resolution. Never infer first publication from equal timestamps or use an ambient HTTP request for the scheduler.
 - Save independent pages and their stylesheets together. Reuse existing stylesheet IDs on edits, retain stylesheets for restoration, and remove them with permanent deletion. Preserve concurrency checks on the stylesheet reference, deletion flag, and update time. The public page route and sitemap share the published, nondeleted filter.
 - Post counters use process-local locks keyed by post ID. Update total and UTC daily views in one save. HTTP view deduplication is also process-local.
 
 ## Comments and Moderation
 
-- Apply host rate limiting and honeypot checks before `CreateCommentCommand`. Keep `formRenderedUtc` in the success response for older clients. Feature rules use captured settings and delegate keyword moderation to `Moonglade.Moderation`.
+- Apply host rate limiting and honeypot checks before `CreateCommentCommand`. Keep `formRenderedUtc` in the success response for older clients. Comment and reply commands and their notification events require the same settings snapshot captured by Web. Pass its keywords to `Moonglade.Moderation` and use one filter for both username and content.
 - Share the comment Markdown policy across public views, admin views, and email. Preserve URL validation and encoding. Use `TrustedHtml` only for rendered comment or reply bodies.
 - Commit explicit approval changes and their activity entries together. Use the generated activity ID to verify uncertain commits so a concurrent request's approval state cannot be mistaken for the current transaction's work.
-- Serialize approval and reply creation by holding the approved parent row through the reply transaction on both providers. The reply endpoint's optional `replyId` identifies one exact submission for safe retries. Only the first successful write dispatches activity and eligible email after commit. [Reply contract](comment-inbox-delivery-plan.md#implementation-boundaries)
 - Capture recipients and notification settings when enqueueing. The SMTP worker reads the current sender display name on each delivery attempt. Keep the patched `System.Security.Cryptography.Pkcs` references in Email and SQL Server until their transitive dependencies resolve a patched version. [Email notifications](operations.md#email-notifications)
+
+### Comment reply retries
+
+- Serialize approval and reply creation by holding the approved parent row through the reply transaction on both providers. The reply endpoint's optional `replyId` identifies one exact submission for safe retries. Only the first successful write dispatches activity and eligible email after commit.
+- [POST /api/comment/{commentId}/reply](../src/Moonglade.Web/Controllers/CommentController.cs) accepts a reply string and optional `replyId` query parameter. An empty GUID returns 400. The [handler](../src/Moonglade.Features/Comment/ReplyCommentCommand.cs) returns the saved reply for the same ID, parent and text. Reusing the ID for a different submission or adding a new reply to an unapproved comment returns 409. A missing parent returns 404.
 
 ## Authentication and Security
 
@@ -95,19 +103,92 @@ Use the [database guide](../database/README.md) for paired manual scripts, order
 ## Caching and Side Effects
 
 - Publish `PostChangedEvent` after committed post, category, and tag changes that affect article output. `PostCacheInvalidator` clears post and category feed partitions and advances post, feed, and sitemap generations. Page writes advance page and sitemap generations independently. Failed writes, empty writes, and view counters leave these generations alone.
-- Keep generation-based keys so in-flight readers cannot refill current keys with stale data. Use the same captured settings and owner values in keys and factories. Query approved comments independently from the article cache. Check FOAF and sitemap switches before cache lookup.
-- Configuration changes refresh feeds for General, SEO, Feed, and Image, sitemap for General and SEO, and theme CSS for Appearance. Advanced changes wake scheduled publishing. Profile changes refresh feeds, and theme creation or deletion advances its generation. Preserve custom CSS ETags.
+- Keep generation-based keys so in-flight readers cannot refill current keys with stale data. Use the same captured settings and owner values in keys and factories. Query approved comments independently from the article cache. Check the sitemap switch before cache lookup.
+- Configuration changes refresh feeds for General, SEO, Feed, and Image, sitemap for General and SEO, and theme CSS for Appearance. Profile changes refresh feeds, and theme creation or deletion advances its generation. Preserve custom CSS ETags.
 - Reuse LiteBus events, `CannonService`, and the email outbox for side effects. Keep bounded queue overflow off the request path.
+
+## Dashboard
+
+- Both Dashboard routes use the administrator policy. Comment links use the existing inbox policy and can preselect Unpublished. Counts reflect the same built-in comment statuses as the inbox. Capture settings for each request. Read the earliest eligible scheduled time without triggering publication.
+- Keep trend and ranking windows aligned on complete UTC days, with a separate current-day-inclusive calendar summary. Read daily counts with grouped 64-bit sums. Preserve the difference between an absent day and a stored zero. Compare two periods only when each contains records for every day.
+- Aggregate the ranking totals for the three windows across currently published, nondeleted posts. Filter outdated posts before limiting that list, apply the publication-date and ID tie breakers and batch-fetch winning metadata. Historical views can contribute to the site trend even when an article is excluded from both lists.
+- Keep the chart and rankings in the same period selection. The owner can change `?days=7`, `?days=28` or `?days=90` without another data request. Use the Dashboard query and HTTP tests for semantics and access, and Edge for labels, focus and layout. [Integrated acceptance](../src/Tests/README.md#dashboard-integrated-acceptance)
 
 ## Frontend and Localization
 
+[Shared UI and assets](#shared-ui-and-assets) · [Localization](#localization) · [Post editor and Markdown](#post-editor-and-markdown) · [Published posts](#published-posts) · [Drafts](#drafts) · [Scheduled posts](#scheduled-posts) · [Recycle Bin and Undo](#recycle-bin-and-undo) · [Quick Open and saved views](#quick-open-and-saved-views) · [Comments and mentions](#comments-and-mentions) · [Widgets and menus](#widgets-and-menus) · [Settings and account](#settings-and-account) · [Activity logs and tags](#activity-logs-and-tags)
+
+### Shared UI and assets
+
 - Build on Razor, Bootstrap, Alpine.js, and modules under `wwwroot/js/app`. Prefer shared admin patterns. Keep secondary navigation links accessible, toolbars outside the main scroller, and the editor full-screen. Restore focus after offcanvas use and preserve page-size focus on refresh.
 - Keep third-party assets under `wwwroot/lib` or `wwwroot/js/3rd`. Alpine.js uses the official `dist/module.esm.min.js` bundle under `wwwroot/lib/alpinejs`. Update its versioned filename and the import in `wwwroot/js/app/alpine-init.mjs` together. Update Bootstrap CSS, bundled script, and source maps together. Load Moonglade.Editor from its package static assets.
-- Keep widget edits in a local draft and save the complete collection explicitly. Preserve unchanged content JSON and the draft on failure, and confirm retries of uncertain saves. Preview shares Save validation via `WidgetCollectionRequest.Materialize` and renders the real sidebar with the submitted draft, bypassing the saved cache even for an empty draft. Keep preview inert, sandboxed, and protected by administrator authorization and antiforgery. Escape embedded custom CSS for the raw-text context. [Widget release checks](../src/Tests/README.md#widget-composer-release-acceptance)
-- Keep Activity Logs keyboard-accessible and render detail values as plain text. Ignore stale detail responses after selection changes. In Tags, show all linked posts, including drafts and recycled posts, and save staged unlinks together with the name.
-- In Comments, scroll the results pane to append comments. Changing the status, search, or filters starts a new result set. Bulk selection applies to loaded comments, and newly loaded rows start unchecked.
-- In Mentions, click a card or use its title button to select it. The toolbar uses one Delete selected button for both modes. Multi-select keeps the current selection, shows checkboxes, and lets card clicks and checkboxes toggle individual selections. Turning off Multi-select clears the selection.
-- Keep menu changes in a page-local draft and submit the complete custom menu only on publication. The preview shows the fixed system entries and the draft's custom entries. Keep drafts on publication errors and retain keyboard reordering for top-level items. The public renderer sorts child links by title.
-- Settings and Account share the `.admin-settings-page` layout. Keep disclosures keyboard-operable and independent of saving. Coordinate sidebar and feed controls with their stored settings and rollback behavior. Gravatar saves independently, and the avatar editor submits the selected 300 × 300 JPEG. Preserve the `.blogadmin-avatar` refresh hook.
-- Load the local Mermaid bundle only when the post or draft preview contains a Mermaid block. Exclude Mermaid blocks from highlight.js. Register code sample languages in both `post.highlight.mjs` and `admin.editor.module.mjs`.
+
+### Localization
+
 - Use neutral English resource keys with `IStringLocalizer<Program>` and update all five `Program.*.resx` translations for changes. Use Hong Kong terminology for `zh-Hant` and France terminology for `fr-FR`. Preserve placeholders and pass translations as text or data attributes.
+
+### Post editor and Markdown
+
+- Keep pending publication choices separate from saved post fields. Retain the schedule and feed selection after validation or request failure, and discard pending choices on dismissal. Save shortcuts and update buttons require confirmation for scheduled and published posts. Show the saved schedule or immediate reader impact. Scheduled “Update and preview” also writes and requires confirmation.
+- `_TagInput.cshtml` and `admin.tag-input.mjs` share tag entry between the full editor (comma-separated names) and Quick Edit (name array). Suggestions are optional. The full editor also uses this control for existing categories only: preserve numeric IDs even when names repeat or contain commas. Commit pending input on manual save, not during draft auto-save or IME composition.
+- Load the local Mermaid bundle only when the post or draft preview contains a Mermaid block. Exclude Mermaid blocks from highlight.js. Register code sample languages in both `post.highlight.mjs` and `admin.editor.module.mjs`.
+- Both post editors reject invalid tags with HTTP 400. Match tags by normalized name and keep existing display names and links, including historical duplicates. For new links, prefer the lowest matching tag ID. Resolve all missing names in one query and use the first submitted spelling for newly created tags.
+
+### Published posts
+
+- Only the post list scrolls. Keep the toolbar, column headings and pagination visible, and restore the list's scroll position when returning from the editor.
+- In Published posts, press `/` to search titles. Filter combines category, tag, abstract, local publication dates, Featured and Outdated. Local dates become an inclusive UTC start and exclusive UTC end for the API. Select a title to edit, the chevron to expand the abstract, or the external link to view the public post. The list remembers density and page size locally and restores filters and pagination from the URL.
+- With the preview pane open, select a title to read its rendered content in a sandbox. Quick edit reads current published metadata from `GET /api/post/{id}/metadata` without downloading the article body. Filters, bulk actions and quick edit share the category list for the lifetime of the page. Quick edit submits only changed category IDs, tag names and Featured or Outdated flags to `PATCH /api/post/{id}/metadata`. Omitted fields are preserved. Empty arrays unlink all items of that kind. New tags are created with the post update. The change does not republish or change the public URL.
+- Published post selection covers the current page and clears on reload. `POST /api/post/bulk` adds or removes existing category or tag links or moves posts to the recycle bin. Apply only the requested changes to current published posts, without requiring an editor version. Validate the whole selection before saving, publish one change event per committed batch, and log each changed post.
+
+### Drafts
+
+- `admin.draft.mjs` owns loading, refresh and navigation. Normalize the response once in `admin.draft.list.mjs`; the calendar uses a sorted subset of the same drafts. Use `edited` and `scheduled` for local display and the original UTC strings for version checks. Keep calendar filters and countdowns in `admin.draft.calendar.mjs`, writes in `admin.draft.actions.mjs` and shared menu items in `_DraftMenu`.
+- `/admin/post/draft` includes scheduled drafts by default. `?filter=unscheduled` shows only ordinary drafts; `?filter=scheduled` opens the calendar partial. The old `/admin/post/scheduled` route redirects there. All views use `GET /api/post/drafts` and `POST /api/post/drafts/{id}/preview`; scheduling is a filter, not a separate list or preview kind. Preserve the selected view, filters and scroll position when returning from editing. Scheduled drafts require confirmation and never auto-save.
+- Recycle an unscheduled draft with `PUT /api/post/drafts/{id}/recycle`. Send the original `expectedModifiedUtc` unchanged, including explicit null for an unedited draft. If the draft changed, was scheduled, published or removed, refresh the list on HTTP 409. Scheduled drafts use the versioned schedule operation instead.
+- Drafts shows the most recently modified nondeleted draft across all accounts in Continue writing, falling back to creation time for unedited drafts. The browser remembers whether the card is collapsed. Search titles, slugs, abstracts, categories and tags with `/`. Time groups use local calendar days. Title sorting uses a single list. Pins are browser-local per account, independent of Featured, and obey search and the 90-day inactivity filter. List density is local to Drafts.
+- Drafts requests word counts for visible entries in batches of up to 24 IDs. The server counts Han characters and kana individually and letter/number runs as words, excluding markup, scripts, styles and code. Counts are estimates and are not persisted. The split pane uses the same sandbox as Published, with a separate draft-only preview endpoint. Open in new tab uses the protected draft page.
+
+### Scheduled posts
+
+- Scheduled groups posts by local date with a separate group for posts awaiting publication. The visible page refreshes at the next deadline, every minute otherwise and every 15 seconds while publication is pending. Returning to the tab refreshes the schedule. Search, density, preview and pending time input survive background refreshes.
+- The Scheduled calendar uses Monday-first local weeks. Search, category and tag narrow both the list and the calendar. Inclusive local date filters narrow only the list. Click the selected day again or choose All dates to clear the date range. The overview counts today as the first day of each rolling period. Preview temporarily replaces the calendar.
+- Reschedule uses browser-local wall time and the editor's time zone validation. Hour shortcuts add elapsed hours to the original schedule. Tomorrow uses tomorrow's local date at the original clock time and Next week adds seven calendar days. Other posts on the same day are informational. Saving a new time updates LastModifiedUtc, wakes the scheduler and records a post update.
+- Draft actions use `PUT /api/schedule/{id}/{operation}` for schedule, reschedule, publish, cancel and recycle. Only `schedule` accepts an unscheduled draft; other operations here require a scheduled draft. Send the original schedule and modification timestamps unchanged, including null values. Reject stale or ineligible posts with HTTP 409. The editor also checks modification time for schedule changes.
+
+### Recycle Bin and Undo
+
+- Recycle records DeletedAtUtc and the authenticated account ID for single, scheduled and bulk actions. Keep previous unknown deletions null. Resolve current account display names without exposing email. The bin groups by local deletion day, sorts unknown dates last and filters dates inclusively. Preview uses a protected, non-cacheable sandboxed document.
+- Recycling cancels scheduling immediately. Posts have no Undo or deletion receipt header. Single and bulk restores always clear deletion metadata and return unscheduled drafts. `POST /api/post/{id}/restore` requires `deletedAtUtc` in the JSON body (null for legacy deletions). There are no restore modes.
+- Recycle Bin selection follows filtered results and their visible order. Shift-click selects a range, and date checkboxes select a group. Changing filters or reloading resets selection. The UI submits up to 100 ID and deletion timestamp pairs per request to `POST /api/post/recyclebin/restore` or administrator-only `POST /api/post/recyclebin/destroy`. Skip missing, active and re-deleted entries. Report completed, skipped and unconfirmed counts. Log each changed post and invalidate caches once per committed batch.
+- Permanent deletion and emptying are administrator-only. The post list supplies X-Recycle-Bin-Version for the optional version query on DELETE /api/post/recyclebin. The UI confirms the entire set, including filtered-out posts. A stale set or an item already restored returns HTTP 409. Pages have a separate recycle bin.
+
+### Pages
+
+- `/admin/page` filters active pages by title or URL and publication status. Sorting defaults to last update, falling back to creation time. Titles open the editor; unpublished pages use the protected preview instead of the public route.
+- `POST /api/page/{id}/duplicate` creates an unpublished copy with an available `-copy`, `-copy-2`, ... slug and independent CSS, records a page creation and opens the copy for editing without losing list filters. It does not change navigation. Page slugs are unique across published, unpublished and recycled pages (upgrade 17). A conflicting address returns 409. Recycling reserves the slug until permanent deletion and preserves publication status, so restoring a previously published page returns it to public view.
+- The Pages quick edit pane opens on Page Properties without loading the page body. It remembers its width and visibility per account. Its Navigation tab counts enabled same-origin links, including dropdown children, not dropdown parents. `PATCH /api/page/{id}/properties` accepts title, meta description and sidebar visibility. Keep HTML, CSS, slug and publication changes in the full editor. Both editors allow the last save to overwrite earlier edits without a client revision check. Neither can edit recycled pages. Keep deletion and recycle bin version checks separate.
+- The editor splits code and local preview. Site preview posts the unsaved form to `/admin/page/preview?handler=Render` without persisting it and renders the public layout in a sandbox without script permission. Saving a live page updates it immediately; there is no separate draft version.
+- Pages track deletion time and account ID from [upgrade 16](../database/README.md). The 12-second Undo and recycle bin use the exact deletion timestamp, including null for legacy deletions. Restoring as unpublished overrides the previous publication state. Permanent deletion and clearing remain owner-only and cannot be undone.
+
+### Quick Open and saved views
+
+- On Published, Drafts, Scheduled and Recycle Bin, Quick Open (`Ctrl+K`) searches titles and slugs across published, draft and scheduled posts. Enter opens the editor and Ctrl+Enter opens the public post or a protected preview. On Published, saved views store the search, filters and sort order in browser storage under the signed-in account ID. They start on page one and keep the current page size.
+
+### Comments and mentions
+
+- In Comments, scroll the results pane to append comments. Changing the status, search, or filters starts a new result set. Bulk selection applies to loaded comments, and newly loaded rows start unchecked.
+- In Mentions, search and filter before grouping or paging. Group by target post ID or source hostname and drill into exact matches. Click a row or its details button to inspect a mention, the source title to visit the external website, or the domain to see its mentions. Checkbox and Shift selections apply to the current page only. Clear all affects every mention regardless of filters.
+
+### Widgets and menus
+
+- Keep widget edits in a local draft and save the complete collection explicitly. Preserve unchanged content JSON and the draft on failure, and confirm retries of uncertain saves. Preview shares Save validation via `WidgetCollectionRequest.Materialize` and renders the real sidebar with the submitted draft, bypassing the saved cache even for an empty draft. Keep preview inert, sandboxed, and protected by administrator authorization and antiforgery. Escape embedded custom CSS for the raw-text context. [Widget release checks](../src/Tests/README.md#widget-composer-release-acceptance)
+- Keep menu changes in a page-local draft and submit the complete custom menu only on publication. The preview shows the fixed system entries and the draft's custom entries. Keep drafts on publication errors and retain keyboard reordering for top-level items. The public renderer sorts child links by title.
+
+### Settings and account
+
+- Settings and Account share the `.admin-settings-page` layout. Keep disclosures keyboard-operable and independent of saving. Coordinate sidebar and feed controls with their stored settings and rollback behavior. Gravatar saves independently, and the avatar editor submits the selected 300 × 300 JPEG. Preserve the `.blogadmin-avatar` refresh hook.
+
+### Activity logs and tags
+
+- Keep Activity Logs keyboard-accessible and render detail values as plain text. Ignore stale detail responses after selection changes. In Tags, show all linked posts, including drafts and recycled posts, and save staged unlinks together with the name.

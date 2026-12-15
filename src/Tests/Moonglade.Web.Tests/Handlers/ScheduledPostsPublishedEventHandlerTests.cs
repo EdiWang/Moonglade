@@ -126,5 +126,10 @@ public class ScheduledPostsPublishedEventHandlerTests
     }
 
     private static ScheduledPostPublication[] Publications(int count) => Enumerable.Range(0, count)
-        .Select(index => new ScheduledPostPublication(Guid.NewGuid(), CapturedTitle, Occurrence.AddSeconds(index))).ToArray();
+        .Select(index =>
+        {
+            var id = Guid.NewGuid();
+            return new ScheduledPostPublication(id, CapturedTitle, Occurrence.AddSeconds(index),
+                new PostPublication(id, $"2026/12/31/post-{index}", "Captured body", true, null));
+        }).ToArray();
 }

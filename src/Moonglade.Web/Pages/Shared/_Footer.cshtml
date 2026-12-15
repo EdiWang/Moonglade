@@ -11,6 +11,7 @@
         .Select(c => new { Value = c.Name, c.NativeName });
     var returnUrl = string.IsNullOrEmpty(Context.Request.Path) ? "~/" : $"~{Context.Request.Path.Value}";
     var currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    var embeddedPreview = ViewData["EmbeddedPagePreview"] is true;
 }
 
 <footer id="blog-footer" class="moonglade-footer pt-4 pb-4 d-print-none">
@@ -31,7 +32,7 @@
                         <i class="bi-translate"></i> @SharedLocalizer["Languages"]
                     </button>
                     <ul class="dropdown-menu">
-                        @foreach (var item in cultureItems)
+                        @foreach (var item in embeddedPreview ? [] : cultureItems)
                         {
                             <li>
                                 <a class="dropdown-item @(currentCulture == item.Value ? "active" : "")"
@@ -51,6 +52,11 @@
         </div>
     </div>
 </footer>
+
+@if (embeddedPreview)
+{
+    return;
+}
 
 <div class="modal fade" id="langselectormodal" tabindex="-1" role="dialog" aria-labelledby="langselectorLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">

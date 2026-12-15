@@ -8,9 +8,43 @@ Passwords must contain at least 8 printable ASCII characters, including an Engli
 
 Pending setup redirects page requests to the setup page and returns HTTP 503 for business APIs, feeds, and protocol endpoints. Setup assets and health endpoints remain available. Moonglade caches confirmed setup, so stop it before restoring or replacing the database.
 
+## Scheduled Publishing
+
+Apply [database upgrade 18](../database/README.md) before starting the new version on an existing installation. Review **Scheduled** first: overdue posts can publish immediately on startup. Cancel or change any schedule that should not run.
+
+In **Posts → Drafts**, use **All**, **Unscheduled** or **Scheduled** to switch views. The counts show how many drafts are in each view. **Scheduled** shows the publication calendar, countdown and upcoming posts. Old Scheduled bookmarks and **Manage schedule** on the dashboard open this view.
+
+Use a draft's actions menu to schedule it or publish it now. Saving a scheduled draft updates what will go live without changing the deadline. Use **Reschedule** to change the deadline or **Cancel schedule** to keep the draft private. A new or changed schedule must be in the future.
+
+**Unpublish** takes a post offline without releasing its address. Republishing uses the original publication date and URL unless you change the slug. Moving a post to the Recycle Bin cancels its schedule. There is no temporary Undo for posts. Restore always returns a private, unscheduled draft; publish it explicitly to bring it back online. Permanent deletion releases the address. These rules do not change standalone pages.
+
+## Owner Dashboard
+
+The Dashboard is available to the owner at `/admin` and `/admin/dashboard`. Collaborators can continue to manage content through their permitted pages, including Comments and Scheduled Posts.
+
+Use **New Post** to start writing. To open one of the three most recently edited drafts, select its title or **Resume draft**. **All Drafts** opens the full list. Under **Recently published**, select a title to open the public article in a new tab or **Edit** to open the editor. The list shows up to five posts. Post times use the browser's local time zone.
+
+**Unpublished comments** opens the built-in inbox filtered to comments awaiting approval and comments withdrawn after approval. This reminder appears only when built-in comments are enabled and the count is positive.
+
+**Next scheduled post** shows the earliest scheduled time in your browser's time zone, including times already reached. Check **Manage schedule** for current status. The countdown stops at the scheduled time and does not confirm publication or refresh the page.
+
+**Reading trend** compares the last 7, 28 or 90 complete UTC days with the preceding period of equal length. The default is 28 days. Selecting a period updates the URL, so you can reload or bookmark it. Point at a day or focus the chart and use the arrow keys, Home or End to inspect its date and count.
+
+Recorded views include historical counts for posts that are no longer public. A hollow circle marks a day without a record. A short line marks a recorded zero. When either period has gaps, the Dashboard shows the number of days with records for each period and omits the difference. A dash in a total means there were no records for that interval.
+
+**Popular posts** and **Outdated posts** use the same complete UTC days as the chart. Each list shows up to five currently published posts with positive recorded views in that period. The outdated list ranks only posts marked **Outdated**. A post can appear on both lists. Ties favor the most recently published post, then the lower post ID. When a period has no eligible posts, the list shows an empty-state message. The site total includes more than these lists and may include historical views of posts no longer public. Select a title to read the article in a new tab or use the pencil button to edit it.
+
+**Calendar totals** stay fixed when you switch periods. Yesterday is a complete UTC day. The week starts on Monday. This week, month and year include today's recorded views through the time the Dashboard loaded.
+
+Under **Recently published**, **Total views** is the cumulative count for each post. A dash means there is no stored counter. Turning off view counting hides the chart, rankings and view metrics. **Approved comments** counts approved top-level comments and excludes replies. This column appears only when built-in comments are enabled.
+
 ## Saving Blog Settings
 
-Switches and selections save immediately. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+Switches and selections save immediately except for color schemes. Use **Save** for edits in **Change** dialogs. In script editors, **Clear** empties the editor and **Save** applies it.
+
+On **Appearance**, select a color scheme to preview it with localized sample posts. **Home** and **Article** use saved custom CSS when enabled. The contrast indicator compares the accent color with white text and does not evaluate CSS overrides. **New color** accepts a six-digit hex value with or without `#`. **Save and preview** adds the color to your library without activating it.
+
+**Apply color scheme** changes the blog and admin colors. **Discard preview** returns to the active scheme. **Undo** restores the previous scheme while this page remains open and that scheme still exists. Switch to another scheme before deleting an active custom color. Custom CSS saves independently of color selection.
 
 On **Menus**, edit the custom items in a page-local draft. Drag a top-level item by its grip to reorder it, or focus the grip and press Up or Down. Dropdown links are listed by title. Turning off **Show custom items** hides them in the preview and keeps their configuration in the draft. The desktop and mobile previews also show the built-in Categories, Tags, and Archive entries.
 
@@ -19,17 +53,16 @@ Select **Publish changes** to apply the entire draft to visitors. **Discard chan
 | Setting | When it takes effect |
 | --- | --- |
 | Rendering, theme, and feed options | On subsequent requests, subject to external cache lifetimes. |
-| FOAF and sitemap switches | On subsequent requests. Disabled endpoints return HTTP 404. |
+| Sitemap switch | On subsequent requests. The disabled sitemap returns HTTP 404. |
 | Watermark and original-image retention | On future uploads. |
 | Notification switches | On future enqueue decisions. Queued email retains its recipient and content. |
 | Notification sender display name | On subsequent delivery attempts, including for queued email. |
-| Scheduled publishing | Saving wakes the worker. In-flight publishing completes. |
 
 Runtime settings and caches are local to the application process. See [Deployment](../README.md#deployment).
 
 ## Default Post Editor
 
-Choose HTML (default) or Markdown for new posts under **Settings > Content > Default editor**. Existing posts retain their content type.
+New installations start with Markdown and include a Markdown welcome post. Choose Markdown or HTML under **Settings > Content > Default editor**. The selection applies to new posts immediately. Existing posts retain their content type. Upgrades preserve the configured editor. Existing sites still fall back to HTML when the editor setting is missing or the content settings need repair. See [Writing Markdown posts](writing.md) for formatting examples.
 
 ## Authentication
 
@@ -53,11 +86,17 @@ When saving changes to an existing provider or unbinding its account, enter your
 
 Preserve the key table when backing up or restoring the database. It also holds the keys needed to decrypt the OIDC client secret under `Moonglade.OidcCredentials`. If the OIDC key is lost, save the client secret again in Account Settings. Restrict database and backup access and use encryption at rest to protect the stored keys.
 
+## Activity Log Export
+
+In **Activity Logs**, apply the event and date filters, then select **Export CSV**. The download includes all matching records across all pages, newest first. With no filters applied, it includes the entire history.
+
+The UTF-8 CSV uses English headers and activity descriptions, ISO 8601 UTC timestamps, and one row per event. The `Details` column contains JSON, including any recorded setting changes. Treat the file as private because it can include account IDs, IP addresses and user agents.
+
 ## Comments
 
 Configure review, keyword moderation, and Markdown links at `/admin/settings/comment`. Links appear as Markdown text by default on public and admin pages and in new emails. Enabled links use URL validation and `rel="nofollow ugc noopener noreferrer"`.
 
-In `/admin/comments`, start in **All** or use **Unpublished** or **Approved** to narrow the list. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
+Open `/admin/comments` for **All**. Choosing **Unpublished** or **Approved** updates the URL so the status survives refresh. For example, `/admin/comments?status=unpublished` opens **Unpublished** directly. Search by author, comment text, or article title. Use **Filter** to select an exact article or narrow the results by visitor, content, or date.
 
 Select a comment and approve it before sending a reply. Approval and unpublishing save an activity entry with the state change. Unpublishing hides the comment and its replies from the public article while keeping their history in the inbox. Drafts stay with their comments while you browse the inbox. The browser warns before discarding them when you leave or reload. If the inbox cannot confirm a save, **Retry reply** checks the same submission even after the comment is unpublished. The inbox indicates when a reply may notify the visitor. A saved reply is independent of email delivery.
 
@@ -108,7 +147,9 @@ Disabled or invalid SMTP configuration leaves the site online and pending mail i
 
 ## Widget Placement
 
-In `/admin/widgets`, select a widget in the sidebar structure and edit its content inline. Add by type, drag widgets within or between regions, choose placement, or use Move up/Move down within a region. The regions are Before Profile, Before Tags, Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
+In `/admin/widgets`, add a widget by type or select one in **Sidebar structure** to edit its content. To reorder widgets or move them between regions, drag the handle beside a widget in **Sidebar structure**. The regions are Before Profile, After Profile (API: `BeforeTags`), Before Categories, and After Categories. Built-in anchors reflect existing settings and remain read-only. Edits, removals, and type changes stay in a page draft until Save changes replaces the complete collection. Undo restores staged widget removals; Discard changes restores the loaded baseline. Titles allow 128 characters and each widget content allows 2000 characters.
+
+**Hot Tags** shows up to 1–20 tags ranked by post count. New widgets default to 10. The default title `Tags` follows the visitor's language; custom titles appear as entered. Clear **Show on blog** to hide the widget without losing its count or placement.
 
 The isolated, noninteractive preview uses the actual public sidebar templates, current theme and saved custom CSS. It follows draft changes without saving. Invalid fields or preview failures retain the last successful preview with an out-of-date notice; use Refresh preview to retry. Preview immediately reflects saved custom CSS; public tabs retain the existing one-hour stylesheet cache and may need a fresh asset cache for comparison. Link List respects each link's opening switch; legacy links without a stored switch retain their new-tab default.
 
@@ -134,7 +175,7 @@ Every entry must explicitly include all seven editable fields:
 }
 ```
 
-IDs must be unique nonempty GUIDs and stay stable across retries. Types are `LinkList`, `ImageLink` and `ButtonLink`; `contentCode` is the corresponding JSON string, limited to 2000 characters per widget. Empty link lists are valid; images require an image URL and button lists contain one to three buttons. Titles are required, trimmed and limited to 128 characters. Missing/null/incomplete envelopes, invalid values or malformed type content return HTTP 400 with field errors such as `Widgets[index].ContentCode[item].Name`, before mutation. There is no widget/link count cap beyond existing host request limits.
+IDs must be unique nonempty GUIDs and stay stable across retries. Types are `LinkList`, `ImageLink`, `ButtonLink` and `HotTags`; `contentCode` is the corresponding JSON string, limited to 2000 characters per widget. Empty link lists are valid; images require an image URL, button lists contain one to three buttons and hot tags require an integer count from 1 to 20 (for example `{"count":10}`). Titles are required, trimmed and limited to 128 characters. Missing/null/incomplete envelopes, invalid values or malformed type content return HTTP 400 with field errors such as `Widgets[index].ContentCode[item].Name`, before mutation. There is no widget/link count cap beyond existing host request limits.
 
 Regions are `BeforeProfile`, `BeforeTags`, `BeforeCategories` and `AfterCategories`; submitted `sortOrder` is an integer from 0 through 2147483647. Within each region, submitted array position breaks order ties; saved orders become contiguous from zero. `displayOrder` is retired. An explicit empty array deletes every widget. Omitted IDs are deleted, absent IDs are created/restored and matching IDs are updated. The later successful whole-page save replaces earlier additions and deletions. Surviving IDs retain creation UTC; new/restored IDs receive current server UTC. Responses also include server-owned `contentType` and `createdTimeUtc`, which clients cannot overwrite.
 
@@ -146,13 +187,16 @@ An uncertain save retains the draft and requires explicit whole-page overwrite c
 | --- | --- |
 | `/rss`, `/atom`, `/opml` | Feeds and subscriptions |
 | `/opensearch` | OpenSearch discovery |
-| `/foaf.xml` | FOAF profile |
 | `/webmention` | Webmention reception |
 | `/sitemap.xml`, `/robots.txt` | Crawler discovery and directives |
 
+Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag. Existing installations can keep the old settings JSON; the application ignores `enableFoaf` and `metaKeyword`. Post keywords remain available for site search and export.
+
 Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
 
-Site verification files are served at the URL root. SEO settings also control metadata and IndexNow.
+Site verification files are served at the URL root. Set **Canonical URL prefix** in SEO settings to the public HTTP or HTTPS base URL, including any base path. Publication notifications prefer this URL. If it is empty, manual saves and Publish Now use the request origin. Automatic publication has no request origin, so it logs a warning and skips notifications without affecting publication or activity history.
+
+Editor publication, edits to published articles, Publish Now and automatic publication queue outgoing Webmentions when enabled. With `IndexNow:ApiKey` configured, first publication submits immediately. Republication and published edits submit only when more than `IndexNow:MinimalIntervalMinutes` have elapsed since the previous modification, or when there is no previous modification time. Saving or scheduling a draft does not notify either service. Delivery is best effort through the in-memory queue.
 
 ## Health Checks
 

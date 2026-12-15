@@ -2,17 +2,22 @@
 
 Moonglade is a self-hosted personal blog built with ASP.NET Core Razor Pages on .NET 10. It supports PostgreSQL (default) and SQL Server.
 
-- Publish HTML or Markdown posts with Mermaid diagrams, scheduled publishing, categories, and tags. Create standalone pages.
-- Manage comments, themes, menus, widgets, and images from a desktop browser at 1440 CSS pixels or wider.
-- Offer RSS and Atom feeds, Webmentions, and six interface languages.
+[Quick start](#quick-start-with-docker) · [Documentation](#documentation) · [Development](#development) · [Releases](https://github.com/EdiWang/Moonglade/releases)
 
-### Markdown post colors
+## Features
 
-Use `::important text::{.post-red}` to color an inline phrase without embedding HTML, or `[link](https://example.com){.post-blue}` to color a link. The text palette is `.post-red`, `.post-orange`, `.post-gold`, `.post-green`, and `.post-blue`, plus `.post-muted` for secondary text. Use `.post-highlight` or `.post-highlight-red` for a background. These extensions are available in posts, post preview, and full feeds, but not in comments or standard Markdown readers.
+- Write HTML or [Markdown posts](docs/writing.md) with Mermaid diagrams. Schedule publication, organize posts with categories and tags, and create standalone pages.
+- Invite up to two collaborators to publish content and moderate comments. The owner manages accounts, themes, menus and widgets.
+- Track reading trends and find popular or outdated articles on the owner Dashboard.
+- Publish RSS and Atom feeds, receive Webmentions and choose from six interface languages.
+
+The admin interface supports desktop browsers at least 1440 CSS pixels wide.
 
 ## Quick Start with Docker
 
-Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, and start Compose from the repository root. [Environment template](.env.example)
+Anyone who can reach an uninitialized site can claim it. Restrict access before starting the containers.
+
+From the repository root, copy [`.env.example`](.env.example) to `.env`, set a unique `POSTGRES_PASSWORD` and start Compose.
 
 ```bash
 docker compose up -d
@@ -22,7 +27,7 @@ Open `http://localhost:8080` for [first-run setup](#first-run). Compose starts M
 
 ## First Run
 
-Restrict access until setup is complete. Anyone who can reach an uninitialized site can claim it at `/auth/setup-account`. Set the owner's email and password, then verify the authenticator code when TOTP is required. [Setup behavior and password requirements](docs/operations.md#first-run)
+Open `/auth/setup-account`. Set the owner's email and password, then verify the authenticator code when TOTP is required. [Setup behavior and password requirements](docs/operations.md#first-run)
 
 ## Deployment
 
@@ -42,6 +47,22 @@ Set host options in `appsettings.json` or with environment variables (`:` become
 
 The owner and up to two collaborators sign in with email and password. TOTP is required by default. The owner manages collaborators and optional OpenID Connect sign-in at `/admin/account`. [Account configuration and permissions](docs/operations.md#authentication)
 
+## Documentation
+
+| I want to… | Guide |
+| --- | --- |
+| Format a post | [Markdown examples](docs/writing.md) |
+| Manage access, storage, email or health checks | [Operations](docs/operations.md) |
+| Upgrade an existing database | [Script order and recovery](database/README.md#upgrade-order) |
+| Understand the code or run tests | [Engineering reference](docs/agent-reference.md) · [Test guide](src/Tests/README.md) |
+
+<details>
+<summary>Preview the owner Dashboard with sample data</summary>
+
+![Moonglade Dashboard showing a 28-day reading trend, popular posts and outdated posts](docs/images/dashboard.png)
+
+</details>
+
 ## Development
 
 Install the .NET 10 SDK and start PostgreSQL or SQL Server. The solution is `src/Moonglade.slnx`. Set `ConnectionStrings:DatabaseProvider` to `PostgreSql` or `SqlServer` and set `ConnectionStrings:MoongladeDatabase` or the `ConnectionStrings__MoongladeDatabase` environment variable.
@@ -52,7 +73,7 @@ Install the .NET 10 SDK and start PostgreSQL or SQL Server. The solution is `src
 dotnet run --project src/Moonglade.Web/Moonglade.Web.csproj
 ```
 
-In PowerShell, you can also run `./start.ps1`. Open `https://localhost:10210`. [PowerShell launcher](start.ps1) · [Test commands](src/Tests/README.md#run-tests) · [Engineering reference](docs/agent-reference.md)
+In PowerShell, you can also run `./start.ps1`. Open `https://localhost:10210`. [PowerShell launcher](start.ps1) · [Test commands](src/Tests/README.md#run-tests)
 
 ## License
 

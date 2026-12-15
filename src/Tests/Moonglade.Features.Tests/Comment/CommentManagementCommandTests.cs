@@ -39,14 +39,14 @@ public class CommentManagementCommandTests
         db.Comment.Add(CreateCommentEntity(commentId, postId, isApproved: true));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var blogConfig = new BlogConfig(new BlogSettingsSnapshot
+        var snapshot = new BlogSettingsSnapshot
         {
             CommentSettings = new CommentSettings { EnableMarkdownLinks = enableLinks }
-        });
-        var handler = new ReplyCommentCommandHandler(Mock.Of<ILogger<ReplyCommentCommandHandler>>(), db, blogConfig);
+        };
+        var handler = new ReplyCommentCommandHandler(Mock.Of<ILogger<ReplyCommentCommandHandler>>(), db);
 
         const string markdown = "**Thanks** [example](https://example.com)";
-        var result = await handler.HandleAsync(new ReplyCommentCommand(commentId, markdown), ct);
+        var result = await handler.HandleAsync(new ReplyCommentCommand(commentId, markdown, snapshot), ct);
         Assert.Equal(ReplyCommentOutcome.Saved, result.Outcome);
         var saved = Assert.IsType<Moonglade.Data.DTO.CommentReply>(result.Reply);
 
@@ -84,8 +84,8 @@ public class CommentManagementCommandTests
         var postId = Guid.NewGuid();
         var commentId = Guid.NewGuid();
         var otherId = Guid.NewGuid();
-        var handler = new ReplyCommentCommandHandler(Mock.Of<ILogger<ReplyCommentCommandHandler>>(), db, new BlogConfig());
-        var command = new ReplyCommentCommand(commentId, "Reply", Guid.NewGuid());
+        var handler = new ReplyCommentCommandHandler(Mock.Of<ILogger<ReplyCommentCommandHandler>>(), db);
+        var command = new ReplyCommentCommand(commentId, "Reply", new(), Guid.NewGuid());
 
         Assert.Equal(ReplyCommentOutcome.NotFound, (await handler.HandleAsync(command, ct)).Outcome);
         db.Post.Add(CreatePostEntity(postId));
@@ -178,7 +178,10 @@ public class CommentManagementCommandTests
         var comment = CreateCommentEntity(commentId, postId, isApproved: false);
         comment.Replies.Add(new CommentReplyEntity
         {
-            Id = Guid.NewGuid(), CommentId = commentId, ReplyContent = "Historical reply", CreateTimeUtc = DateTime.UtcNow
+            Id = Guid.NewGuid(),
+            CommentId = commentId,
+            ReplyContent = "Historical reply",
+            CreateTimeUtc = DateTime.UtcNow
         });
         db.Post.Add(CreatePostEntity(postId));
         db.Comment.Add(comment);

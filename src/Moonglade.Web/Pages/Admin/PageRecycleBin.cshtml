@@ -12,13 +12,13 @@
 }
 
 <div id="localizedStrings" style="display:none"
-     data-mode="pages"
-     data-post-deleted="@SharedLocalizer["Post deleted"]"
-     data-post-restored="@SharedLocalizer["Post restored"]"
-     data-page-deleted="@SharedLocalizer["Page deleted"]"
+     data-page-deleted="@SharedLocalizer["Page permanently deleted"]"
      data-page-restored="@SharedLocalizer["Page restored"]"
-     data-cleared="@SharedLocalizer["Cleared"]"
-     data-confirm-delete="@SharedLocalizer["Are you sure you want to delete \"{0}\"?"]">
+     data-cleared="@SharedLocalizer["Page recycle bin cleared"]"
+     data-delete="@SharedLocalizer["Delete permanently"]"
+     data-empty="@SharedLocalizer["Empty Recycle Bin"]"
+     data-confirm-empty="@SharedLocalizer["Are you sure you want to empty the recycle bin? This action cannot be undone."]"
+     data-confirm-delete="@SharedLocalizer["This page will be permanently deleted. This cannot be undone."]">
 </div>
 
 @section adminnavigation {
@@ -31,7 +31,7 @@
 
 @Html.AntiForgeryToken()
 
-<div class="admin-panel">
+<div class="admin-panel" x-cloak x-on:pageshow.window="if ($event.persisted) loadPages()">
     <div x-show="isLoading"
          class="text-muted"
          :class="{ 'd-flex align-items-center': isLoading }">
@@ -39,34 +39,48 @@
         <span>@SharedLocalizer["Loading..."]</span>
     </div>
 
-    <div x-show="!isLoading && !hasItems">
+    <div x-show="!isLoading && loadFailed" class="text-center">
+        <p role="alert">@SharedLocalizer["Could not load pages."]</p>
+        <button type="button" class="btn btn-sm btn-outline-accent" x-on:click="loadPages()">@SharedLocalizer["Retry"]</button>
+    </div>
+    <div x-show="!isLoading && !loadFailed && !hasPages" x-cloak>
         <div class="text-center">
-            <h4>@SharedLocalizer["No Pages"]</h4>
-            <p class="text-muted mb-0">@SharedLocalizer["no items to show"]</p>
+            <h4>@SharedLocalizer["Recycle Bin is empty"]</h4>
         </div>
     </div>
 
-    <div x-show="!isLoading && showPages" class="admin-main-entry-container admin-list">
+    <div x-show="!isLoading && hasPages" class="admin-main-entry-container admin-list">
         <template x-for="page in sortedPages" :key="page.id">
             <div :id="`page-${page.id}`" class="admin-post-entry admin-list-item">
                 <div class="d-flex gap-3">
                     <div class="flex-grow-1 admin-list-content">
                         <h6 x-text="page.title"></h6>
-                        <div class="admin-list-actions flex-shrink-0">
-                            <i class="bi-calendar-event"></i>
-                            <time :data-utc-label="page.createTimeUtc" x-text="page.createTimeUtc"></time>
+                        <div class="text-muted small" x-text="`/page/${page.slug}`"></div>
+                        <div class="text-muted small">
+                            @SharedLocalizer["Deleted on"]:
+                            <time x-show="page.deletedAtUtc" :datetime="page.deletedAtUtc" x-text="formatDateString(page.deletedAtUtc)"></time>
+                            <span x-show="!page.deletedAtUtc">@SharedLocalizer["Unknown"]</span>
+                            <span class="ms-3">@SharedLocalizer["Deleted by"]:</span>
+                            <span x-show="page.deletedByName" x-text="page.deletedByName"></span>
+                            <span x-show="!page.deletedByName">@SharedLocalizer["Unknown"]<span x-show="page.deletedByAccountId" x-text="' · ' + page.deletedByAccountId?.slice(0, 8)"></span></span>
                         </div>
+                        <small x-show="page.isPublished">@SharedLocalizer["Restoring this page makes it public again."]</small>
+                        <small x-show="!page.isPublished">@SharedLocalizer["This page will remain unpublished after restoration."]</small>
                     </div>
-                    <div>
+                    <div class="flex-shrink-0">
                         <button class="btn btn-sm btn-outline-accent btn-restore"
-                                x-on:click="restorePage(page.id)">
-                            <i class="bi-reply-fill"></i> @SharedLocalizer["Restore"]
+                                x-on:click="restorePage(page)">
+                            <i class="bi-reply-fill" aria-hidden="true"></i> @SharedLocalizer["Restore"]
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" x-show="page.isPublished"
+                                x-on:click="restorePage(page, true)">
+                            @SharedLocalizer["Restore as unpublished"]
                         </button>
                         @if (isOwner)
                         {
                             <button class="btn btn-outline-danger btn-sm btn-delete"
-                                    x-on:click="confirmDeletePage(page.id, page.title)">
-                                <i class="bi-trash"></i> @SharedLocalizer["Delete"]
+                                    x-on:click="confirmDeletePage(page)">
+                                <i class="bi-trash" aria-hidden="true"></i> @SharedLocalizer["Delete permanently"]
                             </button>
                         }
                     </div>

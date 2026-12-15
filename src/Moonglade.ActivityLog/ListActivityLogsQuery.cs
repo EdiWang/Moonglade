@@ -28,41 +28,42 @@ public class ListActivityLogsQueryHandler(BlogDbContext db)
                 $"{nameof(request.PageIndex)} can not be less than 1, current value: {request.PageIndex}.");
         }
 
-        if (request.EventKeys?.Any(key => !ActivityEvents.IsSupported(key)) == true)
+        var query = ActivityLogQuery.Filter(db, request.EventKeys, request.StartTimeUtc, request.EndTimeUtc);
+        var totalCount = await query.CountAsync(ct);
+        var skip = (request.PageIndex - 1) * request.PageSize;
+        var entities = await query.Skip(skip).Take(request.PageSize).ToListAsync(ct);
+
+        return (entities.Select(ActivityLogItem.FromEntity).ToList(), totalCount);
+    }
+}
+
+internal static class ActivityLogQuery
+{
+    internal static IOrderedQueryable<ActivityLogEntity> Filter(
+        BlogDbContext db, string[]? eventKeys, DateTime? startTimeUtc, DateTime? endTimeUtc)
+    {
+        if (eventKeys?.Any(key => !ActivityEvents.IsSupported(key)) == true)
         {
-            throw new ArgumentException("Unsupported activity event filter.", nameof(request));
+            throw new ArgumentException("Unsupported activity event filter.", nameof(eventKeys));
         }
 
         IQueryable<ActivityLogEntity> query = db.ActivityLog.AsNoTracking();
 
-        if (request.EventKeys is { Length: > 0 })
+        if (eventKeys is { Length: > 0 })
         {
-            query = query.Where(e => request.EventKeys.Contains(e.EventKey));
+            query = query.Where(e => eventKeys.Contains(e.EventKey));
         }
 
-        if (request.StartTimeUtc.HasValue)
+        if (startTimeUtc.HasValue)
         {
-            query = query.Where(e => e.EventTimeUtc >= request.StartTimeUtc.Value);
+            query = query.Where(e => e.EventTimeUtc >= startTimeUtc.Value);
         }
 
-        if (request.EndTimeUtc.HasValue)
+        if (endTimeUtc.HasValue)
         {
-            query = query.Where(e => e.EventTimeUtc <= request.EndTimeUtc.Value);
+            query = query.Where(e => e.EventTimeUtc <= endTimeUtc.Value);
         }
 
-        var totalCount = await query.CountAsync(ct);
-
-        var skip = (request.PageIndex - 1) * request.PageSize;
-        var entities = await query
-            .OrderByDescending(e => e.EventTimeUtc)
-            .ThenByDescending(e => e.Id)
-            .Skip(skip)
-            .Take(request.PageSize)
-            .ToListAsync(ct);
-
-        var logs = entities.Select(ActivityLogItem.FromEntity).ToList();
-
-        return (logs, totalCount);
+        return query.OrderByDescending(e => e.EventTimeUtc).ThenByDescending(e => e.Id);
     }
-
 }

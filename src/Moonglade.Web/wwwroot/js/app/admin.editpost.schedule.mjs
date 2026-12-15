@@ -3,11 +3,18 @@ import { getLocalizedString, parseUtcDate, toLocalDateTimeInputValue } from './u
 export function createScheduleMixin() {
     return {
         enableSchedule: false,
+        publishTime: '',
+        publishFeedIncluded: true,
+        retryPublish: false,
         scheduleInfoHtml: '',
         minScheduleDate: '',
 
+        isScheduledPost() {
+            return !!(this.formData.scheduledPublishTimeUtc || this.formData.scheduledPublishLocalTime);
+        },
+
         initScheduleState() {
-            if (this.formData.postStatus === 'Scheduled') {
+            if (this.isScheduledPost()) {
                 this.enableSchedule = true;
 
                 if (this.formData.scheduledPublishTimeUtc) {
@@ -20,17 +27,27 @@ export function createScheduleMixin() {
         },
 
         openPublishModal() {
+            if (this.isSaving) return;
+            if (!this.retryPublish) {
+                this.enableSchedule = this.isScheduledPost();
+                this.publishTime = this.formData.scheduledPublishLocalTime || '';
+                this.publishFeedIncluded = this.formData.feedIncluded;
+            }
+            // Dismissal discards the selection unless a submit starts another retry.
+            this.retryPublish = false;
             this.updateMinScheduleDate();
-            const modal = new bootstrap.Modal(document.getElementById('publishModal'));
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('publishModal'));
             modal.show();
         },
 
         submitPublish() {
-            const modal = bootstrap.Modal.getInstance(document.getElementById('publishModal'));
-            if (modal) modal.hide();
-
-            this.submitAction = 'publish';
-            this.handleSubmit();
+            if (this.isSaving || this.retryPublish) return;
+            const dialog = document.getElementById('publishModal');
+            if (this.enableSchedule && !dialog.querySelector('input[type=datetime-local]').reportValidity()) return;
+            this.retryPublish = true;
+            // Close synchronously so validation can focus the editor before another save starts.
+            bootstrap.Modal.getInstance(dialog).hide();
+            return this.savePost('publish');
         },
 
         updateMinScheduleDate() {
@@ -38,9 +55,7 @@ export function createScheduleMixin() {
         },
 
         updateScheduleInfo() {
-            const status = this.formData.postStatus;
-
-            if (status === 'Scheduled') {
+            if (this.isScheduledPost()) {
                 let displayTime;
 
                 if (this.formData.scheduledPublishLocalTime) {

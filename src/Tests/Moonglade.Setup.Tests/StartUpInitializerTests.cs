@@ -10,6 +10,56 @@ namespace Moonglade.Setup.Tests;
 [Collection("Startup site icon cache")]
 public class StartUpInitializerTests
 {
+    [Fact]
+    public async Task InitStartUpAsync_FreshInstall_SeedsMarkdownEditorAndWelcomePost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(new DbContextOptionsBuilder<BlogDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .Options);
+        using var harness = new StartupTestHarness(db);
+
+        Assert.Equal(InitStartUpResult.Success, await harness.Initializer.InitStartUpAsync(ct));
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(EditorChoice.Markdown, harness.Config.Capture().ContentSettings.DefaultEditor);
+        var post = await db.Post.SingleAsync(ct);
+        Assert.Equal("markdown", post.ContentType);
+        Assert.Equal(PostStatus.Published, post.PostStatus);
+        Assert.Equal("welcome-to-moonglade", post.Slug);
+    }
+
+    [Theory]
+    [InlineData(null, EditorChoice.Html)]
+    [InlineData("invalid", EditorChoice.Html)]
+    [InlineData("{}", EditorChoice.Html)]
+    [InlineData("""{"defaultEditor":1}""", EditorChoice.Html)]
+    [InlineData("""{"defaultEditor":2}""", EditorChoice.Markdown)]
+    public async Task InitStartUpAsync_ExistingSite_RetainsEditorChoiceAcrossRestart(string json, EditorChoice expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateContext();
+        var settings = StartupSettings.Defaults();
+        if (json is null) settings.Remove(nameof(ContentSettings));
+        else settings[nameof(ContentSettings)] = json;
+        db.BlogConfiguration.AddRange(settings.Select(pair => new BlogConfigurationEntity
+        {
+            CfgKey = pair.Key,
+            CfgValue = pair.Value,
+            LastModifiedTimeUtc = DateTime.UtcNow
+        }));
+        await db.SaveChangesAsync(ct);
+
+        for (var start = 0; start < 2; start++)
+        {
+            db.ChangeTracker.Clear();
+            using var harness = new StartupTestHarness(db);
+            Assert.Equal(InitStartUpResult.Success, await harness.Initializer.InitStartUpAsync(ct));
+            Assert.Equal(expected, harness.Config.Capture().ContentSettings.DefaultEditor);
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("16.7.0")]

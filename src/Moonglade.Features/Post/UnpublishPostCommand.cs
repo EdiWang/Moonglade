@@ -15,9 +15,10 @@ public class UnpublishPostCommandHandler(
     public async Task HandleAsync(UnpublishPostCommand request, CancellationToken ct)
     {
         var post = await db.Post.FindAsync([request.Id], ct);
-        if (post == null) return;
+        if (post is not { IsDeleted: false, PostStatus: PostStatus.Published })
+            throw new PostChangedException(request.Id);
 
-        PostEntityHelper.SetStatus(post, PostStatus.Draft);
+        post.PostStatus = PostStatus.Draft;
         post.LastModifiedUtc = DateTime.UtcNow;
 
         if (await db.SaveChangesAsync(ct) > 0)

@@ -2,6 +2,28 @@ namespace Moonglade.Utils.Tests.Content;
 
 public class MarkdownContentTests
 {
+    [Fact]
+    public void PostMarkdown_WithStrikethrough_FormatsOnlyDoubleTildesOutsideCode()
+    {
+        const string markdown = "~~Retired option~~, ~single~, ^literal^, and `~~sample~~`.";
+
+        var result = ContentProcessor.MarkdownToPostHtml(markdown);
+
+        Assert.Contains("<del>Retired option</del>", result);
+        Assert.Contains("~single~, ^literal^", result);
+        Assert.Contains("~~sample~~", result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommentMarkdown_WithStrikethrough_KeepsItLiteral(bool enableLinks)
+    {
+        const string markdown = "~~Not deleted~~";
+
+        Assert.Contains(markdown, ContentProcessor.MarkdownToCommentHtml(markdown, enableLinks));
+    }
+
     [Theory]
     [InlineData("Before ::warning with **details**::{.post-red} after.", "warning with <strong>details</strong>")]
     [InlineData("[Read the guide](https://example.com/guide){.post-blue}", "href=\"https://example.com/guide\"")]

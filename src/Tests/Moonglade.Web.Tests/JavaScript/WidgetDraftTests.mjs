@@ -10,6 +10,55 @@ const row = (suffix = 1, overrides = {}) => ({
 });
 const loaded = rows => { const draft = createWidgetDraft(); draft.acceptSnapshot({ widgets: rows }); return draft; };
 
+test('HotTags defaults and type changes use independent count objects', () => {
+    const draft = loaded([row(1, { region: 'BeforeTags', sortOrder: 4 })]);
+    const tags = draft.createWidget('HotTags');
+    assert.equal(tags.title, 'Tags');
+    assert.equal(tags.region, 'BeforeTags');
+    assert.equal(tags.sortOrder, 5);
+    assert.equal(widgetPayload(tags).contentCode, '{"count":10}');
+    assert.equal(draft.addItem(), null);
+    tags.tags.count = 6;
+    draft.selectWidget(row().id);
+    draft.switchType('HotTags');
+    assert.equal(widgetPayload(draft.selectedWidget).contentCode, '{"count":10}');
+    draft.selectedWidget.tags.count = 12;
+    draft.switchType('LinkList');
+    assert.equal(widgetPayload(draft.selectedWidget).contentCode, '[]');
+    draft.switchType('HotTags');
+    assert.deepEqual(draft.payload().widgets.map(widget => widget.contentCode), ['{"count":10}', '{"count":6}']);
+});
+
+test('HotTags count validation and serialization require integers from 1 through 20', () => {
+    const draft = loaded([]);
+    const widget = draft.createWidget('HotTags');
+    for (const count of [undefined, null, '', '10', true, 1.5, -1, 0, 21, 22]) {
+        widget.tags.count = count;
+        assert.deepEqual(draft.issues, [{ widgetId: widget.id, field: 'count', messageKey: 'tagCount', itemKey: null }]);
+    }
+    for (const count of [1, 10, 20]) {
+        widget.tags.count = count;
+        assert.deepEqual(draft.issues, []);
+        assert.deepEqual(JSON.parse(draft.payload().widgets[0].contentCode), { count });
+    }
+});
+
+test('HotTags snapshot rejection and discard preserve the saved count and metadata', () => {
+    const raw = ' { "Count": 8, "extra": true } ';
+    const draft = loaded([row(1, { widgetType: 'HotTags', contentCode: raw })]);
+    assert.equal(draft.selectedWidget.tags.count, 8);
+    draft.selectedWidget.tags.count = 13;
+    for (const contentCode of ['{', 'null', '[]', '{}', '{"count":"8"}', '{"count":0}', '{"count":21}']) {
+        assert.throws(() => draft.acceptSnapshot({ widgets: [row(2, { widgetType: 'HotTags', contentCode })] }));
+        assert.deepEqual(JSON.parse(draft.payload().widgets[0].contentCode), { count: 13, extra: true });
+        assert.equal(draft.dirty, true);
+    }
+    draft.discard();
+    assert.equal(draft.selectedWidget.tags.count, 8);
+    assert.equal(draft.payload().widgets[0].contentCode, raw);
+    assert.equal(draft.dirty, false);
+});
+
 test('a complete explicit baseline is required and invalid loading never replaces a good draft', () => {
     const draft = loaded([row()]);
     draft.selectedWidget.title = 'Unsaved';
@@ -67,14 +116,14 @@ test('all three types are created with stable IDs and no baseline mutation', () 
     assert.equal(draft.dirty, true);
 });
 
-test('widget placement and movement keep selections and stable IDs with unlimited band capacity', () => {
+test('widget drops preserve selection and stable IDs in a large region', () => {
     const draft = loaded(Array.from({ length: 12 }, (_, index) => row(index + 1, { region: 'BeforeProfile', sortOrder: index })));
     const last = draft.widgets.at(-1);
     draft.selectWidget(last.id);
-    draft.moveWidget(-1);
+    draft.moveWidgetTo(last.id, 'BeforeProfile', draft.widgets[10].id);
     assert.equal(draft.regionWidgets('BeforeProfile')[10].id, last.id);
     assert.equal(draft.selectedId, last.id);
-    draft.placeWidget('BeforeTags');
+    draft.moveWidgetTo(last.id, 'BeforeTags');
     assert.equal(draft.regionWidgets('BeforeTags')[0].id, last.id);
     assert.equal(draft.regionWidgets('BeforeProfile').length, 11);
     assert.deepEqual(draft.regionWidgets('BeforeProfile').map(widget => widget.sortOrder), Array.from({ length: 11 }, (_, i) => i));
@@ -86,7 +135,7 @@ test('new widgets append after sparse and maximum stored order values', () => {
     assert.equal(draft.orderedWidgets.at(-1).id, added.id);
     assert.equal(added.sortOrder, 2147483647);
     draft.selectWidget(row(1).id);
-    draft.placeWidget('BeforeTags');
+    draft.moveWidgetTo(row(1).id, 'BeforeTags');
     assert.equal(draft.selectedWidget.sortOrder, 0);
 });
 
@@ -169,7 +218,7 @@ test('title and serialized content limits identify the affected widget and item'
     assert.ok(draft.issues.some(issue => issue.itemKey === draft.selectedWidget.items[0].key && issue.field === 'name'));
 });
 
-test('cross-region drops and movement controls share ordering and retain widget and item identity', () => {
+test('drops between and within regions retain widget and item identity', () => {
     const draft = loaded([row(1), row(2), row(3)]);
     const first = draft.widgets[0];
     const itemKey = first.items[0]?.key;
@@ -177,8 +226,7 @@ test('cross-region drops and movement controls share ordering and retain widget 
     assert.equal(draft.regionWidgets('BeforeTags')[0], first);
     draft.moveWidgetTo(first.id, 'AfterCategories', draft.widgets[2].id);
     assert.deepEqual(draft.regionWidgets('AfterCategories').map(widget => widget.id), [draft.widgets[1].id, first.id, draft.widgets[2].id]);
-    draft.selectWidget(first.id);
-    draft.moveWidget(1);
+    draft.moveWidgetTo(first.id, 'AfterCategories');
     assert.deepEqual(draft.regionWidgets('AfterCategories').map(widget => widget.sortOrder), [0, 1, 2]);
     assert.equal(draft.regionWidgets('AfterCategories').at(-1), first);
     assert.equal(first.items[0]?.key, itemKey);

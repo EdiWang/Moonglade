@@ -3,7 +3,6 @@ using LiteBus.Queries.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Moonglade.Configuration;
 using Moonglade.Features.Post;
 
 namespace Moonglade.BackgroundServices;
@@ -12,7 +11,6 @@ public class ScheduledPublishService(
     IServiceProvider serviceProvider,
     ILogger<ScheduledPublishService> logger,
     ScheduledPublishWakeUp wakeUp,
-    IBlogConfig blogConfig,
     TimeProvider timeProvider
     ) : BackgroundService
 {
@@ -27,56 +25,28 @@ public class ScheduledPublishService(
             try
             {
                 var wakeToken = wakeUp.GetWakeToken();
-                var settings = blogConfig.Capture();
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, wakeToken);
-                if (!settings.AdvancedSettings.EnablePostScheduler)
-                {
-                    logger.LogDebug("Scheduled publishing is disabled; waiting for configuration changes.");
-                    try
-                    {
-                        await Task.Delay(MaxWaitInterval, timeProvider, linkedCts.Token);
-                    }
-                    catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-                    {
-                    }
-                    continue;
-                }
 
-                DateTime? nextScheduleTime = await GetNextScheduledTimeAsync(stoppingToken);
-                TimeSpan delay;
-
-                if (nextScheduleTime.HasValue)
-                {
-                    logger.LogInformation("Next scheduled publish time: {NextScheduleTime}", nextScheduleTime.Value);
-
-                    var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-                    // Hit publish time or already past
-                    delay = nextScheduleTime.Value > utcNow
-                        ? nextScheduleTime.Value - utcNow
-                        : TimeSpan.Zero;
-                }
-                else
-                {
-                    // no scheduled posts found, set a default delay
-                    delay = MaxWaitInterval;
-
-                    logger.LogInformation("No scheduled posts found, waiting for {MaxWaitInterval} before checking again.", MaxWaitInterval.TotalSeconds);
-                }
+                var nextScheduleTime = await GetNextScheduledTimeAsync(stoppingToken);
+                var remaining = nextScheduleTime - timeProvider.GetUtcNow().UtcDateTime;
+                var recheck = remaining is null || remaining > MaxWaitInterval;
+                var delay = recheck ? MaxWaitInterval : remaining.GetValueOrDefault();
 
                 if (delay > TimeSpan.Zero)
                 {
-                    logger.LogInformation("Next scheduled publish in {Delay} seconds.", delay.TotalSeconds);
+                    logger.LogInformation("Next scheduled publish check in {Delay} seconds. Deadline: {NextScheduleTime}.",
+                        delay.TotalSeconds, nextScheduleTime);
                     try
                     {
                         await Task.Delay(delay, timeProvider, linkedCts.Token);
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
                     {
-                        logger.LogWarning("Task.Delay was canceled, checking for wake-up or cancellation.");
+                        continue;
                     }
                 }
 
-                if (linkedCts.IsCancellationRequested || !blogConfig.Capture().AdvancedSettings.EnablePostScheduler) continue;
+                if (recheck || linkedCts.IsCancellationRequested) continue;
                 await CheckAndPublishPostsAsync(stoppingToken);
             }
             catch (OperationCanceledException)

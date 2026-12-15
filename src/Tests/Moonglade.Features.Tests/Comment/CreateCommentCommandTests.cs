@@ -21,39 +21,25 @@ public class CreateCommentCommandTests
     public async Task HandleAsync_PostDoesNotExist_ReturnsNullAndDoesNotCreateComment()
     {
         using var db = CreateDbContext();
-        var blogConfig = new BlogConfig(new BlogSettingsSnapshot
-        {
-            CommentSettings = new CommentSettings
-            {
-                CloseCommentAfterDays = 30,
-                RequireCommentReview = false
-            }
-        });
-        var logger = new Mock<ILogger<CreateCommentCommandHandler>>();
-        var handler = new CreateCommentCommandHandler(blogConfig, logger.Object, db);
-        var request = new CommentRequest
-        {
-            Username = "Reader",
-            Content = "Nice post",
-            Email = "reader@example.com"
-        };
+        var handler = CreateHandler(db);
+        var request = CreateCommentRequest();
 
-        var result = await handler.HandleAsync(new CreateCommentCommand(Guid.NewGuid(), request, "127.0.0.1"), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(CreateCommand(Guid.NewGuid(), request, closeAfterDays: 30), TestContext.Current.CancellationToken);
 
         Assert.Null(result);
         Assert.Empty(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task HandleAsync_NullPayload_ReturnsNullAndDoesNotCreateComment()
+    public async Task HandleAsync_NullPayload_ThrowsBeforeSaving()
     {
         using var db = CreateDbContext();
-        var postId = await SeedPostAsync(db, DateTime.UtcNow);
-        var handler = CreateHandler(db, requireCommentReview: false, closeCommentAfterDays: 0);
+        var handler = CreateHandler(db);
+        var command = CreateCommand(Guid.NewGuid(), null!);
 
-        var result = await handler.HandleAsync(new CreateCommentCommand(postId, null, "127.0.0.1"), TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<ArgumentNullException>(nameof(command.Payload),
+            () => handler.HandleAsync(command, TestContext.Current.CancellationToken));
 
-        Assert.Null(result);
         Assert.Empty(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
     }
 
@@ -64,10 +50,10 @@ public class CreateCommentCommandTests
     {
         using var db = CreateDbContext();
         var postId = await SeedPostAsync(db, DateTime.UtcNow);
-        var handler = CreateHandler(db, requireReview, closeCommentAfterDays: 0);
+        var handler = CreateHandler(db);
         var request = CreateCommentRequest();
 
-        var result = await handler.HandleAsync(new CreateCommentCommand(postId, request, "127.0.0.1"), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(CreateCommand(postId, request, requireReview), TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equal(request.Username, result.Username);
@@ -86,9 +72,9 @@ public class CreateCommentCommandTests
     {
         using var db = CreateDbContext();
         var postId = await SeedPostAsync(db, DateTime.UtcNow.AddDays(-10));
-        var handler = CreateHandler(db, requireCommentReview: false, closeCommentAfterDays: 3);
+        var handler = CreateHandler(db);
 
-        var result = await handler.HandleAsync(new CreateCommentCommand(postId, CreateCommentRequest(), "127.0.0.1"), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(CreateCommand(postId, CreateCommentRequest(), closeAfterDays: 3), TestContext.Current.CancellationToken);
 
         Assert.Null(result);
         Assert.Empty(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
@@ -99,27 +85,27 @@ public class CreateCommentCommandTests
     {
         using var db = CreateDbContext();
         var postId = await SeedPostAsync(db, DateTime.UtcNow.AddDays(-1));
-        var handler = CreateHandler(db, requireCommentReview: false, closeCommentAfterDays: 3);
+        var handler = CreateHandler(db);
 
-        var result = await handler.HandleAsync(new CreateCommentCommand(postId, CreateCommentRequest(), "127.0.0.1"), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(CreateCommand(postId, CreateCommentRequest(), closeAfterDays: 3), TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Single(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
     }
 
-    private static CreateCommentCommandHandler CreateHandler(BlogDbContext db, bool requireCommentReview, int closeCommentAfterDays)
-    {
-        var blogConfig = new BlogConfig(new BlogSettingsSnapshot
+    private static CreateCommentCommandHandler CreateHandler(BlogDbContext db) =>
+        new(Mock.Of<ILogger<CreateCommentCommandHandler>>(), db);
+
+    private static CreateCommentCommand CreateCommand(Guid postId, CommentRequest payload,
+        bool requireReview = false, int closeAfterDays = 0) =>
+        new(postId, payload, "127.0.0.1", new BlogSettingsSnapshot
         {
             CommentSettings = new CommentSettings
             {
-                CloseCommentAfterDays = closeCommentAfterDays,
-                RequireCommentReview = requireCommentReview
+                CloseCommentAfterDays = closeAfterDays,
+                RequireCommentReview = requireReview
             }
         });
-        var logger = new Mock<ILogger<CreateCommentCommandHandler>>();
-        return new CreateCommentCommandHandler(blogConfig, logger.Object, db);
-    }
 
     private static async Task<Guid> SeedPostAsync(BlogDbContext db, DateTime pubDateUtc)
     {

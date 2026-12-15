@@ -4,6 +4,7 @@ using Moonglade.ActivityLog;
 using Moonglade.Data.DTO;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Page;
+using Moonglade.Web.Services;
 
 namespace Moonglade.Web.Controllers;
 
@@ -14,9 +15,10 @@ public class PageController(
     ILogger<PageController> logger) : ContentControllerBase(commandMediator, logger)
 {
     [HttpPost]
-    public async Task<IActionResult> Create(EditPageRequest model)
+    [PageWriteConflict]
+    public async Task<IActionResult> Create(EditPageRequest model, CancellationToken ct)
     {
-        var uid = await CommandMediator.SendAsync(new CreatePageCommand(model));
+        var uid = await CommandMediator.SendAsync(new CreatePageCommand(model), ct);
 
         await LogActivityAsync(
             ActivityEvents.PageCreated,
@@ -30,10 +32,44 @@ public class PageController(
         return Ok(new PageIdResponse(uid));
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model)
+    [HttpPost("{id:guid}/duplicate")]
+    [PageWriteConflict]
+    public async Task<IActionResult> Duplicate([NotEmpty] Guid id, CancellationToken ct)
     {
-        var uid = await CommandMediator.SendAsync(new UpdatePageCommand(id, model));
+        var copy = await CommandMediator.SendAsync(new DuplicatePageCommand(id), ct);
+        if (copy is null) return NotFound();
+
+        await LogActivityAsync(
+            ActivityEvents.PageCreated,
+            copy.Title,
+            ActivityLogDetails.Create(
+                ("PageId", copy.Id),
+                ("Slug", copy.Slug),
+                ("IsPublished", copy.IsPublished)),
+            targetId: copy.Id.ToString());
+
+        return Ok(new PageIdResponse(copy.Id));
+    }
+
+    [HttpPatch("{id:guid}/properties")]
+    [PageWriteConflict]
+    public async Task<IActionResult> UpdateProperties([NotEmpty] Guid id, PageProperties properties, CancellationToken ct)
+    {
+        var page = await CommandMediator.SendAsync(new UpdatePagePropertiesCommand(id, properties), ct);
+        if (page is null) return NotFound();
+
+        await LogActivityAsync(ActivityEvents.PageUpdated, page.Title,
+            ActivityLogDetails.Create(("PageId", id), ("Slug", page.Slug), ("IsPublished", page.IsPublished)),
+            targetId: id.ToString());
+        return NoContent();
+    }
+
+    [HttpPut("{id:guid}")]
+    [PageWriteConflict]
+    public async Task<IActionResult> Edit([NotEmpty] Guid id, EditPageRequest model, CancellationToken ct)
+    {
+        var uid = await CommandMediator.SendAsync(new UpdatePageCommand(id, model), ct);
+        if (uid == Guid.Empty) return NotFound();
 
         await LogActivityAsync(
             ActivityEvents.PageUpdated,
@@ -48,12 +84,17 @@ public class PageController(
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete([NotEmpty] Guid id)
+    [PageWriteConflict]
+    public async Task<IActionResult> Delete([NotEmpty] Guid id, [FromQuery] DateTimeOffset? updatedAt = null)
     {
-        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id));
+        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id), HttpContext.RequestAborted);
         if (page == null) return NotFound();
+        if (Request.Query.ContainsKey("updatedAt") && page.UpdateTimeUtc != updatedAt?.UtcDateTime)
+            throw new PageChangedException();
 
-        await CommandMediator.SendAsync(new DeletePageCommand(id, SoftDelete: true));
+        var command = new DeletePageCommand(id, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId);
+        var result = await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
+        if (result.DeletedAtUtc is { } stamp) Response.Headers["X-Deleted-At-Utc"] = stamp.ToString("O");
 
         await LogActivityAsync(
             ActivityEvents.PageDeleted,
@@ -67,22 +108,26 @@ public class PageController(
     }
 
     [HttpGet("segment/list")]
-    public async Task<IActionResult> GetPageSegmentList()
+    public async Task<IActionResult> GetPageSegmentList([FromServices] IBlogConfig settings, CancellationToken ct)
     {
-        var segments = await queryMediator.QueryAsync(new ListPageSegmentsQuery());
+        var segments = await queryMediator.QueryAsync(new ListPageSegmentsQuery(), ct);
+        var origin = new Uri($"{Request.Scheme}://{Request.Host}/");
+        var paths = PageMenuReferences.ByPath(settings.Capture().CustomMenuSettings, origin);
+        foreach (var segment in segments)
+            segment.MenuPaths = paths[$"/page/{segment.Slug}"].ToArray();
         return Ok(segments);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get([NotEmpty] Guid id)
+    public async Task<IActionResult> Get([NotEmpty] Guid id, CancellationToken ct)
     {
-        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id));
-        if (page == null) return NotFound();
+        var page = await queryMediator.QueryAsync(new GetPageByIdQuery(id), ct);
+        if (page is null || page.IsDeleted) return NotFound();
 
         StyleSheetEntity css = null;
         if (!string.IsNullOrWhiteSpace(page.CssId))
         {
-            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId)));
+            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId)), ct);
         }
 
         var response = new PageDetail

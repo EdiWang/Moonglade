@@ -48,6 +48,14 @@ public class ConfigInitializer(
 
             // Validate detached settings before any repair writes or runtime publication.
             var (snapshot, defaultsToAdd) = BlogConfig.Parse(config);
+            // Existing installations still use HTML when repairing missing content settings.
+            if (isNew && !config.ContainsKey(nameof(ContentSettings)))
+            {
+                var content = snapshot.ContentSettings with { DefaultEditor = EditorChoice.Markdown };
+                snapshot = snapshot with { ContentSettings = content };
+                defaultsToAdd[nameof(ContentSettings)] = content.ToJson();
+            }
+
             if (!config.ContainsKey(manifestKey)) defaultsToAdd.Add(manifestKey, manifest.ToJson());
             if (!isNew && !config.ContainsKey(manifestKey))
             {

@@ -1,27 +1,30 @@
 # AGENTS.md
 
-Run commands from the repository root. [README.md](README.md) covers deployment, configuration, and local setup. The [engineering reference](docs/agent-reference.md) covers module ownership and implementation contracts. Read only the sections relevant to the task.
+Run commands from the repository root. Read only the relevant sections below.
 
 ## Working Rules
 
-- Inspect `git status --short` before editing and before finishing. Preserve user changes. Read the owning code, its callers, and nearby tests. Keep the diff focused.
-- Check effects on public contracts, both database providers, configuration, localization, and postcommit side effects. Preserve existing behavior outside the requested scope.
-- Ask before choosing between interpretations that materially change requirements, business behavior, architecture, module ownership, or public contracts. Continue independent work while the decision is pending.
-- Obtain explicit authorization before destructive operations, production data changes, deployments, external service changes, or overwriting important human-maintained documentation outside the requested scope.
-- Keep credentials and deployment secrets out of source, documentation, logs, and task records. Treat `src/Moonglade.Web/appsettings.Development.json` as a private local override. If you discover a suspected secret, avoid copying it and ask how to handle the affected material.
-- Update durable documentation when workflows, architecture, configuration, dependencies, or development practices change. Report changes, verification, and any remaining risk. State when no documentation update was needed.
+- Check `git status --short` before editing and before finishing. Preserve user edits. Inspect the owning code, callers and tests.
+- Keep the diff focused. Check contracts, both providers, configuration, localization and postcommit effects.
+- Ask before resolving ambiguity that materially affects requirements, behavior, architecture, ownership or public contracts. Continue independent work while waiting.
+- Require explicit authorization for destructive operations, production data changes, deployments, external service changes or overwriting important human-maintained docs outside scope.
+- Treat `src/Moonglade.Web/appsettings.Development.json` as private. Keep secrets out of source, docs, logs and task records. If you suspect a secret, ask how to handle it without copying it.
+- Update durable docs for changes to workflows, architecture, configuration, dependencies or development practices. Report changes, verification and remaining risks. State when no docs update was needed.
 
 ## Read By Task
 
 | Task | Reference |
 | --- | --- |
-| Locate the owner or change startup, DI, or LiteBus wiring | [Project responsibilities](docs/agent-reference.md#layers-and-project-responsibilities), [Web entry point](docs/agent-reference.md#web-entry-point) |
-| Change data, UTC handling, or migrations | [EF Core](docs/agent-reference.md#ef-core), [migration verification](docs/agent-reference.md#migration-verification) |
-| Change settings, defaults, startup initialization, or activity | [Configuration](docs/agent-reference.md#configuration), [activity history](docs/agent-reference.md#activity-history) |
-| Change posts, publishing, slugs, or comments | [Blog content](docs/agent-reference.md#blog-content), [comments and moderation](docs/agent-reference.md#comments-and-moderation), [caching and side effects](docs/agent-reference.md#caching-and-side-effects) |
-| Change account flows, rate limits, or HTTP security | [Authentication and security](docs/agent-reference.md#authentication-and-security) |
-| Change images, CDN, themes, feeds, verification files, or Webmention | [Images, themes, feeds, and protocols](docs/agent-reference.md#images-themes-feeds-and-protocols) |
-| Change Razor, JavaScript, the editor, or UI text | [Frontend and localization](docs/agent-reference.md#frontend-and-localization) |
+| Ownership, startup, DI or LiteBus | [Project responsibilities](docs/agent-reference.md#layers-and-project-responsibilities), [Web entry point](docs/agent-reference.md#web-entry-point) |
+| Data, UTC or migrations | [EF Core](docs/agent-reference.md#ef-core), [upgrade skill](.agents/skills/moonglade-db-upgrade/SKILL.md) |
+| Settings, defaults, initialization or activity | [Configuration](docs/agent-reference.md#configuration), [activity history](docs/agent-reference.md#activity-history), [settings skill](.agents/skills/moonglade-blog-settings/SKILL.md) |
+| Dashboard | [Dashboard](docs/agent-reference.md#dashboard) |
+| Posts, publishing, slugs, or comments | [Blog content](docs/agent-reference.md#blog-content), [comments and moderation](docs/agent-reference.md#comments-and-moderation), [caching and side effects](docs/agent-reference.md#caching-and-side-effects) |
+| Accounts, rate limits or security | [Authentication and security](docs/agent-reference.md#authentication-and-security) |
+| Images, CDN, themes, feeds, verification or Webmention | [Images, themes, feeds, and protocols](docs/agent-reference.md#images-themes-feeds-and-protocols) |
+| Post lists and editor | [Published](docs/agent-reference.md#published-posts), [Drafts](docs/agent-reference.md#drafts), [Scheduled](docs/agent-reference.md#scheduled-posts), [Recycle Bin](docs/agent-reference.md#recycle-bin-and-undo), [editor](docs/agent-reference.md#post-editor-and-markdown) |
+| Razor, scripts, or UI text | [Frontend index](docs/agent-reference.md#frontend-and-localization), [localization](docs/agent-reference.md#localization) |
+| Release or integrated acceptance | [Feature checks](src/Tests/README.md#integrated-acceptance), [release skill](.agents/skills/moonglade-release-acceptance/SKILL.md) |
 
 ## Architecture and Compatibility
 
@@ -40,12 +43,11 @@ Run commands from the repository root. [README.md](README.md) covers deployment,
 
 ## Development and Verification
 
-- Follow `.editorconfig`, including UTF-8, CRLF, final newlines, four-space C#/Razor/JavaScript/JSON/YAML indentation, and tab-indented MSBuild XML.
-- Follow [Build & Run](README.md#build--run) and [Run Tests](src/Tests/README.md#run-tests). Use `dotnet test --project` for individual projects under Microsoft.Testing.Platform.
+- Follow [.editorconfig](.editorconfig), [Build & Run](README.md#build--run) and [Run Tests](src/Tests/README.md#run-tests). Use `dotnet test --project` for individual projects.
 - Cover business, HTTP, security, and protocol behavior in the owning test project. Use `TestContext.Current.CancellationToken` in async xUnit tests. Avoid tests that only prove removed code is absent.
-- Run the affected test project. For cross-module or startup registration changes, at least build the Web project. For account release acceptance, follow the [fresh-install, upgrade, and browser checklist for both providers](src/Tests/README.md#owner-account-release-acceptance).
+- Run the affected test project. For cross-module or startup registration changes, at least build the Web project.
 - Verify presentation in a browser. Admin support starts at 1440 CSS pixels. Keep visual layout, translated UI wording, and asset source assertions out of C# tests.
-- Verify migration SQL in disposable databases and remove temporary fixtures afterward. Keep migration tests out of the repository.
+- Verify SQL in disposable PostgreSQL and SQL Server databases. Clean up fixtures and keep migration tests outside the repo.
 
 ## Language and License
 

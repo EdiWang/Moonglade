@@ -4,24 +4,25 @@ using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Post;
 
-public record RestorePostCommand(Guid Id) : ICommand;
+public record RestorePostCommand(Guid Id, DateTime? ExpectedDeletedAtUtc = null) : ICommand<PostStatus>;
 
 public class RestorePostCommandHandler(
     BlogDbContext db,
     ILogger<RestorePostCommandHandler> logger,
-    IEventMediator eventMediator) : ICommandHandler<RestorePostCommand>
+    IEventMediator eventMediator,
+    TimeProvider clock) : ICommandHandler<RestorePostCommand, PostStatus>
 {
-    public async Task HandleAsync(RestorePostCommand request, CancellationToken ct)
+    public async Task<PostStatus> HandleAsync(RestorePostCommand request, CancellationToken ct)
     {
         var post = await db.Post.FindAsync([request.Id], ct);
-        if (post == null) return;
+        if (post is not { IsDeleted: true } || request.ExpectedDeletedAtUtc != post.DeletedAtUtc)
+            throw new RecycleBinChangedException();
 
-        post.IsDeleted = false;
-        if (await db.SaveChangesAsync(ct) > 0)
-        {
-            await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-        }
-
-        logger.LogInformation("Post [{PostId}] restored", request.Id);
+        var now = clock.GetUtcNow().UtcDateTime;
+        PostEntityHelper.Restore(post, now);
+        await db.SaveChangesAsync(ct);
+        await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
+        logger.LogInformation("Post [{PostId}] restored as {Status}", request.Id, post.PostStatus);
+        return post.PostStatus;
     }
 }

@@ -137,7 +137,12 @@ public partial class ActivityLogHttpTests
         var labelCount = 0;
         foreach (var group in SettingsActivityCases.Groups)
         {
-            var keys = group.Group == "general" ? group.Allowed.Append("UseGravatarAsProfilePicture") : group.Allowed;
+            var keys = group.Group switch
+            {
+                "general" => group.Allowed.Append("UseGravatarAsProfilePicture").Append("HotTagAmount"),
+                "advanced" => group.Allowed.Append("EnableFoaf").Append("EnablePostScheduler"),
+                _ => group.Allowed
+            };
             var changes = keys.Select(key => new ActivityLogSettingChange(key, "<before>", "<script>after</script>")).ToArray();
             await new CreateActivityLogCommandHandler(db, fixture.Store.WriterLogger.Object).HandleAsync(new CreateActivityLogCommand(
                 group.EventKey, ActivityActorKind.Administrator, "admin", Details: ActivityLogDetails.Create(("Changes", changes))), ct);

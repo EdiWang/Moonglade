@@ -9,11 +9,11 @@ using System.Text.Json.Serialization;
 
 namespace Moonglade.Features.Comment;
 
-public record ReplyCommentCommand(Guid CommentId, string ReplyContent, Guid? ReplyId = null) : ICommand<ReplyCommentResult>
-{
-    [JsonIgnore]
-    public BlogSettingsSnapshot? Snapshot { get; init; }
-}
+public record ReplyCommentCommand(
+    Guid CommentId,
+    string ReplyContent,
+    [property: JsonIgnore] BlogSettingsSnapshot Snapshot,
+    Guid? ReplyId = null) : ICommand<ReplyCommentResult>;
 
 public enum ReplyCommentOutcome { Saved, AlreadySaved, NotFound, NotApproved, ReplyIdConflict }
 
@@ -21,12 +21,11 @@ public record ReplyCommentResult(ReplyCommentOutcome Outcome, CommentReply? Repl
 
 public class ReplyCommentCommandHandler(
     ILogger<ReplyCommentCommandHandler> logger,
-    BlogDbContext db,
-    IBlogConfig blogConfig) : ICommandHandler<ReplyCommentCommand, ReplyCommentResult>
+    BlogDbContext db) : ICommandHandler<ReplyCommentCommand, ReplyCommentResult>
 {
     public async Task<ReplyCommentResult> HandleAsync(ReplyCommentCommand request, CancellationToken ct)
     {
-        var enableLinks = (request.Snapshot ?? blogConfig.Capture()).CommentSettings.EnableMarkdownLinks;
+        var enableLinks = request.Snapshot.CommentSettings.EnableMarkdownLinks;
         var model = new CommentReplyEntity
         {
             Id = request.ReplyId ?? Guid.NewGuid(),

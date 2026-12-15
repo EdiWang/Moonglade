@@ -104,18 +104,6 @@ Alpine.data('widgetManager', () => Object.defineProperties(createWidgetDraft(), 
         this.edited();
         select.value = this.selectedWidget.widgetType;
     },
-    changeRegion(region) {
-        if (this.locked) return;
-        this.placeWidget(region);
-        this.edited();
-        this.revealSelection();
-    },
-    moveSelected(direction) {
-        if (this.locked) return;
-        this.moveWidget(direction);
-        this.edited();
-        this.revealSelection();
-    },
     stageDeletion() {
         if (this.locked) return;
         this.removeWidget();

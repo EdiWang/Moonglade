@@ -10,14 +10,14 @@ public static class PostQueryExtensions
         status switch
         {
             PostStatus.Draft => query.Where(p => p.PostStatus == PostStatus.Draft && !p.IsDeleted),
-            PostStatus.Scheduled => query.Where(p => p.PostStatus == PostStatus.Scheduled && !p.IsDeleted),
             PostStatus.Published => query.Where(p => p.PostStatus == PostStatus.Published && !p.IsDeleted),
-            PostStatus.Deleted => query.Where(p => p.IsDeleted),
-            PostStatus.Default => query,
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
         };
 
-    public static IQueryable<PostSegment> SelectToSegment(this IQueryable<PostEntity> query) =>
+    public static IQueryable<PostEntity> ScheduledDrafts(this IQueryable<PostEntity> query) =>
+        query.FilterByStatus(PostStatus.Draft).Where(p => p.ScheduledPublishTimeUtc != null);
+
+    public static IQueryable<PostSegment> SelectToSegment(this IQueryable<PostEntity> query, bool includeMetadata = false) =>
         query.Select(p => new PostSegment
         {
             Id = p.Id,
@@ -27,11 +27,19 @@ public static class PostQueryExtensions
             PostStatus = p.PostStatus,
             IsFeatured = p.IsFeatured,
             IsDeleted = p.IsDeleted,
+            DeletedAtUtc = p.DeletedAtUtc,
+            DeletedByAccountId = p.DeletedByAccountId,
             IsOutdated = p.IsOutdated,
             CreateTimeUtc = p.CreateTimeUtc,
             LastModifiedUtc = p.LastModifiedUtc,
             ScheduledPublishTimeUtc = p.ScheduledPublishTimeUtc,
-            ContentAbstract = p.ContentAbstract
+            ContentAbstract = p.ContentAbstract,
+            Categories = includeMetadata
+                ? p.PostCategory.OrderBy(pc => pc.Category.DisplayName).Select(pc => pc.Category.DisplayName).ToList()
+                : null,
+            Tags = includeMetadata
+                ? p.Tags.OrderBy(t => t.DisplayName).Select(t => t.DisplayName).ToList()
+                : null
         });
 
     public static IQueryable<PostDigest> SelectToDigest(this IQueryable<PostEntity> query) =>

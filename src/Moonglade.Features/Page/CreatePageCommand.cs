@@ -21,7 +21,7 @@ public class CreatePageCommandHandler(
         {
             Id = uid,
             Title = payload.Title.Trim(),
-            Slug = payload.Slug.ToLower().Trim(),
+            Slug = await PageSlug.RequireAvailableAsync(db, payload.Slug, uid, ct),
             MetaDescription = payload.MetaDescription,
             CreateTimeUtc = utcNow,
             UpdateTimeUtc = utcNow,
@@ -32,7 +32,7 @@ public class CreatePageCommandHandler(
 
         await PageStyleSheet.ApplyAsync(db, page, payload.CssContent, utcNow, ct);
         db.BlogPage.Add(page);
-        if (await db.SaveChangesAsync(ct) > 0)
+        if (await PageSlug.SaveAsync(db, page, ct) > 0)
         {
             await events.PublishAsync(new PageChangedEvent(), CancellationToken.None);
         }

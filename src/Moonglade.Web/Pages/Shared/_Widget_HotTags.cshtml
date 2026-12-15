@@ -1,0 +1,23 @@
+@using Moonglade.Data.Entities
+@using Moonglade.Data.Exporting
+@using Moonglade.Web.Configuration
+@using Moonglade.Widgets.Types
+@using System.Text.Json
+@inject IOptionsMonitor<PageCacheOptions> CacheOptions
+@model WidgetEntity
+
+@{
+    var tags = JsonSerializer.Deserialize<HotTagsData>(Model.ContentCode, MoongladeJsonSerializerOptions.Default);
+}
+
+<section class="aside-widget p-3 rounded-3 shadow-sm border mb-4">
+    <h6 class="card-subtitle mb-3 text-secondary">@(Model.Title == "Tags" ? SharedLocalizer["Tags"].Value : Model.Title)</h6>
+    <cache vary-by="@tags.Count" expires-after="@CacheOptions.CurrentValue.WidgetLifetime" enabled="@(ViewData["WidgetPreviewDraft"] is null)">
+        @await Component.InvokeAsync("Tags", new { count = tags.Count })
+    </cache>
+    <hr />
+    <a asp-page="/Tags" class="card-link">
+        <i class="bi-tag me-1"></i>
+        @SharedLocalizer["All Tags"]
+    </a>
+</section>

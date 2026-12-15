@@ -4,5 +4,6 @@ public enum WidgetType
 {
     LinkList,
     ImageLink,
-    ButtonLink
+    ButtonLink,
+    HotTags
 }

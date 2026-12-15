@@ -3,16 +3,37 @@ using Moonglade.Data.DTO;
 
 namespace Moonglade.Features.Post;
 
-public record ListPostSegmentByStatusQuery(PostStatus Status) : IQuery<List<PostSegment>>;
+public enum PostListKind { Draft, Published, Deleted }
+
+public record ListPostSegmentByStatusQuery(PostListKind Kind) : IQuery<List<PostSegment>>;
 
 public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandler<ListPostSegmentByStatusQuery, List<PostSegment>>
 {
     public async Task<List<PostSegment>> HandleAsync(ListPostSegmentByStatusQuery request, CancellationToken ct)
     {
-        return await db.Post
-            .AsNoTracking()
-            .FilterByStatus(request.Status)
-            .SelectToSegment()
-            .ToListAsync(ct);
+        var postsQuery = db.Post.AsNoTracking();
+        var query = request.Kind switch
+        {
+            PostListKind.Draft => postsQuery.FilterByStatus(PostStatus.Draft),
+            PostListKind.Published => postsQuery.FilterByStatus(PostStatus.Published),
+            PostListKind.Deleted => postsQuery.Where(p => p.IsDeleted),
+            _ => throw new ArgumentOutOfRangeException(nameof(request))
+        };
+
+        if (request.Kind == PostListKind.Deleted)
+        {
+            var posts = await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
+            var names = await db.BlogAccount.AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.DisplayName, ct);
+            return posts.Select(p => p.DeletedByAccountId is { } id
+                ? p with { DeletedByName = names.GetValueOrDefault(id) }
+                : p).ToList();
+        }
+
+        if (request.Kind == PostListKind.Draft)
+        {
+            return await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
+        }
+
+        return await query.SelectToSegment().ToListAsync(ct);
     }
 }

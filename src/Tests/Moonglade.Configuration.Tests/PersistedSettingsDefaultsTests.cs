@@ -27,7 +27,8 @@ public class PersistedSettingsDefaultsTests
         var saved = new Dictionary<string, string>
         {
             [nameof(GeneralSettings)] = """{"SITEtitle":"Saved title","hotTagAmount":0,"widgetsProfile":false}""",
-            [nameof(SEOSettings)] = """{"CANONICALprefix":null,"enableSiteMap":false,"dcLicenseUrl":""}""",
+            [nameof(SEOSettings)] = """{"CANONICALprefix":null,"enableSiteMap":false,"dcLicenseUrl":"","metaKeyword":""}""",
+            [nameof(AdvancedSettings)] = """{"enableFoaf":true,"enableOpml":false,"enablePostScheduler":false}""",
             [nameof(ContentSettings)] = """{"calloutSectionHtmlPitch":null,"postListPageSize":20}""",
             [nameof(CommentSettings)] = """{"requireCommentReview":false,"enableGravatar":false}""",
             [nameof(NotificationSettings)] = """{"emailDisplayName":null}""",
@@ -43,8 +44,7 @@ public class PersistedSettingsDefaultsTests
         Assert.Null(snapshot.SEOSettings.CanonicalPrefix);
         Assert.False(snapshot.SEOSettings.EnableSiteMap);
         Assert.Equal("", snapshot.SEOSettings.DcLicenseUrl);
-        Assert.Equal(SEOSettings.DefaultValue.MetaKeyword, snapshot.SEOSettings.MetaKeyword);
-        Assert.Equal(0, snapshot.GeneralSettings.HotTagAmount);
+        Assert.False(snapshot.AdvancedSettings.EnableOpml);
         Assert.False(snapshot.GeneralSettings.WidgetsProfile);
         Assert.Equal(GeneralSettings.DefaultValue.Copyright, snapshot.GeneralSettings.Copyright);
         Assert.Null(snapshot.ContentSettings.CalloutSectionHtmlPitch);

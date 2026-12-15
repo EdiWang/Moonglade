@@ -6,6 +6,14 @@ public static class ScheduledPublishValidationMessages
     public const string InvalidTimeZone = "Client time zone information is invalid. Please reload the page and choose the time again.";
     public const string InvalidLocalTime = "The selected time does not exist in this time zone because of a daylight-saving transition. Please choose another time.";
     public const string AmbiguousLocalTime = "The selected time occurs twice in this time zone because of a daylight-saving transition. Please choose another time.";
+
+    public static string GetMessage(ScheduledPublishTimeResolutionStatus status) => status switch
+    {
+        ScheduledPublishTimeResolutionStatus.MissingTime => MissingTime,
+        ScheduledPublishTimeResolutionStatus.InvalidLocalTime => InvalidLocalTime,
+        ScheduledPublishTimeResolutionStatus.AmbiguousLocalTime => AmbiguousLocalTime,
+        _ => InvalidTimeZone
+    };
 }
 
 public enum ScheduledPublishTimeResolutionStatus

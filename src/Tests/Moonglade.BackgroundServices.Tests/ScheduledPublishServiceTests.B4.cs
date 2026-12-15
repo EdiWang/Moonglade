@@ -3,7 +3,6 @@ using LiteBus.Events.Abstractions;
 using LiteBus.Queries.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moonglade.Configuration;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
@@ -38,7 +37,7 @@ public partial class ScheduledPublishServiceTests
                     Author = "Worker author",
                     ContentType = "html",
                     ContentLanguageCode = "en-us",
-                    PostStatus = PostStatus.Scheduled,
+                    PostStatus = PostStatus.Draft,
                     ScheduledPublishTimeUtc = cutoff.UtcDateTime,
                     CreateTimeUtc = cutoff.UtcDateTime.AddDays(-1),
                     LastModifiedUtc = cutoff.UtcDateTime.AddDays(-1)
@@ -48,6 +47,7 @@ public partial class ScheduledPublishServiceTests
         var handoffFailure = new OperationCanceledException("B4 synthetic handoff failure");
         var cacheFailure = new InvalidOperationException("B4 synthetic cache failure");
         var notices = new List<Type>();
+        PostPublication[] publications = [];
         var events = new Mock<IEventMediator>();
         events.Setup(m => m.PublishAsync(It.IsAny<PostChangedEvent>(), It.IsAny<EventMediationSettings>(), It.IsAny<CancellationToken>()))
             .Returns((PostChangedEvent item, EventMediationSettings _, CancellationToken token) =>
@@ -61,6 +61,7 @@ public partial class ScheduledPublishServiceTests
             {
                 Assert.Equal(CancellationToken.None, token);
                 notices.Add(item.GetType());
+                publications = item.Posts.Select(post => post.Publication).ToArray();
                 Assert.Equal(ids, item.Posts.Select(post => post.PostId));
                 return scenario == "handoff-failure" ? Task.FromException(handoffFailure) : Task.CompletedTask;
             });
@@ -76,7 +77,7 @@ public partial class ScheduledPublishServiceTests
             .ReturnsAsync(() => Interlocked.Increment(ref queryCalls) == 1 ? cutoff.UtcDateTime.AddMinutes(-1) : cutoff.UtcDateTime.AddHours(1));
         var logger = new SchedulerLogger();
         using var services = Services(queries.Object, commands.Object);
-        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), new BlogConfig(), clock);
+        using var worker = new ScheduledPublishService(services, logger, new ScheduledPublishWakeUp(), clock);
         await worker.StartAsync(ct);
         try
         {
@@ -113,6 +114,8 @@ public partial class ScheduledPublishServiceTests
         db.ChangeTracker.Clear();
         var posts = await db.Post.AsNoTracking().ToListAsync(ct);
         Assert.Equal(scenario == "zero" ? 0 : 2, posts.Count);
+        Assert.Equal(posts.Select(post => new PostPublication(post.Id, post.RouteLink!, "Worker body", true,
+            cutoff.UtcDateTime.AddDays(-1))), publications);
         Assert.All(posts, post =>
         {
             Assert.Equal(PostStatus.Published, post.PostStatus);

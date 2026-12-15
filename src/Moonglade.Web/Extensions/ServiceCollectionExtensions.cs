@@ -130,29 +130,12 @@ public static class ServiceCollectionExtensions
         {
             liteBus.AddMessaging(_ => { });
 
-            liteBus.AddCommands(module =>
+            foreach (var assembly in assemblies)
             {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
-
-            liteBus.AddQueries(module =>
-            {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
-
-            liteBus.AddEvents(module =>
-            {
-                foreach (var assembly in assemblies)
-                {
-                    module.RegisterFromAssembly(assembly);
-                }
-            });
+                liteBus.AddCommands(m => m.RegisterFromAssembly(assembly));
+                liteBus.AddQueries(m => m.RegisterFromAssembly(assembly));
+                liteBus.AddEvents(m => m.RegisterFromAssembly(assembly));
+            }
         });
 
         return services;
@@ -321,7 +304,6 @@ public static class ServiceCollectionExtensions
 
         services.AddMoongladeEmail(configuration);
         services.AddIndexNowClient(configuration.GetSection("IndexNow"));
-        services.AddScoped<IModerationKeywordProvider, BlogConfigModerationKeywordProvider>();
         services.AddScoped<WidgetCollectionGate>();
         services.AddContentModerator();
 
@@ -333,6 +315,7 @@ public static class ServiceCollectionExtensions
                 .Validate(options => options.QueueCapacity > 0, "CannonService:QueueCapacity must be greater than 0.")
                 .ValidateOnStart();
         services.AddSingleton<CannonService>();
+        services.AddSingleton<PostPublicationDispatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<CannonService>());
 
         return services;

@@ -12,7 +12,6 @@ public static partial class SiteVerificationFileConstants
         "android-icon.png",
         "apple-icon.png",
         "favicon.ico",
-        "foaf.xml",
         "manifest.webmanifest",
         "opensearch",
         "robots.txt",

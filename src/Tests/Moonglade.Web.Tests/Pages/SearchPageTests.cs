@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Moonglade.Web.Extensions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Data.Entities;
@@ -17,6 +16,7 @@ using Moonglade.Features.Post;
 using Moonglade.Features.Tag;
 using Moonglade.Theme;
 using Moonglade.Web.Controllers;
+using Moonglade.Web.Extensions;
 using Moonglade.Widgets;
 using Moq;
 using System.Globalization;
@@ -253,7 +253,6 @@ public class SearchPageTests
             Copyright = "[c] 2026",
             DefaultLanguageCode = "en-us",
             SideBarOption = SideBarOption.Disabled,
-            HotTagAmount = 0,
             WidgetsCategoryList = false,
             WidgetsProfile = false,
             WidgetsSubscriptionButtons = false

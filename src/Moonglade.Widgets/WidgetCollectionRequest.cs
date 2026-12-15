@@ -25,9 +25,14 @@ public sealed class WidgetCollectionRequest : IValidatableObject
                 orders[widget.Region] = order + 1;
                 return new WidgetEntity
                 {
-                    Id = widget.Id, Title = widget.Title!.Trim(), WidgetType = widget.WidgetType,
-                    ContentType = WidgetContentType.JSON, ContentCode = widget.ContentCode!.Trim(),
-                    Region = widget.Region, SortOrder = order, IsEnabled = widget.IsEnabled
+                    Id = widget.Id,
+                    Title = widget.Title!.Trim(),
+                    WidgetType = widget.WidgetType,
+                    ContentType = WidgetContentType.JSON,
+                    ContentCode = widget.ContentCode!.Trim(),
+                    Region = widget.Region,
+                    SortOrder = order,
+                    IsEnabled = widget.IsEnabled
                 };
             }).ToList();
     }
@@ -78,7 +83,11 @@ public sealed class WidgetDraft
 
     public EditWidgetRequest ToEditRequest() => new()
     {
-        Title = Title!, WidgetType = WidgetType, Region = Region,
-        SortOrder = SortOrder, IsEnabled = IsEnabled, ContentCode = ContentCode!
+        Title = Title!,
+        WidgetType = WidgetType,
+        Region = Region,
+        SortOrder = SortOrder,
+        IsEnabled = IsEnabled,
+        ContentCode = ContentCode!
     };
 }

@@ -5,7 +5,7 @@ description: Implement, review, or debug ordinary persisted blog settings in Moo
 
 # Moonglade Blog Settings
 
-Run from the Moonglade repository root. Follow `AGENTS.md`. Read Configuration in `docs/agent-reference.md` first, then the Activity History, Caching and Side Effects, or Frontend and Localization sections relevant to the change. Use Saving Blog Settings in `docs/operations.md` for when settings take effect. Check `git status --short` before editing and at the end.
+Run from the Moonglade repository root. Follow `AGENTS.md`. Read [Configuration](../../../docs/agent-reference.md#configuration) first, then the Activity History, Caching and Side Effects, or Frontend and Localization sections relevant to the change. Use [Saving Blog Settings](../../../docs/operations.md#saving-blog-settings) for when settings take effect.
 
 ## Model and legacy behavior
 

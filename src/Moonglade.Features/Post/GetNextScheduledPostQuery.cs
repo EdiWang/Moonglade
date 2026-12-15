@@ -11,7 +11,7 @@ public class GetNextScheduledPostTimeQueryHandler(BlogDbContext db) :
     {
         return await db.Post
             .AsNoTracking()
-            .Where(p => p.PostStatus == PostStatus.Scheduled && !p.IsDeleted && p.ScheduledPublishTimeUtc != null)
+            .ScheduledDrafts()
             .OrderBy(p => p.ScheduledPublishTimeUtc)
             .Select(p => p.ScheduledPublishTimeUtc)
             .FirstOrDefaultAsync(ct);

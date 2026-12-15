@@ -1,5 +1,6 @@
-﻿@page "/admin/page/preview/{pageId:guid}"
+﻿@page "/admin/page/preview/{pageId:guid?}"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
+@attribute [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 @using Microsoft.AspNetCore.Mvc.TagHelpers
 @using Moonglade.Data.Entities
 @using Moonglade.Features.Page
@@ -9,38 +10,74 @@
     ViewBag.TitlePrefix = BlogPage.Title;
     ViewBag.HideSideBar = BlogPage.HideSidebar;
     ViewBag.MetaDescription = BlogPage.MetaDescription;
+    ViewData["EmbeddedPagePreview"] = Embedded;
+}
+
+@section meta {
+    @if (Embedded)
+    {
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; font-src 'self'; base-uri 'self'; form-action 'none'" />
+        <base href="@Url.Content("~/page/")" />
+    }
 }
 
 @section head {
-    @if (!string.IsNullOrWhiteSpace(BlogPage.CssId))
+    @if (!string.IsNullOrWhiteSpace(PreviewCss))
+    {
+        <style>@Html.Raw(PreviewCss.Replace("</", "<\\/"))</style>
+    }
+    else if (!string.IsNullOrWhiteSpace(BlogPage.CssId))
     {
         <link href="~/content.css?id=@BlogPage.CssId" rel="stylesheet" />
     }
 }
 
-<div class="container mt-3 mb-4">
-    <div class="alert alert-info">
-        @SharedLocalizer["This is a preview for draft content."]
+@if (!Embedded)
+{
+    <div class="container mt-3 mb-4">
+        <div class="alert alert-info">
+            @SharedLocalizer["This is a preview for draft content."]
+        </div>
     </div>
-</div>
+}
 
 <div class="page-content">
     @Html.Raw(BlogPage.HtmlContent)
 </div>
 
-<partial name="_PageForestageAdmin" />
+@if (!Embedded)
+{
+    <partial name="_PageForestageAdmin" />
+}
 
 @functions
 {
     public PageEntity BlogPage { get; set; }
+    private bool Embedded { get; set; }
+    private string PreviewCss { get; set; }
 
     public async Task<IActionResult> OnGetAsync(Guid pageId)
     {
-        var snapshot = ViewData.CaptureSettings(SettingsReader);
-        var page = await QueryMediator.QueryAsync(new GetPageByIdQuery(pageId));
-        if (page is null) return NotFound();
+        if (pageId == Guid.Empty) return NotFound();
+        var page = await QueryMediator.QueryAsync(new GetPageByIdQuery(pageId), HttpContext.RequestAborted);
+        if (page is null || page.IsDeleted) return NotFound();
 
         BlogPage = page;
+        return Page();
+    }
+
+    public IActionResult OnPostRender([FromBody] EditPageRequest draft)
+    {
+        if (draft is null || !ModelState.IsValid) return BadRequest();
+        Embedded = true;
+        PreviewCss = draft.CssContent;
+        BlogPage = new PageEntity
+        {
+            Title = draft.Title,
+            MetaDescription = draft.MetaDescription,
+            HideSidebar = draft.HideSidebar,
+            HtmlContent = draft.RawHtmlContent
+        };
         return Page();
     }
 }

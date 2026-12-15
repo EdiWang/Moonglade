@@ -459,9 +459,6 @@
   <data name="Menus" xml:space="preserve">
     <value>Menüs</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>Meta keyword</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Moonglade Konfiguration</value>
   </data>
@@ -765,6 +762,9 @@
   <data name="Center" xml:space="preserve">
     <value>Zentrieren</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>Als CSV exportieren</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>Exportieren</value>
   </data>
@@ -1035,14 +1035,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>Artikel lesen</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>Die Veröffentlichung dieses Beitrags ist geplant. Sind Sie sicher, dass Sie es jetzt veröffentlichen möchten?</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Plan</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>verschieben</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>Jetzt veröffentlichen</value>
@@ -1052,9 +1046,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>Geplanter Veröffentlichungszeitpunkt</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>Veröffentlichen eines Beitrags</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>nicht</value>
@@ -1179,9 +1170,6 @@
   <data name="Post deleted." xml:space="preserve">
     <value>Beitrag gelöscht.</value>
   </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>Beitrag um {0} Stunde(n) verschoben</value>
-  </data>
   <data name="Post published" xml:space="preserve">
     <value>Beitrag veröffentlicht</value>
   </data>
@@ -1190,9 +1178,6 @@
   </data>
   <data name="Post restored" xml:space="preserve">
     <value>Beitrag wiederhergestellt</value>
-  </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>Der Beitragsplaner ist deaktiviert. Ausstehende Beiträge werden nicht automatisch veröffentlicht.</value>
   </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>Benutzername oder E-Mail durchsuchen</value>
@@ -1716,17 +1701,11 @@
   <data name="Saving..." xml:space="preserve">
     <value>Wird gespeichert...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>Planung abgebrochen, Beitrag in Entwürfe verschoben</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>Senden</value>
   </data>
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>Legen Sie eine Zeit in Ihrer lokalen Zeitzone fest, zu der der Beitrag automatisch veröffentlicht werden soll.</value>
-  </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>Auf 0 setzen, um das Tags-Widget auszublenden</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Einstellungen</value>
@@ -2037,9 +2016,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>Markdown-Links in Kommentaren und Antworten aktivieren</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>Änderungen wecken den Zeitplaner. Bereits laufende Veröffentlichungen werden nicht abgebrochen.</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>Konto-Authentifikator zurückgesetzt</value></data>
   <data name="Account signed in" xml:space="preserve"><value>Konto angemeldet</value></data>
   <data name="Account signed out" xml:space="preserve"><value>Konto abgemeldet</value></data>
@@ -2194,8 +2170,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>Vor dem Profil</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>Vor den Tags</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>Nach dem Profil</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>Beliebte Tags</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>Geben Sie eine ganze Zahl von 1 bis 20 ein.</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>Bei Linklisten und beliebten Tags wird dieser Titel im Blog angezeigt.</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>Vor den Kategorien</value>
@@ -2250,9 +2235,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>Noch keine Einträge. Fügen Sie einen hinzu, um seine Details zu bearbeiten.</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>Nur Linklisten zeigen diesen Titel im Blog an.</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>Gespeicherte Widgets neu laden</value>
@@ -2641,4 +2623,343 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>Das veröffentlichte Menü wurde in einem anderen Tab geändert. Verwerfen Sie diesen Entwurf, um das aktuelle Menü zu laden.</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>Farbschema</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>Integrierte Farben</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>Meine Farben</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>Neue Farbe</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>Eigenes CSS aktiviert</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>Speichern und Vorschau anzeigen</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>Kontrast zu weißer Schrift</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>Zu wenig Kontrast für kleine Schrift</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>Für kleine Schrift geeignet</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>Blog und Verwaltung</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>Nur Vorschau</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>Vorschau verwerfen</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>Farbschema anwenden</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>Dieses Farbschema löschen?</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>Wechseln Sie vor dem Löschen zu einem anderen Farbschema.</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>Ein Farbschema mit diesem Namen ist bereits vorhanden.</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>Ein Wochenende in den Bergen</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>Ein stiller Wanderweg, eine kleine Kamera und die letzten warmen Herbsttage.</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>Reisen</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>Mehr Lesekomfort</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>Kleine Änderungen an Schrift und Abständen machen lange Artikel leichter lesbar.</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>Bei Sonnenaufgang hatte sich der Nebel gelichtet. Vom Grat aus war das ganze Tal zu sehen.</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>Fotogalerie ansehen</value>
+  </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>Ersten Beitrag schreiben</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>Weiterschreiben</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>Entwurf fortsetzen</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>Die Aufrufzählung ist deaktiviert.</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>Zuletzt veröffentlicht</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>Aufrufe insgesamt</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>Genehmigte Kommentare</value>
+  </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>Unveröffentlichte Kommentare</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>Nächster geplanter Beitrag</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>Zeitplan verwalten</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>Geplante Zeit erreicht</value>
+  </data>
+  <data name="Reading trend" xml:space="preserve">
+    <value>Aufruftrend</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} Tage</value>
+  </data>
+  <data name="Recorded views" xml:space="preserve">
+    <value>Erfasste Aufrufe</value>
+  </data>
+  <data name="Previous period" xml:space="preserve">
+    <value>Vorzeitraum</value>
+  </data>
+  <data name="Days with records: {0}/{1}" xml:space="preserve">
+    <value>Tage mit Daten: {0}/{1}</value>
+  </data>
+  <data name="Difference" xml:space="preserve">
+    <value>Differenz</value>
+  </data>
+  <data name="No record" xml:space="preserve">
+    <value>Keine Daten</value>
+  </data>
+  <data name="Daily views (UTC)" xml:space="preserve">
+    <value>Tägliche Aufrufe (UTC)</value>
+  </data>
+  <data name="No daily records for this period." xml:space="preserve">
+    <value>Für diesen Zeitraum liegen keine Tagesdaten vor.</value>
+  </data>
+  <data name="Calendar totals" xml:space="preserve">
+    <value>Kalendersummen</value>
+  </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>Beliebte Beiträge</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>Veraltete Beiträge</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>Aufrufe in {0} Tagen</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>Keine passenden Beiträge mit Aufrufen in diesem Zeitraum.</value>
+  </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>Alle Erwähnungen</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>Nach Website</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>Nach Beitrag</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>Verlinkter Beitrag</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>Quellwebsite</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>Empfangen</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>Zuletzt empfangen</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>Erwähnungen suchen</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>Keine passenden Erwähnungen</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>Websites</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>Diese Seite auswählen</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>Auswahl aufheben</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>Weitere Aktionen</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>Details zur Erwähnung</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>Neueste zuerst</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>Meiste Erwähnungen</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>IP der Anfrage</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>Quell-URL</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>URL konnte nicht kopiert werden</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>Alle {0} Erwähnungen löschen, auch die außerhalb dieser Ansicht?</value>
+  </data>
+  <data name="Search by title" xml:space="preserve"><value>Nach Titel suchen</value></data>
+  <data name="Move to Recycle Bin" xml:space="preserve"><value>In den Papierkorb verschieben</value></data>
+  <data name="List density" xml:space="preserve"><value>Listendichte</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>Komfortabel</value></data>
+  <data name="Standard" xml:space="preserve"><value>Standard</value></data>
+  <data name="Compact" xml:space="preserve"><value>Kompakt</value></data>
+  <data name="Add categories" xml:space="preserve"><value>Kategorien hinzufügen</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>Kategorien entfernen</value></data>
+  <data name="Add tags" xml:space="preserve"><value>Tags hinzufügen</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>Tags entfernen</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>Alle Beiträge dieser Seite auswählen</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>Geänderte Beiträge: {0}</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>Ein ausgewählter Beitrag, eine Kategorie oder ein Tag ist nicht mehr verfügbar. Bitte neu laden und erneut versuchen.</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>Schnell öffnen</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>Schnellbearbeitung</value></data>
+  <data name="Saved views" xml:space="preserve"><value>Gespeicherte Ansichten</value></data>
+  <data name="View name" xml:space="preserve"><value>Name der Ansicht</value></data>
+  <data name="Save view" xml:space="preserve"><value>Ansicht speichern</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>Gespeicherte Ansicht löschen?</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>Gespeicherte Ansichten sind nicht verfügbar.</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>Titel und Slugs durchsuchen</value></data>
+  <data name="Previous post" xml:space="preserve"><value>Vorheriger Beitrag</value></data>
+  <data name="Next post" xml:space="preserve"><value>Nächster Beitrag</value></data>
+  <data name="Today" xml:space="preserve"><value>Heute</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>Letzte 7 Tage</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>Letzte 30 Tage</value></data>
+  <data name="Earlier" xml:space="preserve"><value>Früher</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>Zuletzt bearbeitet</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>Älteste Bearbeitung zuerst</value></data>
+  <data name="Last edited" xml:space="preserve"><value>Zuletzt bearbeitet</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>Entwürfe durchsuchen</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>Noch keine Entwürfe</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>Keine passenden Entwürfe</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>Entwürfe konnten nicht geladen werden.</value></data>
+  <data name="Pinned" xml:space="preserve"><value>Angeheftet</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>Entwurf anheften</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>Entwurf lösen</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>Angeheftete Entwürfe konnten nicht gespeichert werden.</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>Inaktiv (90+ Tage)</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>Seit mindestens 90 Tagen nicht bearbeitet</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} Wörter</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} Wort</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>Plane die Veröffentlichung im Aktionsmenü des Entwurfs oder im Beitragseditor.</value></data>
+  <data name="View drafts" xml:space="preserve"><value>Entwürfe ansehen</value></data>
+  <data name="No matching scheduled posts" xml:space="preserve"><value>Keine passenden geplanten Beiträge</value></data>
+  <data name="In {0} h {1} min" xml:space="preserve"><value>In {0} Std. {1} Min.</value></data>
+  <data name="Next publication" xml:space="preserve"><value>Nächste Veröffentlichung</value></data>
+  <data name="Tomorrow" xml:space="preserve"><value>Morgen</value></data>
+  <data name="No scheduled posts" xml:space="preserve"><value>Keine geplanten Beiträge</value></data>
+  <data name="Missing publish time" xml:space="preserve"><value>Veröffentlichungszeit fehlt</value></data>
+  <data name="Publishing soon" xml:space="preserve"><value>Veröffentlichung in Kürze</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>Nicht geplant</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>Planung aufheben</value></data>
+  <data name="Could not load scheduled posts." xml:space="preserve"><value>Geplante Beiträge konnten nicht geladen werden.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>Ausstehende Veröffentlichung</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>Termin ändern</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>Veröffentlichung neu geplant</value></data>
+  <data name="Next week" xml:space="preserve"><value>Nächste Woche</value></data>
+  <data name="New publish time" xml:space="preserve"><value>Neue Veröffentlichungszeit</value></data>
+  <data name="h" xml:space="preserve"><value>Std.</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>Ebenfalls an diesem Tag geplant</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>Der Termin hat sich geändert. Schließe dieses Fenster und prüfe die aktualisierte Liste.</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>Wähle einen Zeitpunkt in der Zukunft.</value></data>
+  <data name="Previous month" xml:space="preserve"><value>Vorheriger Monat</value></data>
+  <data name="Next month" xml:space="preserve"><value>Nächster Monat</value></data>
+  <data name="All dates" xml:space="preserve"><value>Alle Termine</value></data>
+  <data name="Schedule overview" xml:space="preserve"><value>Zeitplanübersicht</value></data>
+  <data name="Next 7 days" xml:space="preserve"><value>Nächste 7 Tage</value></data>
+  <data name="Next 30 days" xml:space="preserve"><value>Nächste 30 Tage</value></data>
+  <data name="All scheduled" xml:space="preserve"><value>Alle geplanten Beiträge</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>Gelöschte Beiträge konnten nicht geladen werden.</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>Endgültig löschen</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>Gelöschte Beiträge werden hier angezeigt.</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>Zuletzt erstellt</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>Keine passenden gelöschten Beiträge</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>Zuerst erstellt</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>Der Papierkorb ist leer</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>Gelöschte Beiträge suchen</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>Der Papierkorb hat sich geändert. Prüfen Sie die Liste und versuchen Sie es erneut.</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>Diese Aktion kann nicht rückgängig gemacht werden.</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>Wiederhergestellte Beiträge werden als Entwürfe ohne Veröffentlichungstermin gespeichert.</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>Alle Beiträge im Papierkorb werden endgültig gelöscht, auch die durch Filter ausgeblendeten Beiträge.</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>Zur Bestätigung DELETE eingeben</value></data>
+  <data name="View published posts" xml:space="preserve"><value>Veröffentlichte Beiträge anzeigen</value></data>
+  <data name="All users" xml:space="preserve"><value>Alle Benutzer</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>Gelöscht von</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>Gelöscht am</value></data>
+  <data name="Just now" xml:space="preserve"><value>Gerade eben</value></data>
+  <data name="Older" xml:space="preserve"><value>Älter</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>Zuerst gelöscht</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>Zuletzt gelöscht</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Unbekannt</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>Löschdatum unbekannt</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>Erfolgreich {0} · Übersprungen {1} · Unbestätigt {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>In den Papierkorb verschoben: {0}</value></data>
+  <data name="Select all results" xml:space="preserve"><value>Alle Ergebnisse auswählen</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>Mit Umschalt + Klick einen Bereich auswählen</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>Geänderte Beiträge werden übersprungen.</value></data>
+  <data name="New Page" xml:space="preserve"><value>Neue Seite</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>Nach Titel oder URL suchen</value></data>
+  <data name="View live page" xml:space="preserve"><value>Live ansehen</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>Duplizieren</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>Die Seiten konnten nicht geladen werden.</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>Erstellen Sie eine Seite für dauerhafte Inhalte wie „Über mich“ oder „Kontakt“.</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>Besucher können diese Seite nicht mehr aufrufen.</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>Sie können diese Seite aus dem Papierkorb wiederherstellen.</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>Diese Seite wird endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>Nach der Wiederherstellung ist diese Seite wieder öffentlich.</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>Diese Seite bleibt nach der Wiederherstellung unveröffentlicht.</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>Vorschau konnte nicht geladen werden.</value></data>
+  <data name="Live" xml:space="preserve"><value>Veröffentlicht</value></data>
+  <data name="Live preview" xml:space="preserve"><value>Live-Vorschau</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>Kein Menüeintrag verweist auf diese Seite.</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>Die Seite konnte nicht geladen werden. Laden Sie sie erneut.</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>Vorschaufenster</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>Unveröffentlicht wiederherstellen</value></data>
+  <data name="Save draft" xml:space="preserve"><value>Entwurf speichern</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>Beim Speichern wird die öffentliche Seite sofort aktualisiert.</value></data>
+  <data name="Site preview" xml:space="preserve"><value>Website-Vorschau</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>Die Seite wurde geändert. Laden Sie sie neu und versuchen Sie es erneut.</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>Veröffentlichung aufheben und Ihre Änderungen als Entwurf speichern?</value></data>
+  <data name="Update live page" xml:space="preserve"><value>Öffentliche Seite aktualisieren</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche. Beginnen Sie mit einem Buchstaben oder einer Ziffer.</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>Dieser Slug wird bereits verwendet. Prüfen Sie den Papierkorb oder wählen Sie einen anderen Slug.</value></data>
+  <data name="Update scheduled post" xml:space="preserve"><value>Geplanten Beitrag aktualisieren</value></data>
+  <data name="Update published post" xml:space="preserve"><value>Veröffentlichten Beitrag aktualisieren</value></data>
+  <data name="Update and preview" xml:space="preserve"><value>Aktualisieren und Vorschau anzeigen</value></data>
+  <data name="Readers will see these changes immediately." xml:space="preserve"><value>Diese Änderungen sind für Leser sofort sichtbar.</value></data>
 </root>

@@ -81,13 +81,20 @@ public class ListCommentsQueryTests
         var end = start.AddDays(1);
         var post = new PostEntity
         {
-            Id = Guid.NewGuid(), Title = "Duplicate title", CreateTimeUtc = start,
-            PostStatus = PostStatus.Published, RouteLink = "2026/11/1/first"
+            Id = Guid.NewGuid(),
+            Title = "Duplicate title",
+            CreateTimeUtc = start,
+            PostStatus = PostStatus.Published,
+            RouteLink = "2026/11/1/first"
         };
         var recycled = new PostEntity
         {
-            Id = Guid.NewGuid(), Title = post.Title, CreateTimeUtc = start, IsDeleted = true,
-            PostStatus = PostStatus.Published, RouteLink = "2026/11/1/second"
+            Id = Guid.NewGuid(),
+            Title = post.Title,
+            CreateTimeUtc = start,
+            IsDeleted = true,
+            PostStatus = PostStatus.Published,
+            RouteLink = "2026/11/1/second"
         };
         db.Post.AddRange(post, recycled);
         const string reader = "Reader";
@@ -107,7 +114,9 @@ public class ListCommentsQueryTests
 
         var filter = new CommentFilter(reader, "@example.test", "Shared", start, end)
         {
-            Search = "DUPLICATE", PostId = post.Id, IsApproved = true
+            Search = "DUPLICATE",
+            PostId = post.Id,
+            IsApproved = true
         };
         var list = new ListCommentsQueryHandler(db);
         var counts = await new CountCommentStatusesQueryHandler(db).HandleAsync(new CountCommentStatusesQuery(filter), ct);
@@ -139,10 +148,25 @@ public class ListCommentsQueryTests
         var firstId = Guid.Parse("10000000-0000-0000-0000-000000000001");
         var secondId = Guid.Parse("10000000-0000-0000-0000-000000000002");
         db.Post.AddRange(
-            new PostEntity { Id = secondId, Title = "Shared title", Slug = "would-be-public", CreateTimeUtc = utc,
-                RouteLink = "2026/11/1/would-be-public", PostStatus = PostStatus.Published, IsDeleted = true },
-            new PostEntity { Id = firstId, Title = "Shared title", Slug = "public-article", CreateTimeUtc = utc,
-                RouteLink = "2026/11/1/public-article", PostStatus = PostStatus.Published },
+            new PostEntity
+            {
+                Id = secondId,
+                Title = "Shared title",
+                Slug = "would-be-public",
+                CreateTimeUtc = utc,
+                RouteLink = "2026/11/1/would-be-public",
+                PostStatus = PostStatus.Published,
+                IsDeleted = true
+            },
+            new PostEntity
+            {
+                Id = firstId,
+                Title = "Shared title",
+                Slug = "public-article",
+                CreateTimeUtc = utc,
+                RouteLink = "2026/11/1/public-article",
+                PostStatus = PostStatus.Published
+            },
             new PostEntity { Id = Guid.NewGuid(), Title = "Shared title", CreateTimeUtc = utc });
         AddComment(db, firstId, utc, "Reader", "Feedback");
         AddComment(db, secondId, utc, "Reader", "Feedback");
@@ -165,8 +189,13 @@ public class ListCommentsQueryTests
     {
         var comment = new CommentEntity
         {
-            Id = id ?? Guid.NewGuid(), PostId = postId, Username = author, CommentContent = body,
-            CreateTimeUtc = utc, IsApproved = isApproved, Email = email
+            Id = id ?? Guid.NewGuid(),
+            PostId = postId,
+            Username = author,
+            CommentContent = body,
+            CreateTimeUtc = utc,
+            IsApproved = isApproved,
+            Email = email
         };
         db.Comment.Add(comment);
         return comment.Id;

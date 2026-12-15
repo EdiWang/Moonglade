@@ -4,7 +4,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Post;
 
-public record DeletePostCommand(Guid Id, bool SoftDelete = false) : ICommand;
+public record DraftRecycleVersion(DateTime? ExpectedModifiedUtc);
+
+public record DeletePostCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null, DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand
+{
+    public DraftRecycleVersion DraftVersion { get; init; }
+}
 
 public class DeletePostCommandHandler(
     BlogDbContext db,
@@ -14,13 +19,21 @@ public class DeletePostCommandHandler(
 {
     public async Task HandleAsync(DeletePostCommand request, CancellationToken ct)
     {
-        var (guid, softDelete) = request;
+        var guid = request.Id;
+        var softDelete = request.SoftDelete;
         var post = await db.Post.FindAsync([guid], ct);
-        if (post == null) return;
+        if (!softDelete && (post is not { IsDeleted: true } || request.CheckDeletion && post.DeletedAtUtc != request.ExpectedDeletion))
+            throw new RecycleBinChangedException();
+        if (post == null) throw new PostChangedException(guid);
 
         if (softDelete)
         {
-            post.IsDeleted = true;
+            if (request.DraftVersion is { } version &&
+                (post.PostStatus != PostStatus.Draft || post.ScheduledPublishTimeUtc.HasValue ||
+                 post.LastModifiedUtc != version.ExpectedModifiedUtc))
+                throw new PostChangedException(guid);
+
+            PostEntityHelper.Recycle(post, request.ActorId, DateTime.UtcNow);
         }
         else
         {

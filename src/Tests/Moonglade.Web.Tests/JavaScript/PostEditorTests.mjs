@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { registerHooks } from 'node:module';
+import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
+import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
+
+test('failed publish keeps pending options for retry and dismissal restores saved options', t => {
+    const modal = { show() {}, hide() {} };
+    let valid = false;
+    const dialog = { querySelector: () => ({ reportValidity: () => valid }) };
+    globalThis.document = { getElementById: () => dialog };
+    globalThis.bootstrap = { Modal: { getInstance: () => modal, getOrCreateInstance: () => modal } };
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.bootstrap;
+    });
+
+    for (const saved of ['', '2030-02-01T11:00']) {
+        const calls = [];
+        const editor = {
+            ...createScheduleMixin(),
+            formData: { postStatus: 'Draft', scheduledPublishLocalTime: saved, feedIncluded: true },
+            savePost(action) { calls.push(action); }
+        };
+        const options = () => [editor.enableSchedule, editor.publishTime, editor.publishFeedIncluded];
+        editor.openPublishModal();
+        editor.enableSchedule = true;
+        editor.publishTime = '2030-03-01T09:00';
+        editor.publishFeedIncluded = false;
+        valid = false;
+        editor.submitPublish();
+        assert.deepEqual(calls, []);
+        valid = true;
+        editor.submitPublish();
+        editor.submitPublish();
+        assert.deepEqual(calls, ['publish']);
+        editor.openPublishModal();
+        assert.deepEqual(options(), [true, '2030-03-01T09:00', false]);
+        editor.openPublishModal();
+        assert.deepEqual(options(), [!!saved, saved, true]);
+    }
+});
+
+test('editor keeps current status separate from save schedule and publish actions', async t => {
+    const calls = [];
+    globalThis.editorTest = {
+        fetch(url, method, payload) {
+            calls.push([url, method, payload.postStatus, payload.action, payload.scheduledPublishLocalTime]);
+            return { postId: 'post' };
+        }
+    };
+    const stubs = new Map([
+        ['./alpine-init.mjs', 'export const Alpine = { data: (_, factory) => globalThis.editorTest.create = factory };'],
+        ['./httpService.mjs', 'export const fetch2 = globalThis.editorTest.fetch;'],
+        ['./toastService.mjs', 'export function success() {} export function error(e) { throw e; }'],
+        ['./admin.editor.module.mjs', 'export function keepAlive() {}'],
+        ['./adminModal.mjs', 'export function showConfirmModal() {} export function hideConfirmModal() {} export function escapeHtml() {}'],
+        ['./admin.editpost.slug.mjs', 'export function createSlugMixin() { return {}; }'],
+        ['./admin.editpost.editor.mjs', 'export const createEditorMixin = () => ({ syncEditorContent() {} });'],
+        ['./admin.tag-input.mjs', 'export const createTagInput = () => ({ values: [], text: "", commit() {} }); export function loadTagNames() {}']
+    ]);
+    const hooks = registerHooks({
+        resolve(specifier, context, next) {
+            const source = stubs.get(specifier.split('?')[0]);
+            return source ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true } : next(specifier, context);
+        }
+    });
+    t.after(() => {
+        hooks.deregister();
+        delete globalThis.editorTest;
+    });
+    await import('../../../Moonglade.Web/wwwroot/js/app/admin.editpost.mjs');
+    const editor = Object.assign(globalThis.editorTest.create(), {
+        postId: 'post', isLoading: false, validatePostForm: () => true, getString: key => key,
+        updateScheduleInfo() {}, syncAutoSaveAvailability() {}
+    });
+    editor.formData.postId = 'post';
+    assert.equal(editor.isDraftPost(), true);
+    await editor.savePost('save');
+    editor.formData.scheduledPublishTimeUtc = '2030-01-01T10:00:00Z';
+    assert.equal(editor.isDraftPost(), false);
+    editor.formData.title = 'Unsaved title';
+    await editor.savePost('autoSave');
+    editor.enableSchedule = true;
+    editor.publishTime = '2030-03-01T09:00';
+    await editor.savePost('publish');
+    assert.equal(editor.formData.postStatus, 'Draft');
+    assert.equal(editor.formData.scheduledPublishTimeUtc, null);
+    assert.equal(editor.isScheduledPost(), true);
+    assert.equal(editor.isDraftPost(), false);
+    editor.enableSchedule = false;
+    await editor.savePost('publish');
+    assert.equal(editor.isScheduledPost(), false);
+    assert.equal(editor.formData.postStatus, 'Published');
+    await editor.savePost('save');
+    assert.deepEqual(calls, [
+        ['/api/post/createoredit', 'POST', 'Draft', 'Save', undefined],
+        ['/api/post/createoredit', 'POST', 'Draft', 'Schedule', '2030-03-01T09:00'],
+        ['/api/post/createoredit', 'POST', 'Draft', 'Publish', null],
+        ['/api/post/createoredit', 'POST', 'Published', 'Save', undefined]
+    ]);
+});
+
+test('only draft submissions write directly and preview intent belongs to its submitter', () => {
+    const calls = [];
+    const editor = {
+        ...createFormMixin(),
+        isDraftPost: () => false,
+        savePost: action => calls.push(['save', action]),
+        confirmUpdate: action => calls.push(['confirm', action])
+    };
+    editor.handleSubmit({ submitter: { id: 'btn-preview' } });
+    editor.handleSubmit({ submitter: { id: 'btn-save' } });
+    editor.isSaving = true;
+    editor.handleSubmit();
+    editor.isSaving = false;
+    editor.isDraftPost = () => true;
+    editor.handleSubmit();
+    assert.deepEqual(calls, [['confirm', 'preview'], ['confirm', 'save'], ['save', 'save']]);
+});
+
+test('save shortcuts respect open dialogs, composition and held keys', t => {
+    const keyboard = new EventTarget();
+    let dialogOpen = false;
+    globalThis.window = keyboard;
+    globalThis.document = { querySelector: () => dialogOpen };
+    t.after(() => {
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    const calls = [];
+    const editor = {
+        ...createFormMixin(),
+        isDraftPost: () => false,
+        confirmUpdate: action => calls.push(action)
+    };
+    editor.setupKeyboardShortcuts();
+    const press = keys => {
+        const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 's', ...keys });
+        keyboard.dispatchEvent(event);
+        assert.ok(event.defaultPrevented);
+    };
+    press({ ctrlKey: true });
+    press({ metaKey: true });
+    press({ ctrlKey: true, repeat: true });
+    press({ metaKey: true, isComposing: true });
+    dialogOpen = true;
+    press({ ctrlKey: true });
+    assert.deepEqual(calls, ['save', 'save']);
+});

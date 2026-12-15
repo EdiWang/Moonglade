@@ -459,9 +459,6 @@
   <data name="Menus" xml:space="preserve">
     <value>功能表</value>
   </data>
-  <data name="Meta keyword" xml:space="preserve">
-    <value>網站關鍵字</value>
-  </data>
   <data name="Moonglade Configuration" xml:space="preserve">
     <value>Moonglade 設定</value>
   </data>
@@ -765,6 +762,9 @@
   <data name="Center" xml:space="preserve">
     <value>置中</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>匯出 CSV</value>
+  </data>
   <data name="Export" xml:space="preserve">
     <value>匯出</value>
   </data>
@@ -1038,14 +1038,8 @@
   <data name="Reading posts" xml:space="preserve">
     <value>閱讀文章</value>
   </data>
-  <data name="This post is scheduled to be published. Are you sure you want to publish it now?" xml:space="preserve">
-    <value>此文章已安排定時發佈。確定要立即發佈嗎？</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>已安排定時發佈</value>
-  </data>
-  <data name="Postpone" xml:space="preserve">
-    <value>推遲</value>
   </data>
   <data name="Publish Now" xml:space="preserve">
     <value>現在發佈</value>
@@ -1055,9 +1049,6 @@
   </data>
   <data name="Scheduled Publish Time" xml:space="preserve">
     <value>預定發佈時間</value>
-  </data>
-  <data name="Publish Post" xml:space="preserve">
-    <value>發佈文章</value>
   </data>
   <data name="No" xml:space="preserve">
     <value>否</value>
@@ -1179,9 +1170,6 @@
   <data name="Post deleted." xml:space="preserve">
     <value>文章已刪除。</value>
   </data>
-  <data name="Post postponed for {0} hour(s)" xml:space="preserve">
-    <value>文章已延遲 {0} 小時發佈</value>
-  </data>
   <data name="Post published" xml:space="preserve">
     <value>文章已發佈</value>
   </data>
@@ -1190,9 +1178,6 @@
   </data>
   <data name="Post restored" xml:space="preserve">
     <value>文章已還原</value>
-  </data>
-  <data name="Post scheduler is disabled, pending posts will not be published automatically." xml:space="preserve">
-    <value>文章定時發佈功能已停用，待發佈的文章不會自動發佈。</value>
   </data>
   <data name="Search user name or email" xml:space="preserve">
     <value>搜尋用戶名稱或電郵地址</value>
@@ -1716,17 +1701,11 @@
   <data name="Saving..." xml:space="preserve">
     <value>正在儲存...</value>
   </data>
-  <data name="Schedule cancelled, post moved to drafts" xml:space="preserve">
-    <value>已取消定時發佈，文章已移至草稿</value>
-  </data>
   <data name="Send" xml:space="preserve">
     <value>傳送</value>
   </data>
   <data name="Set a time in your local time zone to schedule the post to be automatically published." xml:space="preserve">
     <value>請按本地時區設定文章自動發佈的時間。</value>
-  </data>
-  <data name="Set to 0 to hide tags widget" xml:space="preserve">
-    <value>設定為 0 可隱藏標籤小工具</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
@@ -2037,9 +2016,6 @@
   <data name="Enable Markdown links in comments and replies" xml:space="preserve">
     <value>啟用留言及回覆中的 Markdown 連結</value>
   </data>
-  <data name="Changes wake the scheduler. Publishing already in progress is not canceled." xml:space="preserve">
-    <value>變更會喚醒定時發佈工作。已經開始的發佈不會被取消。</value>
-  </data>
   <data name="Account authenticator reset" xml:space="preserve"><value>帳戶驗證器已重設</value></data>
   <data name="Account signed in" xml:space="preserve"><value>帳號已登入</value></data>
   <data name="Account signed out" xml:space="preserve"><value>帳號已登出</value></data>
@@ -2194,8 +2170,17 @@
   <data name="Before Profile" xml:space="preserve">
     <value>個人資料之前</value>
   </data>
-  <data name="Before Tags" xml:space="preserve">
-    <value>標籤之前</value>
+  <data name="After Profile" xml:space="preserve">
+    <value>個人資料之後</value>
+  </data>
+  <data name="Hot Tags" xml:space="preserve">
+    <value>熱門標籤</value>
+  </data>
+  <data name="Enter a whole number from 1 to 20." xml:space="preserve">
+    <value>請輸入 1 至 20 之間的整數。</value>
+  </data>
+  <data name="Link lists and hot tags show this title on the blog." xml:space="preserve">
+    <value>連結清單和熱門標籤會在網誌中顯示此標題。</value>
   </data>
   <data name="Before Categories" xml:space="preserve">
     <value>分類之前</value>
@@ -2250,9 +2235,6 @@
   </data>
   <data name="No items yet. Add one to edit its details." xml:space="preserve">
     <value>尚無項目。新增後即可編輯詳細資料。</value>
-  </data>
-  <data name="Only link lists show this title on the blog." xml:space="preserve">
-    <value>只有連結清單會在網誌上顯示此標題。</value>
   </data>
   <data name="Reload saved widgets" xml:space="preserve">
     <value>重新載入已儲存的小工具</value>
@@ -2641,4 +2623,343 @@
   <data name="The published menu changed in another tab. Discard this draft to load the latest menu." xml:space="preserve">
     <value>另一個分頁已發佈選單變更。請捨棄目前的草稿以載入最新選單。</value>
   </data>
+  <data name="Color scheme" xml:space="preserve">
+    <value>主題配色</value>
+  </data>
+  <data name="Built-in colors" xml:space="preserve">
+    <value>內置配色</value>
+  </data>
+  <data name="My colors" xml:space="preserve">
+    <value>我的配色</value>
+  </data>
+  <data name="New color" xml:space="preserve">
+    <value>新增配色</value>
+  </data>
+  <data name="In use" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Custom CSS enabled" xml:space="preserve">
+    <value>已啟用自訂 CSS</value>
+  </data>
+  <data name="Save and preview" xml:space="preserve">
+    <value>儲存並預覽</value>
+  </data>
+  <data name="Contrast with white text" xml:space="preserve">
+    <value>與白色文字的對比度</value>
+  </data>
+  <data name="Low contrast for small text" xml:space="preserve">
+    <value>小字對比度不足</value>
+  </data>
+  <data name="Suitable for small text" xml:space="preserve">
+    <value>適合小字</value>
+  </data>
+  <data name="Blog and admin" xml:space="preserve">
+    <value>網誌及管理後台正在使用</value>
+  </data>
+  <data name="Preview only" xml:space="preserve">
+    <value>僅供預覽，尚未套用</value>
+  </data>
+  <data name="Discard preview" xml:space="preserve">
+    <value>放棄預覽</value>
+  </data>
+  <data name="Apply color scheme" xml:space="preserve">
+    <value>套用配色</value>
+  </data>
+  <data name="Delete this color scheme?" xml:space="preserve">
+    <value>確定要刪除此配色嗎？</value>
+  </data>
+  <data name="Switch to another color scheme before deleting this one." xml:space="preserve">
+    <value>請先切換至其他配色，然後再刪除此配色。</value>
+  </data>
+  <data name="A color scheme with this name already exists." xml:space="preserve">
+    <value>已有相同名稱的配色。</value>
+  </data>
+  <data name="A weekend in the mountains" xml:space="preserve">
+    <value>山中週末</value>
+  </data>
+  <data name="A quiet trail, a pocket camera and the last warm days of autumn." xml:space="preserve">
+    <value>沿着寧靜的山徑，用隨身相機記錄深秋最後的暖意。</value>
+  </data>
+  <data name="Travel" xml:space="preserve">
+    <value>旅遊</value>
+  </data>
+  <data name="Building a better reading experience" xml:space="preserve">
+    <value>讓閱讀更舒適</value>
+  </data>
+  <data name="Small changes to typography and spacing can make long articles easier to read." xml:space="preserve">
+    <value>稍微調整字體和間距，就能讓長文讀起來更輕鬆。</value>
+  </data>
+  <data name="Design" xml:space="preserve">
+    <value>設計</value>
+  </data>
+  <data name="By sunrise, the mist had lifted and the whole valley was visible from the ridge." xml:space="preserve">
+    <value>日出時，薄霧已經散去。站在山脊上，整個山谷盡收眼底。</value>
+  </data>
+  <data name="View the photo gallery" xml:space="preserve">
+    <value>查看相簿</value>
+  </data>
+  <data name="Write your first post" xml:space="preserve">
+    <value>撰寫第一篇文章</value>
+  </data>
+  <data name="Continue writing" xml:space="preserve">
+    <value>繼續寫作</value>
+  </data>
+  <data name="Resume draft" xml:space="preserve">
+    <value>繼續編輯草稿</value>
+  </data>
+  <data name="View counting is disabled." xml:space="preserve">
+    <value>閱讀量統計已停用。</value>
+  </data>
+  <data name="Recently published" xml:space="preserve">
+    <value>最近發佈</value>
+  </data>
+  <data name="Total views" xml:space="preserve">
+    <value>累計閱讀量</value>
+  </data>
+  <data name="Approved comments" xml:space="preserve">
+    <value>已公開留言數</value>
+  </data>
+  <data name="Unpublished comments" xml:space="preserve">
+    <value>未發佈留言</value>
+  </data>
+  <data name="Next scheduled post" xml:space="preserve">
+    <value>下一篇排程文章</value>
+  </data>
+  <data name="Manage schedule" xml:space="preserve">
+    <value>管理排程</value>
+  </data>
+  <data name="Scheduled time reached" xml:space="preserve">
+    <value>已到預定發佈時間</value>
+  </data>
+  <data name="Reading trend" xml:space="preserve">
+    <value>閱讀趨勢</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} 天</value>
+  </data>
+  <data name="Recorded views" xml:space="preserve">
+    <value>已記錄閱讀量</value>
+  </data>
+  <data name="Previous period" xml:space="preserve">
+    <value>上一期間</value>
+  </data>
+  <data name="Days with records: {0}/{1}" xml:space="preserve">
+    <value>有記錄的天數：{0}/{1}</value>
+  </data>
+  <data name="Difference" xml:space="preserve">
+    <value>差額</value>
+  </data>
+  <data name="No record" xml:space="preserve">
+    <value>無記錄</value>
+  </data>
+  <data name="Daily views (UTC)" xml:space="preserve">
+    <value>每日閱讀量（UTC）</value>
+  </data>
+  <data name="No daily records for this period." xml:space="preserve">
+    <value>此期間沒有每日閱讀記錄。</value>
+  </data>
+  <data name="Calendar totals" xml:space="preserve">
+    <value>日曆統計</value>
+  </data>
+  <data name="Popular posts" xml:space="preserve">
+    <value>熱門文章</value>
+  </data>
+  <data name="Outdated posts" xml:space="preserve">
+    <value>已過時文章</value>
+  </data>
+  <data name="Views in {0} days" xml:space="preserve">
+    <value>{0} 天閱讀量</value>
+  </data>
+  <data name="No matching posts with recorded views in this period." xml:space="preserve">
+    <value>此期間沒有符合條件且有閱讀記錄的文章。</value>
+  </data>
+  <data name="All mentions" xml:space="preserve">
+    <value>所有提及</value>
+  </data>
+  <data name="By website" xml:space="preserve">
+    <value>按網站</value>
+  </data>
+  <data name="By post" xml:space="preserve">
+    <value>按文章</value>
+  </data>
+  <data name="Referenced post" xml:space="preserve">
+    <value>文章標題</value>
+  </data>
+  <data name="Source website" xml:space="preserve">
+    <value>來源網站</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>接收時間</value>
+  </data>
+  <data name="Last received" xml:space="preserve">
+    <value>最近接收時間</value>
+  </data>
+  <data name="Search mentions" xml:space="preserve">
+    <value>搜尋提及</value>
+  </data>
+  <data name="No matching mentions" xml:space="preserve">
+    <value>沒有符合條件的提及</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>網站</value>
+  </data>
+  <data name="Select this page" xml:space="preserve">
+    <value>選取本頁所有記錄</value>
+  </data>
+  <data name="Deselect all" xml:space="preserve">
+    <value>取消全選</value>
+  </data>
+  <data name="More actions" xml:space="preserve">
+    <value>更多操作</value>
+  </data>
+  <data name="Mention details" xml:space="preserve">
+    <value>提及詳情</value>
+  </data>
+  <data name="Most recent" xml:space="preserve">
+    <value>最近接收</value>
+  </data>
+  <data name="Most mentions" xml:space="preserve">
+    <value>提及最多</value>
+  </data>
+  <data name="Request IP" xml:space="preserve">
+    <value>請求 IP 位址</value>
+  </data>
+  <data name="Source URL" xml:space="preserve">
+    <value>來源網址</value>
+  </data>
+  <data name="Could not copy URL" xml:space="preserve">
+    <value>無法複製網址</value>
+  </data>
+  <data name="Delete all {0} mentions, including those outside this view?" xml:space="preserve">
+    <value>確定刪除全部 {0} 條提及，包括目前檢視範圍以外的記錄嗎？</value>
+  </data>
+  <data name="Search by title" xml:space="preserve"><value>依標題搜尋</value></data>
+  <data name="Move to Recycle Bin" xml:space="preserve"><value>移至資源回收筒</value></data>
+  <data name="List density" xml:space="preserve"><value>清單密度</value></data>
+  <data name="Comfortable" xml:space="preserve"><value>寬鬆</value></data>
+  <data name="Standard" xml:space="preserve"><value>標準</value></data>
+  <data name="Compact" xml:space="preserve"><value>精簡</value></data>
+  <data name="Add categories" xml:space="preserve"><value>新增分類</value></data>
+  <data name="Remove categories" xml:space="preserve"><value>移除分類</value></data>
+  <data name="Add tags" xml:space="preserve"><value>新增標籤</value></data>
+  <data name="Remove tags" xml:space="preserve"><value>移除標籤</value></data>
+  <data name="Select all posts on this page" xml:space="preserve"><value>全選本頁文章</value></data>
+  <data name="Posts changed: {0}" xml:space="preserve"><value>已變更 {0} 篇文章</value></data>
+  <data name="A selected post, category or tag is no longer available. Refresh and try again." xml:space="preserve"><value>所選文章、分類或標籤已無法使用，請重新整理後再試。</value></data>
+  <data name="Quick Open" xml:space="preserve"><value>快速開啟</value></data>
+  <data name="Quick edit" xml:space="preserve"><value>快速編輯</value></data>
+  <data name="Saved views" xml:space="preserve"><value>已儲存的檢視</value></data>
+  <data name="View name" xml:space="preserve"><value>檢視名稱</value></data>
+  <data name="Save view" xml:space="preserve"><value>儲存檢視</value></data>
+  <data name="Delete saved view?" xml:space="preserve"><value>刪除已儲存的檢視？</value></data>
+  <data name="Saved views are unavailable." xml:space="preserve"><value>無法存取已儲存的檢視。</value></data>
+  <data name="Search titles and slugs" xml:space="preserve"><value>搜尋標題或文章短名</value></data>
+  <data name="Previous post" xml:space="preserve"><value>上一篇文章</value></data>
+  <data name="Next post" xml:space="preserve"><value>下一篇文章</value></data>
+  <data name="Today" xml:space="preserve"><value>今天</value></data>
+  <data name="Previous 7 days" xml:space="preserve"><value>過去 7 天</value></data>
+  <data name="Previous 30 days" xml:space="preserve"><value>過去 30 天</value></data>
+  <data name="Earlier" xml:space="preserve"><value>較早</value></data>
+  <data name="Recently edited" xml:space="preserve"><value>最近編輯優先</value></data>
+  <data name="Least recently edited" xml:space="preserve"><value>最早編輯優先</value></data>
+  <data name="Last edited" xml:space="preserve"><value>上次編輯於</value></data>
+  <data name="Search drafts" xml:space="preserve"><value>搜尋草稿</value></data>
+  <data name="No drafts yet" xml:space="preserve"><value>暫無草稿</value></data>
+  <data name="No matching drafts" xml:space="preserve"><value>沒有符合條件的草稿</value></data>
+  <data name="Could not load drafts." xml:space="preserve"><value>無法載入草稿。</value></data>
+  <data name="Pinned" xml:space="preserve"><value>已置頂</value></data>
+  <data name="Pin draft" xml:space="preserve"><value>置頂草稿</value></data>
+  <data name="Unpin draft" xml:space="preserve"><value>取消置頂</value></data>
+  <data name="Could not save pinned drafts." xml:space="preserve"><value>無法儲存草稿置頂設定。</value></data>
+  <data name="Inactive (90+ days)" xml:space="preserve"><value>90 天未編輯</value></data>
+  <data name="Not edited for at least 90 days" xml:space="preserve"><value>至少 90 天未編輯的草稿</value></data>
+  <data name="{0} words" xml:space="preserve"><value>{0} 字</value></data>
+  <data name="{0} word" xml:space="preserve"><value>{0} 字</value></data>
+  <data name="Schedule a post from the draft's actions menu or the post editor." xml:space="preserve"><value>可在草稿的操作選單或文章編輯器中設定定時發佈。</value></data>
+  <data name="View drafts" xml:space="preserve"><value>查看草稿</value></data>
+  <data name="No matching scheduled posts" xml:space="preserve"><value>沒有符合條件的排程文章</value></data>
+  <data name="In {0} h {1} min" xml:space="preserve"><value>{0} 小時 {1} 分鐘後</value></data>
+  <data name="Next publication" xml:space="preserve"><value>下一篇發佈</value></data>
+  <data name="Tomorrow" xml:space="preserve"><value>明天</value></data>
+  <data name="No scheduled posts" xml:space="preserve"><value>暫無排程發佈的文章</value></data>
+  <data name="Missing publish time" xml:space="preserve"><value>尚未設定發佈時間</value></data>
+  <data name="Publishing soon" xml:space="preserve"><value>即將發佈</value></data>
+  <data name="Unscheduled" xml:space="preserve"><value>未排程</value></data>
+  <data name="Cancel schedule" xml:space="preserve"><value>取消定時發佈</value></data>
+  <data name="Could not load scheduled posts." xml:space="preserve"><value>無法載入排程文章。</value></data>
+  <data name="Refresh" xml:space="preserve"><value>重新整理</value></data>
+  <data name="Awaiting publication" xml:space="preserve"><value>等待發佈</value></data>
+  <data name="Reschedule" xml:space="preserve"><value>更改排程</value></data>
+  <data name="Publication rescheduled" xml:space="preserve"><value>已更改發佈時間</value></data>
+  <data name="Next week" xml:space="preserve"><value>下星期</value></data>
+  <data name="New publish time" xml:space="preserve"><value>新的發佈時間</value></data>
+  <data name="h" xml:space="preserve"><value>小時</value></data>
+  <data name="Also scheduled on this date" xml:space="preserve"><value>當日還有以下發佈排程</value></data>
+  <data name="This schedule changed. Close this dialog and review the updated list." xml:space="preserve"><value>排程已變更，請關閉此視窗並查看更新後的清單。</value></data>
+  <data name="Choose a future publish time." xml:space="preserve"><value>請選擇未來的發佈時間。</value></data>
+  <data name="Previous month" xml:space="preserve"><value>上個月</value></data>
+  <data name="Next month" xml:space="preserve"><value>下個月</value></data>
+  <data name="All dates" xml:space="preserve"><value>所有日期</value></data>
+  <data name="Schedule overview" xml:space="preserve"><value>排程概覽</value></data>
+  <data name="Next 7 days" xml:space="preserve"><value>未來 7 天</value></data>
+  <data name="Next 30 days" xml:space="preserve"><value>未來 30 天</value></data>
+  <data name="All scheduled" xml:space="preserve"><value>全部排程</value></data>
+  <data name="Could not load deleted posts." xml:space="preserve"><value>無法載入已刪除的文章。</value></data>
+  <data name="Delete permanently" xml:space="preserve"><value>永久刪除</value></data>
+  <data name="Deleted posts will appear here." xml:space="preserve"><value>已刪除的文章會顯示在這裡。</value></data>
+  <data name="Newest created first" xml:space="preserve"><value>建立時間由新到舊</value></data>
+  <data name="No matching deleted posts" xml:space="preserve"><value>找不到符合條件的已刪除文章</value></data>
+  <data name="Oldest created first" xml:space="preserve"><value>建立時間由舊到新</value></data>
+  <data name="Recycle Bin is empty" xml:space="preserve"><value>資源回收筒是空的</value></data>
+  <data name="Search deleted posts" xml:space="preserve"><value>搜尋已刪除的文章</value></data>
+  <data name="The recycle bin changed. Review the list and try again." xml:space="preserve"><value>資源回收筒內容已變更，請確認清單後重試。</value></data>
+  <data name="This action cannot be undone." xml:space="preserve"><value>此操作無法復原。</value></data>
+  <data name="Restored posts are saved as drafts without a schedule." xml:space="preserve"><value>還原的文章會儲存為草稿，不會定時發佈。</value></data>
+  <data name="This will permanently delete all posts in the recycle bin, including those hidden by filters." xml:space="preserve"><value>將永久刪除資源回收筒中的所有文章，包括篩選後隱藏的文章。</value></data>
+  <data name="Type DELETE to confirm" xml:space="preserve"><value>輸入 DELETE 確認</value></data>
+  <data name="View published posts" xml:space="preserve"><value>查看已發佈的文章</value></data>
+  <data name="All users" xml:space="preserve"><value>所有使用者</value></data>
+  <data name="Deleted by" xml:space="preserve"><value>刪除者</value></data>
+  <data name="Deleted on" xml:space="preserve"><value>刪除時間</value></data>
+  <data name="Just now" xml:space="preserve"><value>剛剛</value></data>
+  <data name="Older" xml:space="preserve"><value>更早</value></data>
+  <data name="Oldest deleted first" xml:space="preserve"><value>最早刪除優先</value></data>
+  <data name="Recently deleted" xml:space="preserve"><value>最近刪除優先</value></data>
+  <data name="Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Unknown deletion date" xml:space="preserve"><value>刪除時間未知</value></data>
+  <data name="Completed {0} · Skipped {1} · Unconfirmed {2}" xml:space="preserve"><value>成功 {0} · 已略過 {1} · 未確認 {2}</value></data>
+  <data name="Moved to Recycle Bin: {0}" xml:space="preserve"><value>已移至資源回收筒 {0} 篇</value></data>
+  <data name="Select all results" xml:space="preserve"><value>全選篩選結果</value></data>
+  <data name="Shift-click to select a range" xml:space="preserve"><value>按住 Shift 點選可連續選取</value></data>
+  <data name="Changed posts will be skipped." xml:space="preserve"><value>已變更的文章將被略過。</value></data>
+  <data name="New Page" xml:space="preserve"><value>新增頁面</value></data>
+  <data name="Search by title or URL" xml:space="preserve"><value>按標題或網址搜尋</value></data>
+  <data name="View live page" xml:space="preserve"><value>檢視已發佈頁面</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>建立副本</value></data>
+  <data name="Could not load pages." xml:space="preserve"><value>無法載入頁面清單。</value></data>
+  <data name="Create a page for lasting content like About or Contact." xml:space="preserve"><value>建立獨立頁面，展示「關於我」或「聯絡方法」等長期內容。</value></data>
+  <data name="Visitors will lose access to this page." xml:space="preserve"><value>移至回收站後，訪客將無法瀏覽此頁面。</value></data>
+  <data name="You can restore this page from the recycle bin." xml:space="preserve"><value>你可以從回收站還原此頁面。</value></data>
+  <data name="This page will be permanently deleted. This cannot be undone." xml:space="preserve"><value>此頁面將永久刪除，操作無法復原。</value></data>
+  <data name="Restoring this page makes it public again." xml:space="preserve"><value>還原後，此頁面將重新公開。</value></data>
+  <data name="This page will remain unpublished after restoration." xml:space="preserve"><value>還原後，此頁面仍未發佈。</value></data>
+  <data name="Could not load preview." xml:space="preserve"><value>無法載入預覽。</value></data>
+  <data name="Live" xml:space="preserve"><value>已發佈</value></data>
+  <data name="Live preview" xml:space="preserve"><value>即時預覽</value></data>
+  <data name="No navigation links point to this page." xml:space="preserve"><value>導覽選單中沒有連至此頁面的連結。</value></data>
+  <data name="Page could not be loaded. Reload to try again." xml:space="preserve"><value>無法載入此頁面，請重新載入再試。</value></data>
+  <data name="Preview pane" xml:space="preserve"><value>預覽窗格</value></data>
+  <data name="Restore as unpublished" xml:space="preserve"><value>還原為未發佈</value></data>
+  <data name="Save draft" xml:space="preserve"><value>儲存草稿</value></data>
+  <data name="Saving updates the public page immediately." xml:space="preserve"><value>儲存後，公開頁面會立即更新。</value></data>
+  <data name="Site preview" xml:space="preserve"><value>網站預覽</value></data>
+  <data name="The page has changed. Reload and try again." xml:space="preserve"><value>頁面已變更，請重新載入再試。</value></data>
+  <data name="Unpublish this page and save your changes as a draft?" xml:space="preserve"><value>確定取消發佈此頁面，並將變更儲存為草稿嗎？</value></data>
+  <data name="Update live page" xml:space="preserve"><value>更新公開頁面</value></data>
+  <data name="Use lowercase letters, numbers and hyphens. Start with a letter or number." xml:space="preserve"><value>只可使用小寫英文字母、數字和連字號，並須以字母或數字開首。</value></data>
+  <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>此頁面網址已被使用。請檢查回收站或使用其他網址。</value></data>
+  <data name="Update scheduled post" xml:space="preserve"><value>更新排程文章</value></data>
+  <data name="Update published post" xml:space="preserve"><value>更新已發佈文章</value></data>
+  <data name="Update and preview" xml:space="preserve"><value>更新並預覽</value></data>
+  <data name="Readers will see these changes immediately." xml:space="preserve"><value>讀者會立即看到這些變更。</value></data>
 </root>

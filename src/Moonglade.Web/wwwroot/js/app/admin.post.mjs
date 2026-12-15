@@ -1,167 +1,324 @@
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
-import { formatUtcTime, getLocalizedString, toUtcDatePath } from './utils.module.mjs';
+import { parseUtcDate, getLocalizedString } from './utils.module.mjs';
 import { success, error } from './toastService.mjs';
-import { showDeleteConfirmModal, hideConfirmModal } from './adminModal.mjs';
+import { escapeHtml, showConfirmModal, hideConfirmModal } from './adminModal.mjs';
 import { withPagination } from './admin.pagination.mjs';
 import { createOffcanvas } from './admin.offcanvas.mjs';
+import { createPostTools } from './admin.post.tools.mjs?v=2';
 
-Alpine.data('postManager', () => withPagination(4, {
+const sizeKey = 'admin.posts.pageSize';
+const densityKey = 'admin.posts.density';
+const densities = ['comfortable', 'standard', 'compact'];
+const emptyFilters = { categoryId: '', tag: '', contentAbstract: '', from: '', to: '', featured: '', outdated: '' };
+
+function localBoundary(date, nextDay = false) {
+    const boundary = new Date(date + 'T00:00:00');
+    if (nextDay) boundary.setDate(boundary.getDate() + 1);
+    return boundary.toISOString();
+}
+
+const sizes = [10, 20, 50, 100];
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+Alpine.data('postManager', () => withPagination(20, {
+    ...createPostTools(),
     posts: [],
     totalPages: 0,
     isLoading: true,
+    searchText: '',
     titleFilter: '',
-    abstractFilter: '',
-    tagFilter: '',
-    sortBy: 'pubDateUtc',
+    filters: { ...emptyFilters },
+    draft: { ...emptyFilters },
+    density: 'standard',
+    categories: [],
+    categoryRequest: null,
+    tags: [],
+    selected: [],
+    targets: [],
+    targetSearch: '',
+    bulkAction: '',
+    bulkLabel: '',
+    bulkDialog: null,
+    saving: false,
     sortDescending: 'true',
     filterCanvas: null,
-    sortByOptions: [
-        { value: 'pubDateUtc', label: 'Publish Time' }
-    ],
     popStateHandler: null,
+    searchTimer: null,
+    requestId: 0,
 
-    async init() {
-        this.initPostStateFromUrl();
-        this.popStateHandler = async () => {
-            this.initPostStateFromUrl();
-            await this.loadData();
+    init() {
+        this.initTools();
+        const density = localStorage.getItem(densityKey);
+        if (densities.includes(density)) this.density = density;
+        this.loadCategories().catch(error);
+        this.popStateHandler = () => {
+            clearTimeout(this.searchTimer);
+            const savedSize = Number(localStorage.getItem(sizeKey));
+            this.pageSize = sizes.includes(savedSize) ? savedSize : 20;
+            const params = this.initPageFromUrl();
+            this.readFilters(params);
+            this.loadData(history.state?.scrollTop ?? 0);
         };
         window.addEventListener('popstate', this.popStateHandler);
-        await this.loadData();
+        this.popStateHandler();
     },
 
     destroy() {
-        if (this.popStateHandler) {
-            window.removeEventListener('popstate', this.popStateHandler);
-        }
+        this.destroyTools();
+        window.removeEventListener('popstate', this.popStateHandler);
+        clearTimeout(this.searchTimer);
+        this.filterCanvas?.dispose();
+        this.bulkDialog?.dispose();
     },
 
-    initPostStateFromUrl() {
-        const urlParams = this.initPageFromUrl();
-        this.titleFilter = urlParams.get('title') || '';
-        this.abstractFilter = urlParams.get('contentAbstract') || '';
-        this.tagFilter = urlParams.get('tag') || '';
-
-        const sortDescending = urlParams.get('sortDescending');
-        if (sortDescending === 'true' || sortDescending === 'false') {
-            this.sortDescending = sortDescending;
+    readFilters(params) {
+        this.searchText = this.titleFilter = params.get('title') || '';
+        for (const key of Object.keys(emptyFilters)) {
+            this.filters[key] = params.get(key) || '';
         }
+        this.sortDescending = params.get('sortDescending') === 'false' ? 'false' : 'true';
     },
 
-    async loadData() {
+    filterParams(title = this.titleFilter) {
+        const params = { sortDescending: this.sortDescending };
+        if (title) params.title = title;
+        for (const [key, value] of Object.entries(this.filters)) {
+            if (value) params[key] = value;
+        }
+        return params;
+    },
+
+    buildQuery(filters = this.filterParams()) {
+        return new URLSearchParams({ pageIndex: this.currentPage, pageSize: this.pageSize, ...filters });
+    },
+
+    apiQuery() {
+        const { from, to, ...filters } = this.filterParams();
+        if (from) filters.publishedFrom = localBoundary(from);
+        if (to) filters.publishedBefore = localBoundary(to, true);
+        return this.buildQuery(filters);
+    },
+
+    async loadData(scrollTop = 0) {
+        const previewId = this.previewPost?.id;
+        this.closePreview();
+        this.selected = [];
+        const id = ++this.requestId;
         this.isLoading = true;
         try {
-            const params = new URLSearchParams({
-                pageIndex: this.currentPage,
-                pageSize: this.pageSize
-            });
-            
-            if (this.titleFilter) {
-                params.append('title', this.titleFilter);
-            }
+            const data = await fetch2(`/api/post/list?${this.apiQuery()}`, 'GET');
+            if (id !== this.requestId) return;
 
-            if (this.abstractFilter) {
-                params.append('contentAbstract', this.abstractFilter);
-            }
-
-            if (this.tagFilter) {
-                params.append('tag', this.tagFilter);
-            }
-
-            params.append('sortDescending', this.sortDescending === 'true');
-
-            const data = await fetch2(`/api/post/list?${params.toString()}`, 'GET');
-            this.posts = data.items ?? [];
             this.totalRows = data.totalItemCount ?? 0;
             this.totalPages = data.pageCount ?? 0;
+            const lastPage = Math.max(1, this.totalPages);
+            if (this.currentPage > lastPage) {
+                this.currentPage = lastPage;
+                history.replaceState(null, '', `?${this.buildQuery()}`);
+                return this.loadData();
+            }
 
-            this.$nextTick(() => formatUtcTime());
+            this.posts = data.items.map(post => {
+                const date = parseUtcDate(post.pubDateUtc);
+                return {
+                    ...post,
+                    categoriesLabel: post.categories.join(' · '),
+                    tagsLabel: post.tags.join(' · '),
+                    updated: parseUtcDate(post.lastModifiedUtc)?.toLocaleDateString(),
+                    date: date ? dateFormat.format(date) : '',
+                    timestamp: date?.toLocaleString() ?? ''
+                };
+            });
+            if (previewId && this.posts.length) {
+                this.preview(this.posts.find(p => p.id === previewId) ?? this.posts[0]);
+            }
         } catch (err) {
+            if (id !== this.requestId) return;
+            this.posts = [];
+            this.totalRows = 0;
+            this.totalPages = 0;
             error(err);
         } finally {
-            this.isLoading = false;
+            if (id === this.requestId) {
+                this.isLoading = false;
+                this.$nextTick(() => this.$refs.postList.scrollTop = scrollTop);
+            }
         }
+    },
+
+    queueSearch(event) {
+        clearTimeout(this.searchTimer);
+        if (!event.isComposing) {
+            this.searchTimer = setTimeout(() => this.search(), 300);
+        }
+    },
+
+    search() {
+        clearTimeout(this.searchTimer);
+        if (this.titleFilter === this.searchText.trim()) return;
+        this.titleFilter = this.searchText.trim();
+        this.refreshList();
+    },
+
+    setDensity(value) {
+        this.density = value;
+        localStorage.setItem(densityKey, value);
+    },
+
+    async loadOptions(endpoint, key) {
+        const options = await fetch2(`/api/${endpoint}/list`, 'GET');
+        this[key] = options.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    },
+
+    loadCategories() {
+        return this.categoryRequest ??= this.loadOptions('category', 'categories').catch(err => {
+            this.categoryRequest = null;
+            throw err;
+        });
     },
 
     openFilter() {
+        this.loadCategories().catch(error);
+        this.draft = { ...this.filters };
         this.filterCanvas ??= createOffcanvas(this.$refs.filterCanvas);
         this.filterCanvas.show();
     },
 
-    async handleFilter() {
-        this.currentPage = 1;
-        await this.loadData();
-        this.updateUrl();
-        this.filterCanvas?.hide();
+    handleFilter() {
+        this.filters = { ...this.draft, tag: this.draft.tag.trim(), contentAbstract: this.draft.contentAbstract.trim() };
+        this.filterCanvas.hide();
+        this.refreshList();
     },
 
-    async clearFilter() {
-        this.titleFilter = '';
-        this.abstractFilter = '';
-        this.tagFilter = '';
-        this.sortBy = 'pubDateUtc';
-        this.sortDescending = 'true';
+    clearAdvancedFilters() {
+        this.draft = { ...emptyFilters };
+        this.handleFilter();
+    },
+
+    clearFilter() {
+        this.searchText = this.titleFilter = '';
+        this.filters = { ...emptyFilters };
+        this.refreshList();
+    },
+
+    filterLabel(key) {
+        const value = this.filters[key];
+        if (key === 'categoryId') return this.categories.find(c => String(c.id) === value)?.displayName ?? value;
+        if (key === 'featured' || key === 'outdated') return getLocalizedString(value === 'true' ? 'yes' : 'no');
+        return value;
+    },
+
+    get selectedLabel() {
+        return getLocalizedString('selectedCount').replace('{0}', this.selected.length);
+    },
+
+    get targetSummary() {
+        const options = this.bulkAction.endsWith('Tags') ? this.tags : this.categories;
+        return options.filter(item => this.targets.includes(String(item.id))).map(item => item.displayName).join(' · ');
+    },
+
+    get selectedPosts() {
+        return this.posts.filter(post => this.selected.includes(post.id));
+    },
+
+    get targetOptions() {
+        const options = this.bulkAction.endsWith('Tags') ? this.tags : this.categories;
+        const search = this.targetSearch.trim().toLowerCase();
+        return options.filter(item => item.displayName.toLowerCase().includes(search));
+    },
+
+    openBulk(action, label) {
+        this.bulkAction = action;
+        this.bulkLabel = label;
+        this.targets = [];
+        this.targetSearch = '';
+        if (action.endsWith('Tags')) this.loadOptions('tags', 'tags').catch(error);
+        if (action.endsWith('Categories')) this.loadCategories().catch(error);
+        this.bulkDialog ??= new bootstrap.Modal(this.$refs.bulkDialog);
+        this.bulkDialog.show();
+    },
+
+    async submitBulk() {
+        if (this.saving || !this.selected.length || (this.bulkAction !== 'Recycle' && !this.targets.length)) return;
+        this.saving = true;
+        try {
+            const changed = await fetch2('/api/post/bulk', 'POST', {
+                postIds: [...this.selected],
+                action: this.bulkAction,
+                targetIds: this.targets.map(Number)
+            });
+            this.bulkDialog.hide();
+            success(getLocalizedString(this.bulkAction === 'Recycle' ? 'movedCount' : 'bulkResult').replace('{0}', changed));
+            await this.loadData(this.$refs.postList.scrollTop);
+        } catch (err) {
+            error(err);
+        } finally {
+            this.saving = false;
+        }
+    },
+
+    refreshList() {
         this.currentPage = 1;
-        await this.loadData();
         this.updateUrl();
-        this.filterCanvas?.hide();
+        this.loadData();
+    },
+
+    changePageSize(size) {
+        this.pageSize = Number(size);
+        localStorage.setItem(sizeKey, size);
+        this.refreshList();
     },
 
     updateUrl() {
-        const params = new URLSearchParams();
-        params.set('pageIndex', this.currentPage);
-        params.set('pageSize', this.pageSize);
-
-        if (this.titleFilter) {
-            params.set('title', this.titleFilter);
-        }
-
-        if (this.abstractFilter) {
-            params.set('contentAbstract', this.abstractFilter);
-        }
-
-        if (this.tagFilter) {
-            params.set('tag', this.tagFilter);
-        }
-
-        params.set('sortDescending', this.sortDescending);
-        window.history.pushState({}, '', `?${params.toString()}`);
+        history.pushState(null, '', `?${this.buildQuery()}`);
     },
 
-    deletePost(postId) {
-        showDeleteConfirmModal(getLocalizedString('confirmDelete'), async () => {
-            try {
-                await fetch2(`/api/post/${postId}/recycle`, 'DELETE');
-                await this.loadData();
-                success(getLocalizedString('postDeleted'));
-            } catch (err) {
-                error(err);
-            } finally {
-                hideConfirmModal();
+    async copyUrl(post) {
+        try {
+            await navigator.clipboard.writeText(new URL(this.getPostUrl(post), location.origin).href);
+            success(getLocalizedString('copied'));
+        } catch {
+            error(getLocalizedString('copyError'));
+        }
+    },
+
+    deletePost(post) {
+        showConfirmModal({
+            title: getLocalizedString('recycle'),
+            body: `${escapeHtml(getLocalizedString('confirmDelete'))}<br><strong>${escapeHtml(post.title)}</strong>`,
+            confirmText: getLocalizedString('recycle'),
+            confirmClass: 'btn-outline-danger',
+            confirmIcon: 'bi-trash',
+            onConfirm: async () => {
+                try {
+                    await fetch2(`/api/post/${post.id}/recycle`, 'DELETE');
+                    success(getLocalizedString('postDeleted'));
+                    await this.loadData(this.$refs.postList.scrollTop);
+                } catch (err) {
+                    error(err);
+                } finally {
+                    hideConfirmModal();
+                }
             }
         });
+    },
+
+    get previewItems() {
+        return this.posts;
     },
 
     get hasPosts() {
         return this.posts.length > 0;
     },
 
-    get postCount() {
-        return this.totalRows;
+    get rangeLabel() {
+        if (!this.hasPosts) return '';
+        const start = (this.currentPage - 1) * this.pageSize + 1;
+        return `${start}–${start + this.posts.length - 1} / ${this.totalRows}`;
     },
 
     get activeFilterCount() {
-        let count = 0;
-        if (this.titleFilter) count++;
-        if (this.abstractFilter) count++;
-        if (this.tagFilter) count++;
-        if (this.sortBy !== 'pubDateUtc' || this.sortDescending !== 'true') count++;
-        return count;
-    },
-
-    getPostUrl(post) {
-        const utcDatePath = toUtcDatePath(post.pubDateUtc);
-        return utcDatePath ? `/Post/${utcDatePath}/${post.slug}` : '#';
+        return Object.values(this.filters).filter(Boolean).length;
     }
-}, [4, 10, 20, 40]));
+}, sizes));

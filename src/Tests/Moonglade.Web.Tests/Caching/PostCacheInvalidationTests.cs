@@ -32,6 +32,7 @@ using Moonglade.Web.Controllers;
 using Moonglade.Web.Extensions;
 using Moonglade.Web.Handlers;
 using Moonglade.Web.Pages;
+using Moonglade.Web.Services;
 
 namespace Moonglade.Web.Tests.Caching;
 
@@ -47,7 +48,7 @@ public partial class PostCacheInvalidationTests
     [InlineData("delete")]
     [InlineData("empty")]
     [InlineData("cancel")]
-    [InlineData("postpone")]
+    [InlineData("reschedule")]
     [InlineData("scheduled-publish")]
     [InlineData("category-update")]
     [InlineData("category-delete")]
@@ -61,12 +62,13 @@ public partial class PostCacheInvalidationTests
         using var scope = environment.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var post = await db.Post.SingleAsync(TestContext.Current.CancellationToken);
-        if (operation is "cancel" or "postpone" or "scheduled-publish")
+        if (operation == "publish") post.PostStatus = PostStatus.Draft;
+        if (operation is "cancel" or "reschedule" or "scheduled-publish")
         {
-            post.PostStatus = PostStatus.Scheduled;
+            post.PostStatus = PostStatus.Draft;
             post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);
         }
-        post.IsDeleted = operation is "restore" or "empty";
+        post.IsDeleted = operation is "restore" or "empty" or "delete";
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var keys = environment.PrimeCaches();
         var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
@@ -74,7 +76,7 @@ public partial class PostCacheInvalidationTests
 
         Task write = operation switch
         {
-            "create" => mediator.SendAsync(new CreatePostCommand(environment.EditModel()), ct),
+            "create" => mediator.SendAsync(new CreatePostCommand(environment.EditModel(PostStatus.Draft)), ct),
             "update" => mediator.SendAsync(new UpdatePostCommand(post.Id, environment.EditModel()), ct),
             "publish" => mediator.SendAsync(new PublishPostCommand(post.Id), ct),
             "unpublish" => mediator.SendAsync(new UnpublishPostCommand(post.Id), ct),
@@ -82,8 +84,10 @@ public partial class PostCacheInvalidationTests
             "restore" => mediator.SendAsync(new RestorePostCommand(post.Id), ct),
             "delete" => mediator.SendAsync(new DeletePostCommand(post.Id), ct),
             "empty" => mediator.SendAsync(new EmptyRecycleBinCommand(), ct),
-            "cancel" => mediator.SendAsync(new CancelScheduleCommand(post.Id), ct),
-            "postpone" => mediator.SendAsync(new PostponePostCommand(post.Id, 1), ct),
+            "cancel" => mediator.SendAsync(new ChangeScheduleCommand(post.Id, ScheduleAction.Cancel,
+                post.ScheduledPublishTimeUtc, post.LastModifiedUtc, null), ct),
+            "reschedule" => mediator.SendAsync(new ChangeScheduleCommand(post.Id, ScheduleAction.Reschedule,
+                post.ScheduledPublishTimeUtc, post.LastModifiedUtc, DateTime.UtcNow.AddHours(1)), ct),
             "scheduled-publish" => mediator.SendAsync(new PublishScheduledPostCommand(), ct),
             "category-update" => mediator.SendAsync(new UpdateCategoryCommand
             {
@@ -125,6 +129,9 @@ public partial class PostCacheInvalidationTests
         var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
         var ct = TestContext.Current.CancellationToken;
 
+        if (operation == "delete")
+            await mediator.SendAsync(new DeletePostCommand(environment.PostId, SoftDelete: true), ct);
+
         Task write = operation switch
         {
             "unpublish" => mediator.SendAsync(new UnpublishPostCommand(environment.PostId), ct),
@@ -164,11 +171,11 @@ public partial class PostCacheInvalidationTests
         using var scope = environment.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
         var post = await db.Post.SingleAsync(TestContext.Current.CancellationToken);
-        post.PostStatus = PostStatus.Scheduled;
+        post.PostStatus = PostStatus.Draft;
         post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddMinutes(-1);
         post.RouteLink = null;
         var secondPost = TestEnvironment.CreatePost(Guid.NewGuid(), environment.PublishDateUtc);
-        secondPost.PostStatus = PostStatus.Scheduled;
+        secondPost.PostStatus = PostStatus.Draft;
         secondPost.Slug = "second-post";
         secondPost.ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc;
         secondPost.RouteLink = null;
@@ -197,12 +204,14 @@ public partial class PostCacheInvalidationTests
         var missing = Guid.NewGuid();
         environment.PrimeCaches();
 
-        await mediator.SendAsync(new PublishPostCommand(missing), ct);
-        await mediator.SendAsync(new UnpublishPostCommand(missing), ct);
-        await mediator.SendAsync(new DeletePostCommand(missing), ct);
-        await mediator.SendAsync(new RestorePostCommand(missing), ct);
-        await mediator.SendAsync(new CancelScheduleCommand(environment.PostId), ct);
-        await mediator.SendAsync(new PostponePostCommand(environment.PostId, 1), ct);
+        await Assert.ThrowsAsync<PostChangedException>(() => mediator.SendAsync(new PublishPostCommand(missing), ct));
+        await Assert.ThrowsAsync<PostChangedException>(() => mediator.SendAsync(new UnpublishPostCommand(missing), ct));
+        await Assert.ThrowsAsync<RecycleBinChangedException>(() => mediator.SendAsync(new DeletePostCommand(missing), ct));
+        await Assert.ThrowsAsync<RecycleBinChangedException>(() => mediator.SendAsync(new RestorePostCommand(missing), ct));
+        Assert.Equal(ScheduleResult.Conflict, await mediator.SendAsync(new ChangeScheduleCommand(
+            environment.PostId, ScheduleAction.Cancel, null, null, null), ct));
+        Assert.Equal(ScheduleResult.Conflict, await mediator.SendAsync(new ChangeScheduleCommand(
+            environment.PostId, ScheduleAction.Reschedule, null, null, DateTime.UtcNow.AddHours(1)), ct));
         await mediator.SendAsync(new DeleteCategoryCommand(int.MaxValue), ct);
         await mediator.SendAsync(new UpdateCategoryCommand { Id = int.MaxValue }, ct);
         await mediator.SendAsync(new DeleteTagCommand(int.MaxValue), ct);
@@ -391,6 +400,8 @@ public partial class PostCacheInvalidationTests
             services.AddSingleton<PageCacheInvalidator>();
             services.AddSingleton<ThemeCacheInvalidator>();
             services.AddSingleton<ScheduledPublishWakeUp>();
+            services.AddSingleton<CannonService>();
+            services.AddSingleton<PostPublicationDispatcher>();
             services.AddSingleton<ConfigurationWriteGate>();
             services.AddSingleton(new BlogConfig(new BlogSettingsSnapshot
             {
@@ -513,7 +524,7 @@ public partial class PostCacheInvalidationTests
             };
         }
 
-        public PostEditModel EditModel() => new()
+        public PostEditModel EditModel(PostStatus status = PostStatus.Published) => new()
         {
             PostId = PostId,
             Title = "New title",
@@ -521,7 +532,7 @@ public partial class PostCacheInvalidationTests
             Author = "Test author",
             EditorContent = "New content",
             Abstract = "New abstract",
-            PostStatus = PostStatus.Published,
+            PostStatus = status,
             ContentType = "html",
             FeedIncluded = true,
             LanguageCode = "en-us",

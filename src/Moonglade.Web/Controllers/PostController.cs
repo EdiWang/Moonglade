@@ -1,5 +1,7 @@
 ﻿using LiteBus.Commands.Abstractions;
 using LiteBus.Queries.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Moonglade.ActivityLog;
@@ -10,8 +12,11 @@ using Moonglade.Web.Commands;
 using Moonglade.Web.Models;
 using Moonglade.Web.Services;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Moonglade.Web.Controllers;
+
+public record RecycleDraftRequest([property: JsonRequired] DateTimeOffset? ExpectedModifiedUtc);
 
 [Route("api/[controller]")]
 public class PostController(
@@ -28,6 +33,9 @@ public class PostController(
         [FromQuery] PostFilter filter = null)
     {
         filter ??= new();
+        if (filter.CategoryId is <= 0 || filter.PublishedFrom >= filter.PublishedBefore)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid category or publication range.");
+
         var offset = (pageIndex - 1) * pageSize;
         var (posts, totalRows) = await queryMediator.QueryAsync(
             new ListPostSegmentQuery(PostStatus.Published, offset, pageSize, filter), HttpContext.RequestAborted);
@@ -35,17 +43,102 @@ public class PostController(
         return Ok(new PagedResult<PostSegment>(posts, pageIndex, pageSize, totalRows, PostQueryExtensions.MaxPageIndex));
     }
 
+    [HttpGet("quick-open")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct) =>
+        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search), ct));
+
+    [HttpPost("{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> Preview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostListKind.Published, ct);
+
+    [HttpPost("drafts/{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> DraftPreview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostListKind.Draft, ct);
+
+    [HttpPost("recyclebin/{id:guid}/preview")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> RecycleBinPreview([NotEmpty] Guid id, CancellationToken ct) =>
+        RenderPreview(id, PostListKind.Deleted, ct);
+
+    private async Task<IActionResult> RenderPreview(Guid id, PostListKind kind, CancellationToken ct)
+    {
+        var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), ct);
+        var matches = kind switch
+        {
+            PostListKind.Deleted => post is { IsDeleted: true },
+            PostListKind.Published => post is { IsDeleted: false, PostStatus: PostStatus.Published },
+            PostListKind.Draft => post is { IsDeleted: false, PostStatus: PostStatus.Draft },
+            _ => false
+        };
+        if (!matches) return NotFound();
+
+        return new ViewResult
+        {
+            ViewName = "/Pages/Shared/_PostPreviewDocument.cshtml",
+            ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), ModelState) { Model = post },
+            ContentType = "text/html; charset=utf-8"
+        };
+    }
+
+    [HttpGet("{id:guid}/metadata")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetMetadata([NotEmpty] Guid id, CancellationToken ct)
+    {
+        var metadata = await queryMediator.QueryAsync(new GetPostMetadataQuery(id), ct);
+        return metadata == null ? NotFound() : Ok(metadata);
+    }
+
+    [HttpPatch("{id:guid}/metadata")]
+    [PostWriteConflict]
+    public async Task<IActionResult> QuickEdit([NotEmpty] Guid id, [FromBody] QuickPostChanges changes, CancellationToken ct)
+    {
+        var result = await CommandMediator.SendAsync(new QuickEditPostCommand(id, changes), ct);
+        if (result == QuickEditStatus.InvalidTags)
+            return InvalidTags();
+        if (result == QuickEditStatus.Unavailable)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
+        if (result == QuickEditStatus.Updated)
+            await LogPostActivityAsync(ActivityEvents.PostUpdated, id);
+
+        return NoContent();
+    }
+
+    [HttpPost("bulk")]
+    [PostWriteConflict]
+    public async Task<IActionResult> Bulk([FromBody] BulkPostCommand command, CancellationToken ct)
+    {
+        var result = await CommandMediator.SendAsync(command with { ActorId = ActivityActor.FromPrincipal(User).AccountId }, ct);
+        if (result.Status == BulkPostStatus.Invalid)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Invalid bulk post operation.");
+        if (result.Status == BulkPostStatus.Unavailable)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: localizer["A selected post, category or tag is no longer available. Refresh and try again."]);
+
+        var eventKey = command.Action == BulkPostAction.Recycle ? ActivityEvents.PostDeleted : ActivityEvents.PostUpdated;
+        foreach (var id in result.ChangedIds)
+        {
+            await LogPostActivityAsync(eventKey, id);
+        }
+
+        return Ok(result.ChangedIds.Length);
+    }
+
     [HttpPost("createoredit")]
+    [PostWriteConflict]
     public async Task<IActionResult> CreateOrEdit(PostEditRequest model)
     {
-        if (model.PostStatus == PostStatus.Scheduled)
+        if (model.Action == PostSaveAction.Schedule)
         {
             var resolution = ScheduledPublishTimeResolver.Resolve(
                 model.ScheduledPublishLocalTime,
                 model.ClientTimeZoneId);
             if (!resolution.Succeeded)
             {
-                var resourceKey = GetScheduleValidationMessage(resolution.Status);
+                var resourceKey = ScheduledPublishValidationMessages.GetMessage(resolution.Status);
                 var errorMessage = localizer[resourceKey].Value;
                 ModelState.AddModelError(nameof(model.ScheduledPublishLocalTime), errorMessage);
                 return ValidationProblem(
@@ -61,29 +154,42 @@ public class PostController(
             model.ScheduledPublishTimeUtc = null;
         }
 
-        var result = await CommandMediator.SendAsync(new SavePostCommand(
-            model,
-            model.LastModifiedUtc?.ToUniversalTime(),
-            CreatePostOperationContext()), HttpContext.RequestAborted);
-        if (!result.Succeeded)
+        try
         {
-            return Conflict(result.ErrorMessage);
+            var result = await CommandMediator.SendAsync(new SavePostCommand(
+                model,
+                model.LastModifiedUtc?.ToUniversalTime(),
+                CreatePostOperationContext()), HttpContext.RequestAborted);
+            return Ok(result);
         }
-
-        return Ok(new SavePostResponse(result.PostId, result.LastModifiedUtc));
+        catch (InvalidScheduleTimeException)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Choose a future publish time."]);
+        }
+        catch (InvalidPostTagsException)
+        {
+            return InvalidTags();
+        }
     }
 
     [HttpDelete("{postId:guid}/recycle")]
     [PostWriteConflict]
-    public async Task<IActionResult> Delete([NotEmpty] Guid postId)
-    {
-        await CommandMediator.SendAsync(new DeletePostCommand(postId, SoftDelete: true), HttpContext.RequestAborted);
+    public Task<IActionResult> Delete([NotEmpty] Guid postId) => RecycleAsync(postId, null);
 
-        await LogActivityAsync(
-            ActivityEvents.PostDeleted,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+    [HttpPut("drafts/{postId:guid}/recycle")]
+    [PostWriteConflict]
+    public Task<IActionResult> RecycleDraft([NotEmpty] Guid postId, [FromBody] RecycleDraftRequest request) =>
+        RecycleAsync(postId, new DraftRecycleVersion(request.ExpectedModifiedUtc?.UtcDateTime));
+
+    private async Task<IActionResult> RecycleAsync(Guid postId, DraftRecycleVersion draftVersion)
+    {
+        var command = new DeletePostCommand(postId, SoftDelete: true, ActorId: ActivityActor.FromPrincipal(User).AccountId)
+        {
+            DraftVersion = draftVersion
+        };
+        await CommandMediator.SendAsync(command, HttpContext.RequestAborted);
+
+        await LogPostActivityAsync(ActivityEvents.PostDeleted, postId);
 
         return NoContent();
     }
@@ -94,11 +200,7 @@ public class PostController(
     {
         await CommandMediator.SendAsync(new PublishPostCommand(postId), HttpContext.RequestAborted);
 
-        await LogActivityAsync(
-            ActivityEvents.PostPublished,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+        await LogPostActivityAsync(ActivityEvents.PostPublished, postId);
 
         return NoContent();
     }
@@ -109,11 +211,7 @@ public class PostController(
     {
         await CommandMediator.SendAsync(new UnpublishPostCommand(postId), HttpContext.RequestAborted);
 
-        await LogActivityAsync(
-            ActivityEvents.PostUnpublished,
-            $"Post #{postId}",
-            ActivityLogDetails.Create(("PostId", postId)),
-            targetId: postId.ToString());
+        await LogPostActivityAsync(ActivityEvents.PostUnpublished, postId);
 
         return NoContent();
     }
@@ -160,12 +258,7 @@ public class PostController(
     public async Task<IActionResult> GetPost([NotEmpty] Guid id)
     {
         var post = await queryMediator.QueryAsync(new GetPostByIdQuery(id), HttpContext.RequestAborted);
-        if (post == null) return NotFound();
-
-        var tagStr = post.Tags
-            .Select(p => p.DisplayName)
-            .Aggregate(string.Empty, (current, item) => current + item + ",")
-            .TrimEnd(',');
+        if (post == null || post.IsDeleted) return NotFound();
 
         var response = new PostEditDetail
         {
@@ -183,7 +276,7 @@ public class PostController(
             LanguageCode = post.ContentLanguageCode,
             ContentAbstract = post.ContentAbstract?.Replace("\u00A0\u2026", string.Empty),
             Keywords = post.Keywords,
-            Tags = tagStr,
+            Tags = string.Join(',', post.Tags.Select(t => t.DisplayName)),
             PublishDate = post.PubDateUtc,
             ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc,
@@ -194,16 +287,29 @@ public class PostController(
         return Ok(response);
     }
 
+    [HttpPost("drafts/word-counts")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DraftWordCounts(
+        [FromBody, Required, MinLength(1), MaxLength(24)] Guid[] ids, CancellationToken ct) =>
+        Ok(await queryMediator.QueryAsync(new DraftWordCountsQuery(ids), ct));
+
     [HttpGet("drafts")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Drafts()
     {
-        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostStatus.Draft), HttpContext.RequestAborted);
+        var posts = await queryMediator.QueryAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), HttpContext.RequestAborted);
 
         return Ok(new
         {
             Posts = posts
         });
     }
+
+    private IActionResult InvalidTags() =>
+        Problem(statusCode: StatusCodes.Status400BadRequest, detail: localizer["Please provide a valid tag name."]);
+
+    private Task LogPostActivityAsync(string eventKey, Guid postId) =>
+        LogActivityAsync(eventKey, $"Post #{postId}", ActivityLogDetails.Create(("PostId", postId)), targetId: postId.ToString());
 
     private PostOperationContext CreatePostOperationContext()
     {
@@ -219,12 +325,4 @@ public class PostController(
             TraceIdentifier = HttpContext.TraceIdentifier
         };
     }
-
-    private static string GetScheduleValidationMessage(ScheduledPublishTimeResolutionStatus status) => status switch
-    {
-        ScheduledPublishTimeResolutionStatus.MissingTime => ScheduledPublishValidationMessages.MissingTime,
-        ScheduledPublishTimeResolutionStatus.InvalidLocalTime => ScheduledPublishValidationMessages.InvalidLocalTime,
-        ScheduledPublishTimeResolutionStatus.AmbiguousLocalTime => ScheduledPublishValidationMessages.AmbiguousLocalTime,
-        _ => ScheduledPublishValidationMessages.InvalidTimeZone
-    };
 }

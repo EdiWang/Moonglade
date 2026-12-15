@@ -8,6 +8,42 @@ namespace Moonglade.Web.Tests.Models;
 
 public class WidgetRequestValidationTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10)]
+    [InlineData(20)]
+    public void HotTags_WithValidCount_IsValid(int count)
+    {
+        var request = CreateRequest(WidgetType.HotTags, $$"""{"count":{{count}}}""");
+
+        Assert.Empty(Validate(request));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("{")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("10")]
+    [InlineData("{}")]
+    [InlineData("""{"count":null}""")]
+    [InlineData("""{"count":true}""")]
+    [InlineData("""{"count":"10"}""")]
+    [InlineData("""{"count":1.5}""")]
+    [InlineData("""{"count":-1}""")]
+    [InlineData("""{"count":0}""")]
+    [InlineData("""{"count":21}""")]
+    [InlineData("""{"count":22}""")]
+    [InlineData("""{"count":2147483648}""")]
+    public void HotTags_WithInvalidContent_ReportsCountField(string? content)
+    {
+        var results = Validate(CreateRequest(WidgetType.HotTags, content!));
+
+        Assert.Contains("ContentCode.Count", Assert.Single(results).MemberNames);
+    }
+
     [Fact]
     public void LinkList_WithValidContentCode_IsValid()
     {

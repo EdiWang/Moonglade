@@ -1,9 +1,8 @@
 using LiteBus.Events.Abstractions;
-using Moonglade.BackgroundServices;
 
 namespace Moonglade.Web.Handlers;
 
-public class ConfigurationChangedEventHandler(PostCacheInvalidator posts, ThemeCacheInvalidator themes, ScheduledPublishWakeUp scheduler)
+public class ConfigurationChangedEventHandler(PostCacheInvalidator posts, ThemeCacheInvalidator themes)
     : IEventHandler<ConfigurationChangedEvent>
 {
     public Task HandleAsync(ConfigurationChangedEvent request, CancellationToken ct)
@@ -13,7 +12,6 @@ public class ConfigurationChangedEventHandler(PostCacheInvalidator posts, ThemeC
         if (request.Names.Any(name => name is nameof(GeneralSettings) or nameof(SEOSettings)))
             posts.InvalidateSiteMap();
         if (request.Names.Contains(nameof(AppearanceSettings))) themes.Invalidate();
-        if (request.Names.Contains(nameof(AdvancedSettings))) scheduler.WakeUp();
         return Task.CompletedTask;
     }
 }

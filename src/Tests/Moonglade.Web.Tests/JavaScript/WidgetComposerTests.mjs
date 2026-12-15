@@ -44,6 +44,35 @@ test('actual composer controls draft persistence and recovery', async t => {
         return manager;
     };
 
+    await t.test('HotTags invalid save and correction submit only the valid count', async () => {
+        const manager = await create();
+        manager.addWidget('HotTags');
+        const id = manager.selectedId;
+        manager.selectedWidget.tags.count = 21;
+        await manager.saveChanges();
+        assert.equal(manager.saveState, 'validation');
+        assert.equal(state.writes.length, 0);
+
+        manager.selectedWidget.tags.count = 14;
+        await manager.saveChanges();
+        assert.equal(state.writes.length, 1);
+        const saved = state.writes[0].widgets.find(widget => widget.id === id);
+        assert.equal(saved.widgetType, 'HotTags');
+        assert.equal(saved.contentCode, '{"count":14}');
+        assert.equal(manager.selectedWidget.tags.count, 14);
+        assert.equal(manager.dirty, false);
+    });
+
+    await t.test('HotTags server count errors follow the submitted widget order', async () => {
+        const manager = await create();
+        manager.addWidget('HotTags');
+        const id = manager.selectedId;
+        manager.chooseWidget(row().id);
+        manager.applyServerErrors({ 'Widgets[0].ContentCode.Count': ['Invalid count'] }, manager.payload());
+        assert.equal(manager.selectedId, id);
+        assert.deepEqual(manager.serverIssues, [{ widgetId: id, field: 'count', itemKey: null, message: 'Invalid count' }]);
+    });
+
     await t.test('loading and failed or incomplete reads keep mutation disabled', async () => {
         const manager = await create(false);
         assert.equal(manager.locked, true);

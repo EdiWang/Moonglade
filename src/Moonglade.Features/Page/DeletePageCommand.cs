@@ -4,21 +4,32 @@ using Microsoft.Extensions.Logging;
 
 namespace Moonglade.Features.Page;
 
-public record DeletePageCommand(Guid Id, bool SoftDelete = false) : ICommand<OperationCode>;
+public sealed class PageChangedException : Exception;
+
+public record DeletePageResult(OperationCode Code, DateTime? DeletedAtUtc = null);
+
+public record DeletePageCommand(Guid Id, bool SoftDelete = false, Guid? ActorId = null,
+    DateTime? ExpectedDeletion = null, bool CheckDeletion = false) : ICommand<DeletePageResult>;
 
 public class DeletePageCommandHandler(
     BlogDbContext db,
     IEventMediator events,
-    ILogger<DeletePageCommandHandler> logger) : ICommandHandler<DeletePageCommand, OperationCode>
+    ILogger<DeletePageCommandHandler> logger) : ICommandHandler<DeletePageCommand, DeletePageResult>
 {
-    public async Task<OperationCode> HandleAsync(DeletePageCommand request, CancellationToken ct)
+    public async Task<DeletePageResult> HandleAsync(DeletePageCommand request, CancellationToken ct)
     {
         var page = await db.BlogPage.FindAsync([request.Id], ct);
-        if (page == null) return OperationCode.ObjectNotFound;
+        if (page == null) return new(OperationCode.ObjectNotFound);
+        if (page.IsDeleted == request.SoftDelete || request.CheckDeletion && page.DeletedAtUtc != request.ExpectedDeletion)
+            throw new PageChangedException();
 
         if (request.SoftDelete)
         {
             page.IsDeleted = true;
+            var now = DateTime.UtcNow;
+            // PostgreSQL stores microseconds. Use the persisted precision for Undo on both providers.
+            page.DeletedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+            page.DeletedByAccountId = request.ActorId;
         }
         else
         {
@@ -41,6 +52,6 @@ public class DeletePageCommandHandler(
             logger.LogInformation("Deleted page: {PageId}", request.Id);
         }
 
-        return OperationCode.Done;
+        return new(OperationCode.Done, request.SoftDelete ? page.DeletedAtUtc : null);
     }
 }

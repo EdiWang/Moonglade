@@ -61,7 +61,6 @@ public static class WebApplicationExtensions
 
         app.MapGet("/manifest.webmanifest", WebManifestMapHandler.Handler);
         app.MapGet("/opensearch", OpenSearchMapHandler.Handler);
-        app.MapGet("/foaf.xml", FoafMapHandler.Handler);
         app.MapGet("/sitemap.xml", SiteMapMapHandler.Handler);
 
         app.MapMethods(

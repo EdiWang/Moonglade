@@ -48,7 +48,7 @@ public class CommentController(
         if (filterResult != null) return filterResult;
 
         var ip = ClientIPHelper.GetClientIP(HttpContext);
-        var item = await CommandMediator.SendAsync(new CreateCommentCommand(postId, request, ip) { Snapshot = settings });
+        var item = await CommandMediator.SendAsync(new CreateCommentCommand(postId, request, ip, settings));
 
         if (item == null)
         {
@@ -67,8 +67,8 @@ public class CommentController(
                         item.Email,
                         item.IpAddress,
                         item.PostTitle,
-                        item.CommentContent)
-                    { Snapshot = settings },
+                        item.CommentContent,
+                        settings),
                     cancellationToken: HttpContext.RequestAborted);
             }
             catch (Exception ex)
@@ -201,11 +201,6 @@ public class CommentController(
         [FromQuery] Guid? replyId = null)
     {
         var settings = blogConfig.Capture();
-        if (string.IsNullOrWhiteSpace(replyContent))
-        {
-            return BadRequest("Reply content cannot be empty.");
-        }
-
         if (!settings.CommentSettings.EnableComments)
             return Forbid();
 
@@ -214,7 +209,7 @@ public class CommentController(
 
         // Complete an accepted submission and its post-commit effects even if the client disconnects.
         var result = await CommandMediator.SendAsync(
-            new ReplyCommentCommand(commentId, replyContent, replyId) { Snapshot = settings });
+            new ReplyCommentCommand(commentId, replyContent, settings, replyId));
         switch (result.Outcome)
         {
             case ReplyCommentOutcome.NotFound:
@@ -240,8 +235,7 @@ public class CommentController(
             {
                 var postLink = UrlHelper.GetPostUrl(HttpContext, reply.RouteLink);
                 await eventMediator.PublishAsync(
-                    new CommentReplyEvent(reply.Email, reply.CommentContent, reply.Title, reply.ReplyContentHtml, postLink)
-                    { Snapshot = settings },
+                    new CommentReplyEvent(reply.Email, reply.CommentContent, reply.Title, reply.ReplyContentHtml, postLink, settings),
                     cancellationToken: CancellationToken.None);
             }
             catch (Exception ex)
@@ -276,8 +270,8 @@ public class CommentController(
         switch (commentSettings.WordFilterMode)
         {
             case WordFilterMode.Mask:
-                request.Username = moderator.Mask(request.Username, commentSettings.WordFilterKeywords);
-                request.Content = moderator.Mask(request.Content, commentSettings.WordFilterKeywords);
+                (request.Username, request.Content) = moderator.Mask(
+                    request.Username, request.Content, commentSettings.WordFilterKeywords);
                 break;
 
             case WordFilterMode.Block:

@@ -17,7 +17,7 @@ public class DeleteThemeCommandTests
     public async Task HandleAsync_ThemeNotFound_ReturnsObjectNotFound()
     {
         // Arrange
-        var command = new DeleteThemeCommand(999);
+        var command = new DeleteThemeCommand(999, 100);
         using var db = CreateDbContext();
         var handler = new DeleteThemeCommandHandler(db);
 
@@ -43,7 +43,7 @@ public class DeleteThemeCommandTests
         db.BlogTheme.Add(systemTheme);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var command = new DeleteThemeCommand(1);
+        var command = new DeleteThemeCommand(1, 100);
         var handler = new DeleteThemeCommandHandler(db);
 
         // Act
@@ -54,8 +54,10 @@ public class DeleteThemeCommandTests
         Assert.NotNull(await db.BlogTheme.FindAsync([1], TestContext.Current.CancellationToken)); // Still exists
     }
 
-    [Fact]
-    public async Task HandleAsync_UserTheme_DeletesAndReturnsDone()
+    [Theory]
+    [InlineData(2, OperationCode.Canceled)]
+    [InlineData(100, OperationCode.Done)]
+    public async Task HandleAsync_UserTheme_OnlyDeletesInactiveThemes(int activeId, OperationCode expected)
     {
         // Arrange
         using var db = CreateDbContext();
@@ -70,15 +72,15 @@ public class DeleteThemeCommandTests
         db.BlogTheme.Add(userTheme);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var command = new DeleteThemeCommand(2);
+        var command = new DeleteThemeCommand(2, activeId);
         var handler = new DeleteThemeCommandHandler(db);
 
         // Act
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal(OperationCode.Done, result);
-        Assert.Null(await db.BlogTheme.FindAsync([2], TestContext.Current.CancellationToken)); // Deleted
+        Assert.Equal(expected, result);
+        Assert.Equal(activeId == 2, await db.BlogTheme.AnyAsync(t => t.Id == 2, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -95,7 +97,7 @@ public class DeleteThemeCommandTests
         });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var command = new DeleteThemeCommand(1);
+        var command = new DeleteThemeCommand(1, 100);
         var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 

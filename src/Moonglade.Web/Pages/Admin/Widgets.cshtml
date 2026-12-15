@@ -7,7 +7,7 @@
     var regions = new (string Region, string Label, string Anchor, bool Visible)[]
     {
         ("BeforeProfile", "Before Profile", "Profile", snapshot.GeneralSettings.WidgetsProfile),
-        ("BeforeTags", "Before Tags", "Tags", snapshot.GeneralSettings.HotTagAmount > 0),
+        ("BeforeTags", "After Profile", "", false),
         ("BeforeCategories", "Before Categories", "Categories", snapshot.GeneralSettings.WidgetsCategoryList),
         ("AfterCategories", "After Categories", "Subscription", snapshot.FeedSettings.EnableSubscription && snapshot.GeneralSettings.WidgetsSubscriptionButtons)
     };
@@ -55,6 +55,8 @@
      data-link-list="@SharedLocalizer["Link List"]"
      data-image-link="@SharedLocalizer["Image Link"]"
      data-button-link="@SharedLocalizer["Button Link"]"
+     data-hot-tags="@SharedLocalizer["Hot Tags"]"
+     data-tag-count="@SharedLocalizer["Enter a whole number from 1 to 20."]"
      data-links="@SharedLocalizer["Links"]"
      data-buttons="@SharedLocalizer["Buttons"]"
      data-add-link="@SharedLocalizer["Add Link"]"
@@ -74,6 +76,7 @@
                     <li><button type="button" class="dropdown-item" x-on:click="addWidget('LinkList')">@SharedLocalizer["Link List"]</button></li>
                     <li><button type="button" class="dropdown-item" x-on:click="addWidget('ImageLink')">@SharedLocalizer["Image Link"]</button></li>
                     <li><button type="button" class="dropdown-item" x-on:click="addWidget('ButtonLink')">@SharedLocalizer["Button Link"]</button></li>
+                    <li><button type="button" class="dropdown-item" x-on:click="addWidget('HotTags')">@SharedLocalizer["Hot Tags"]</button></li>
                 </ul>
             </div>
         </div>
@@ -116,17 +119,20 @@
                                 <span class="widget-drag-handle" :draggable="!locked" x-on:dragstart.stop="startWidgetDrag(widget.id, $event)" x-on:dragend.stop="finishWidgetDrag()" title="@SharedLocalizer["Drag to move widget"]" aria-hidden="true"><i class="bi-grip-vertical"></i></span>
                                 <span class="widget-row-copy">
                                     <span class="widget-row-title" x-text="widget.title || t('unnamedWidget')"></span>
-                                    <span class="widget-row-type" x-text="t(widget.widgetType === 'LinkList' ? 'linkList' : widget.widgetType === 'ImageLink' ? 'imageLink' : 'buttonLink')"></span>
+                                    <span class="widget-row-type" x-text="t(widget.widgetType[0].toLowerCase() + widget.widgetType.slice(1))"></span>
                                 </span>
                                 <span class="widget-disabled" x-show="!widget.isEnabled">@SharedLocalizer["Disabled"]</span>
                                 <i class="bi-chevron-right" aria-hidden="true"></i>
                             </button>
                         </template>
                         <div class="widget-drop-zone" :class="{ 'is-visible': draggingId }" :aria-hidden="!draggingId"><span>@SharedLocalizer["Drop widget here"]</span></div>
-                        <div class="widget-builtin">
-                            <span>@SharedLocalizer[region.Anchor]</span>
-                            <span class="small text-body-secondary">@SharedLocalizer[sidebarEnabled && region.Visible ? "Built-in" : "Hidden"]</span>
-                        </div>
+                        @if (region.Anchor.Length > 0)
+                        {
+                            <div class="widget-builtin">
+                                <span>@SharedLocalizer[region.Anchor]</span>
+                                <span class="small text-body-secondary">@SharedLocalizer[sidebarEnabled && region.Visible ? "Built-in" : "Hidden"]</span>
+                            </div>
+                        }
                     </section>
                 }
                 <section class="widget-removed" x-show="removedWidgets.length" x-cloak aria-labelledby="widget-removed-title">
@@ -157,26 +163,12 @@
                         <div class="mb-3">
                             <label for="widget-title" class="form-label">@SharedLocalizer["Widget title"]</label>
                             <input id="widget-title" x-ref="widgetTitle" class="form-control" x-model="widget.title" maxlength="128" required :aria-invalid="!!fieldError('title')" aria-describedby="widget-title-help widget-title-error" />
-                            <div id="widget-title-help" class="form-text">@SharedLocalizer["Only link lists show this title on the blog."]</div>
+                            <div id="widget-title-help" class="form-text">@SharedLocalizer["Link lists and hot tags show this title on the blog."]</div>
                             <div id="widget-title-error" class="widget-field-error" x-text="fieldError('title')"></div>
                         </div>
                         <div class="form-check mb-3">
                             <input id="widget-enabled" class="form-check-input" type="checkbox" x-model="widget.isEnabled" />
                             <label for="widget-enabled" class="form-check-label">@SharedLocalizer["Show on blog"]</label>
-                        </div>
-                        <div class="mb-3">
-                            <label for="widget-region" class="form-label">@SharedLocalizer["Placement"]</label>
-                            <select id="widget-region" class="form-select" :value="widget.region" x-on:change="changeRegion($event.target.value)" :aria-invalid="!!fieldError('region')" aria-describedby="widget-region-error">
-                                @foreach (var region in regions)
-                                {
-                                    <option value="@region.Region">@SharedLocalizer[region.Label]</option>
-                                }
-                            </select>
-                            <div id="widget-region-error" class="widget-field-error" x-text="fieldError('region')"></div>
-                        </div>
-                        <div class="widget-move-actions mb-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(-1)" :disabled="!canMoveWidget(-1)"><i class="bi-arrow-up me-1" aria-hidden="true"></i>@SharedLocalizer["Move up"]</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="moveSelected(1)" :disabled="!canMoveWidget(1)"><i class="bi-arrow-down me-1" aria-hidden="true"></i>@SharedLocalizer["Move down"]</button>
                         </div>
                         <div class="mb-4">
                             <label for="widget-type" class="form-label">@SharedLocalizer["Widget Type"]</label>
@@ -184,9 +176,17 @@
                                 <option value="LinkList">@SharedLocalizer["Link List"]</option>
                                 <option value="ImageLink">@SharedLocalizer["Image Link"]</option>
                                 <option value="ButtonLink">@SharedLocalizer["Button Link"]</option>
+                                <option value="HotTags">@SharedLocalizer["Hot Tags"]</option>
                             </select>
                         </div>
-                        <template x-if="widget.widgetType !== 'ImageLink'">
+                        <template x-if="widget.widgetType === 'HotTags'">
+                            <div class="mb-3">
+                                <label class="form-label" for="widget-tag-count">@SharedLocalizer["How many tags to show on sidebar"] (1–20)</label>
+                                <input id="widget-tag-count" class="form-control" type="number" min="1" max="20" required x-model.number="widget.tags.count" :aria-invalid="!!fieldError('count')" aria-describedby="widget-tag-count-error" />
+                                <div id="widget-tag-count-error" class="widget-field-error" x-text="fieldError('count')"></div>
+                            </div>
+                        </template>
+                        <template x-if="widget.widgetType === 'LinkList' || widget.widgetType === 'ButtonLink'">
                             <section aria-labelledby="widget-items-title">
                                 <div class="widget-content-heading">
                                     <h3 id="widget-items-title" x-text="t(widget.widgetType === 'LinkList' ? 'links' : 'buttons')"></h3>

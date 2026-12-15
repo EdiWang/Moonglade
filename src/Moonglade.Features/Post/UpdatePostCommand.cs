@@ -6,7 +6,13 @@ using Moonglade.Utils;
 
 namespace Moonglade.Features.Post;
 
-public record UpdatePostCommand(Guid Id, PostEditModel Payload) : ICommand<PostCommandResult>;
+public record UpdatePostCommand(Guid Id, PostEditModel Payload) : ICommand<PostCommandResult>
+{
+    public DateTime? ExpectedModifiedUtc { get; init; }
+}
+
+public sealed class PostChangedException(Guid postId) : Exception($"Post {postId} changed or is no longer available.");
+
 public class UpdatePostCommandHandler(
     BlogDbContext db,
     ILogger<UpdatePostCommandHandler> logger,
@@ -19,26 +25,33 @@ public class UpdatePostCommandHandler(
         var post = await db.Post
             .Include(p => p.Tags)
             .Include(p => p.PostCategory)
-                .ThenInclude(pc => pc.Category)
-            .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new InvalidOperationException($"Post {postId} is not found.");
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new PostChangedException(postId);
 
+        // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
+        if ((post.ScheduledPublishTimeUtc.HasValue || postEditModel.Action == PostSaveAction.Schedule) &&
+            post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
+            throw new PostChangedException(postId);
+
+        var previousModifiedUtc = post.LastModifiedUtc;
+        var firstPublication = post.PubDateUtc == null && postEditModel.Action == PostSaveAction.Publish;
+        PostEntityHelper.ApplySaveAction(post, postEditModel, utcNow);
+        await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, ct);
         UpdatePostDetails(post, postEditModel, utcNow);
-
-        await PostEntityHelper.ResolveAndAssignTagsAsync(post, postEditModel.Tags, db, logger, ct);
         PostEntityHelper.SetCategories(post, postEditModel.SelectedCatIds);
 
-        if (await db.SaveChangesAsync(ct) > 0)
-        {
-            await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-        }
+        await PostEntityHelper.SavePostAsync(db, post, eventMediator, logger, ct);
 
         logger.LogInformation("Post updated with ID: {PostId}", post.Id);
         return new PostCommandResult
         {
             Id = post.Id,
+            Slug = post.Slug,
             RouteLink = post.RouteLink,
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
+            IsFirstPublication = firstPublication,
+            PreviousModifiedUtc = previousModifiedUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }
@@ -50,7 +63,10 @@ public class UpdatePostCommandHandler(
         post.ContentAbstract = postEditModel.Abstract.Trim();
 
         post.Author = postEditModel.Author?.Trim();
-        post.Slug = postEditModel.Slug.ToLower().Trim();
+        var slug = postEditModel.Slug.ToLowerInvariant().Trim();
+        if (post.PubDateUtc is { } date && (post.Slug != slug || post.RouteLink == null))
+            post.RouteLink = UrlHelper.GenerateRouteLink(date, slug);
+        post.Slug = slug;
         post.Title = postEditModel.Title.Trim();
         post.LastModifiedUtc = utcNow;
         post.IsFeedIncluded = postEditModel.FeedIncluded;
@@ -60,9 +76,6 @@ public class UpdatePostCommandHandler(
         post.ContainsAiAssistedContent = postEditModel.ContainsAiAssistedContent;
         post.ContentType = postEditModel.ContentType;
 
-        // Preserve the publication date when editing a published post so its URL stays stable.
-        var publishDateUtc = post.PostStatus == PostStatus.Published ? post.PubDateUtc : utcNow;
-        PostEntityHelper.SetStatus(post, postEditModel.PostStatus, publishDateUtc, postEditModel.ScheduledPublishTimeUtc);
         post.Keywords = ContentProcessor.GetKeywords(postEditModel.Keywords);
     }
 }
