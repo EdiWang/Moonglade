@@ -3012,4 +3012,16 @@
   <data name="Update and preview" xml:space="preserve"><value>Mettre à jour et prévisualiser</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Les lecteurs verront immédiatement ces modifications.</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>Environ {0} min de lecture</value></data>
+  <data name="Post settings" xml:space="preserve"><value>Paramètres de l’article</value></data>
+  <data name="Post details" xml:space="preserve"><value>Informations sur l’article</value></data>
+  <data name="Permalink and search" xml:space="preserve"><value>Permalien et recherche</value></data>
+  <data name="Author and language" xml:space="preserve"><value>Auteur et langue</value></data>
+  <data name="Post options" xml:space="preserve"><value>Options de l’article</value></data>
+  <data name="Technical details" xml:space="preserve"><value>Informations techniques</value></data>
+  <data name="Source format" xml:space="preserve"><value>Format source</value></data>
+  <data name="Created at" xml:space="preserve"><value>Date de création</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>Épingler le panneau</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>Détacher le panneau</value></data>
+  <data name="URL preview" xml:space="preserve"><value>Aperçu de l’URL</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>Gérer les catégories</value></data>
 </root>

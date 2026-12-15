@@ -2963,4 +2963,16 @@
   <data name="Update and preview" xml:space="preserve"><value>Aktualisieren und Vorschau anzeigen</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Diese Änderungen sind für Leser sofort sichtbar.</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>Ca. {0} Min. Lesezeit</value></data>
+  <data name="Post settings" xml:space="preserve"><value>Beitragseinstellungen</value></data>
+  <data name="Post details" xml:space="preserve"><value>Beitragsdetails</value></data>
+  <data name="Permalink and search" xml:space="preserve"><value>Permalink und Suche</value></data>
+  <data name="Author and language" xml:space="preserve"><value>Autor und Sprache</value></data>
+  <data name="Post options" xml:space="preserve"><value>Beitragsoptionen</value></data>
+  <data name="Technical details" xml:space="preserve"><value>Technische Details</value></data>
+  <data name="Source format" xml:space="preserve"><value>Quellformat</value></data>
+  <data name="Created at" xml:space="preserve"><value>Erstellt am</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>Bereich anheften</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>Bereich lösen</value></data>
+  <data name="URL preview" xml:space="preserve"><value>URL-Vorschau</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>Kategorien verwalten</value></data>
 </root>

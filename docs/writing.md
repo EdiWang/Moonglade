@@ -2,9 +2,18 @@
 
 Choose Markdown in the post editor. Preview the post before publishing. See [Default post editor](operations.md#default-post-editor) to change the default for new posts.
 
-Use the top bar to return to the list, save, preview or publish. **More actions** contains navigation and account links, plus **Unpublish** for published posts. Enter the abstract at the top of the right sidebar. The bottom bar shows the source format, an estimated word count, reading time and the auto-save switch for ordinary drafts.
+Use the top bar to return to the list, save, preview or publish. **More actions** contains navigation and account links, plus **Unpublish** for published posts. The bottom bar shows the source format, an estimated word count, reading time and the auto-save switch for ordinary drafts.
 
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
+
+## Post settings
+
+Select **Post settings** to open a temporary panel over the editor. **Pin panel** reserves space alongside the text and remembers the choice in this browser. Closing a pinned panel hides it for this session. Unpin it to start with the panel closed next time. Press Escape in the panel to return to writing.
+
+- **Post details** contains the abstract, categories and tags.
+- **Permalink and search** previews the URL using the original publication date, the scheduled date or today's date in UTC. The final URL may change if publication occurs on another day or the slug is already taken.
+- **Author and language** and **Post options** contain the byline, language, comment and display settings. The outdated flag appears for previously published posts and posts already marked outdated.
+- **Technical details** contains the source format and, after saving, the post ID and timestamps in local time.
 
 ## Markdown post formatting
 

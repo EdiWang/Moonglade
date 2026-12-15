@@ -1,0 +1,144 @@
+<aside id="post-properties" class="post-properties bg-body border-start" hidden :hidden="!propertiesOpen"
+       x-ref="properties" tabindex="-1" aria-labelledby="properties-heading"
+       x-on:keydown.escape="if (!$event.isComposing) closeProperties()">
+    <div class="properties-header d-flex align-items-center gap-2 border-bottom px-3">
+        <h2 id="properties-heading" class="fs-6 mb-0 me-auto">@SharedLocalizer["Post settings"]</h2>
+        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="togglePin"
+                data-pin="@SharedLocalizer["Pin panel"]" data-unpin="@SharedLocalizer["Unpin panel"]"
+                :title="propertiesPinned ? $el.dataset.unpin : $el.dataset.pin"
+                :aria-label="propertiesPinned ? $el.dataset.unpin : $el.dataset.pin"
+                :aria-pressed="propertiesPinned" :class="{ active: propertiesPinned }">
+            <i :class="propertiesPinned ? 'bi-pin-angle-fill' : 'bi-pin-angle'" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn-close ms-2" aria-label="@SharedLocalizer["Close"]" x-on:click="closeProperties"></button>
+    </div>
+    <div>
+        <details open>
+            <summary><i class="bi-file-text" aria-hidden="true"></i>@SharedLocalizer["Post details"]</summary>
+            <div class="properties-fields">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <label for="post-abstract">@SharedLocalizer["Abstract"]</label>
+                        <small class="text-body-secondary" x-text="formData.abstract.length + ' / 1024'"></small>
+                    </div>
+                    <textarea id="post-abstract" class="form-control" rows="4"
+                              x-model="formData.abstract" maxlength="1024" required></textarea>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <label for="post-categories-input">@SharedLocalizer["Categories"]</label>
+                        <a asp-page="./Category" target="_blank" title="@SharedLocalizer["Manage categories"]" aria-label="@SharedLocalizer["Manage categories"]">
+                            <i class="bi-box-arrow-up-right"></i>
+                        </a>
+                    </div>
+                    <partial name="_TagInput" model='("post-categories-input", "categoryInput", "Categories")' />
+                </div>
+                <div>
+                    <label for="post-tags-input" class="mb-1">@SharedLocalizer["Tags"]</label>
+                    <partial name="_TagInput" model='("post-tags-input", "tagInput", "Tags")' />
+                </div>
+            </div>
+        </details>
+        <details open>
+            <summary><i class="bi-link-45deg" aria-hidden="true"></i>@SharedLocalizer["Permalink and search"]</summary>
+            <div class="properties-fields">
+                <div>
+                    <label for="post-slug" class="mb-1">@SharedLocalizer["Slug"]</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="post-slug" x-model="formData.slug"
+                               spellcheck="false" required pattern="[a-z0-9\-]+" maxlength="128"
+                               :readonly="warnSlugModification && !slugUnlocked" />
+                        <button type="button" x-show="warnSlugModification && !slugUnlocked" x-on:click="unlockSlug"
+                                class="btn btn-outline-secondary">@SharedLocalizer["Modify"]</button>
+                    </div>
+                    <div class="form-text text-break" data-base="@Url.Content("~/Post/")" x-show="urlPreview($el.dataset.base)">
+                        <span>@SharedLocalizer["URL preview"]</span>
+                        <div dir="ltr" x-text="urlPreview($el.parentElement.dataset.base)"></div>
+                    </div>
+                </div>
+                <div>
+                    <label for="post-keywords" class="mb-1">@SharedLocalizer["Keywords (split by comma ',')"]</label>
+                    <textarea x-model="formData.keywords" class="form-control" id="post-keywords" rows="2"></textarea>
+                </div>
+            </div>
+        </details>
+        <details>
+            <summary><i class="bi-person" aria-hidden="true"></i>@SharedLocalizer["Author and language"]</summary>
+            <div class="properties-fields">
+                <div>
+                    <label for="post-author" class="mb-1">@SharedLocalizer["Author"]</label>
+                    <input id="post-author" class="form-control" type="text" spellcheck="false" x-model="formData.author" />
+                </div>
+                <div>
+                    <label for="post-language" class="mb-1">@SharedLocalizer["Language"]</label>
+                    <select id="post-language" class="form-select" x-model="formData.languageCode">
+                        <template x-for="lang in languages" :key="lang.value">
+                            <option :value="lang.value" x-text="lang.nativeName"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+        </details>
+        <details>
+            <summary><i class="bi-toggles" aria-hidden="true"></i>@SharedLocalizer["Post options"]</summary>
+            <div class="properties-fields">
+                <div class="form-check form-switch">
+                    <input type="checkbox"
+                           x-model="formData.enableComment"
+                           class="form-check-input"
+                           id="enableComment">
+                    <label for="enableComment" class="form-check-label">@SharedLocalizer["Enable Comment"]</label>
+                </div>
+                <div class="form-check form-switch">
+                    <input type="checkbox"
+                           x-model="formData.featured"
+                           class="form-check-input"
+                           id="featured">
+                    <label for="featured" class="form-check-label">@SharedLocalizer["Featured"]</label>
+                </div>
+                <div class="form-check form-switch" x-show="publishedUtc || formData.isOutdated">
+                    <input type="checkbox"
+                           x-model="formData.isOutdated"
+                           class="form-check-input"
+                           id="isOutdated">
+                    <label for="isOutdated" class="form-check-label">@SharedLocalizer["Mark as outdated"]</label>
+                </div>
+                <div class="form-check form-switch">
+                    <input type="checkbox"
+                           x-model="formData.containsAiAssistedContent"
+                           class="form-check-input"
+                           id="containsAiAssistedContent">
+                    <label for="containsAiAssistedContent" class="form-check-label">@SharedLocalizer["Contains AI-assisted content"]</label>
+                </div>
+            </div>
+        </details>
+        <details>
+            <summary><i class="bi-info-circle" aria-hidden="true"></i>@SharedLocalizer["Technical details"]</summary>
+            <div class="properties-fields">
+                <div>
+                    <div class="mb-1">@SharedLocalizer["Source format"]</div>
+                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="@SharedLocalizer["Source format"]">
+                        <input type="radio" class="btn-check" name="editorType" id="editor-html"
+                               value="html" x-model="formData.contentType" x-on:change="switchEditor">
+                        <label class="btn btn-outline-secondary" for="editor-html">
+                            <i class="bi-code-slash me-1"></i>HTML
+                        </label>
+                        <input type="radio" class="btn-check" name="editorType" id="editor-markdown"
+                               value="markdown" x-model="formData.contentType" x-on:change="switchEditor">
+                        <label class="btn btn-outline-secondary" for="editor-markdown">
+                            <i class="bi-markdown me-1"></i>Markdown
+                        </label>
+                    </div>
+                </div>
+                <dl class="mb-0 small" x-show="postId">
+                    <dt>@SharedLocalizer["Post ID"]</dt>
+                    <dd x-text="postId" class="text-break"></dd>
+                    <dt>@SharedLocalizer["Created at"]</dt>
+                    <dd x-text="formatDateString(createTimeUtc)"></dd>
+                    <dt>@SharedLocalizer["Last Modified"]</dt>
+                    <dd x-text="formatDateString(formData.lastModifiedUtc) || '—'"></dd>
+                </dl>
+            </div>
+        </details>
+    </div>
+</aside>

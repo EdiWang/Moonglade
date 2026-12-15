@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
+import { previewPostUrl } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.properties.mjs';
 import { estimateWordCount } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.stats.mjs';
 import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
 import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
@@ -163,4 +164,13 @@ test('editor counts HTML prose without scripts, markup, or code', () => {
     const content = '<p>hel<b>lo</b>&nbsp;world</p><pre>skip this</pre><script>skip()</script><p>你好</p>';
     assert.equal(estimateWordCount(content, 'html'), 4);
     assert.equal(estimateWordCount('', 'html'), 0);
+});
+
+test('permalink preview uses original publication, schedule or current UTC day under the site path', () => {
+    const base = 'https://example.org/blog/Post/';
+    const scheduled = '2027-01-03T23:59:00Z';
+    assert.equal(previewPostUrl(base, 'post', '2025-03-02T00:10:00Z', scheduled), base + '2025/3/2/post');
+    assert.equal(previewPostUrl(base, 'post', null, scheduled), base + '2027/1/3/post');
+    assert.equal(previewPostUrl(base, 'post', null, null, new Date('2026-01-02T03:00:00+08:00')), base + '2026/1/1/post');
+    assert.equal(previewPostUrl(base, '../invalid', null, scheduled), '');
 });

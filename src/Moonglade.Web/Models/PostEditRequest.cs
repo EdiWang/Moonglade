@@ -14,4 +14,8 @@ public sealed class PostEditRequest : PostEditModel
     public DateTimeOffset? LastModifiedUtc { get; set; }
 }
 
-public sealed record SavePostResponse(Guid PostId, DateTime? LastModifiedUtc, string Slug = null);
+public sealed record SavePostResponse(Guid PostId, DateTime? LastModifiedUtc, string Slug = null)
+{
+    public DateTime CreateTimeUtc { get; init; }
+    public DateTime? PublishDate { get; init; }
+}

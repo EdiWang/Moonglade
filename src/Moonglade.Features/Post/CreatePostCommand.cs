@@ -59,6 +59,7 @@ public class CreatePostCommandHandler(
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
             IsFirstPublication = post.PostStatus == PostStatus.Published,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }

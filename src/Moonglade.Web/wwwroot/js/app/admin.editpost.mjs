@@ -1,3 +1,4 @@
+import { createPropertiesMixin } from './admin.editpost.properties.mjs';
 import { estimateWordCount } from './admin.editpost.stats.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
@@ -47,6 +48,7 @@ Alpine.data('postEditor', () => ({
         contentType: ''
     },
 
+    ...createPropertiesMixin(),
     ...createSlugMixin(),
     ...createEditorMixin(),
     tagInput: createTagInput(),
@@ -83,6 +85,7 @@ Alpine.data('postEditor', () => ({
             this.updateSavedSnapshot();
             this.setupAutoSave();
             this.setupWordCount();
+            this.setupProperties();
             keepAlive();
         });
     },
@@ -130,6 +133,8 @@ Alpine.data('postEditor', () => ({
             const data = await fetch2(`/api/post/${this.postId}`, 'GET');
             if (!data) return;
 
+            this.createTimeUtc = data.createTimeUtc;
+            this.publishedUtc = data.publishDate;
             this.tagInput.reset((data.tags || '').split(',').filter(tag => tag.trim()));
             this.categoryInput.reset(data.selectedCatIds || [], this.categories);
             this.formData = {
@@ -210,7 +215,7 @@ Alpine.data('postEditor', () => ({
         const form = document.getElementById('post-edit-form');
 
         if (form) {
-            const isValid = reportInvalid ? form.reportValidity() : form.checkValidity();
+            const isValid = reportInvalid ? form.reportValidity() : !form.querySelector(':invalid');
             if (!isValid) return false;
         }
 
@@ -277,6 +282,8 @@ Alpine.data('postEditor', () => ({
                 url.pathname = `/admin/post/edit/${resp.postId}`;
                 window.history.replaceState(window.history.state, '', url);
             }
+            this.createTimeUtc = resp.createTimeUtc;
+            this.publishedUtc = resp.publishDate;
             this.postId = resp.postId;
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;

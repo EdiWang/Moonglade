@@ -36,7 +36,9 @@
 
 .post-editor-container ::deep .post-editor-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 400px);
+    position: relative;
+    --properties-width: clamp(360px, 26vw, 420px);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
 }
 
@@ -84,12 +86,13 @@
     min-height: 0;
 }
 
-.post-editor-sidebar {
-    overflow-y: auto;
+.post-editor-container ::deep .post-editor-row.is-pinned {
+    grid-template-columns: minmax(0, 1fr) var(--properties-width);
 }
 
-#post-abstract {
-    height: 8rem;
+.post-editor-container ::deep .is-pinned .post-properties {
+    position: relative;
+    box-shadow: none;
 }
 
 .editor-status {

@@ -52,6 +52,7 @@ public class UpdatePostCommandHandler(
             PubDateUtc = post.PubDateUtc,
             IsFirstPublication = firstPublication,
             PreviousModifiedUtc = previousModifiedUtc,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }

@@ -27,6 +27,11 @@
         </div>
         <span x-show="isSaving" x-cloak role="status" class="small text-body-secondary">@SharedLocalizer["Saving..."]</span>
         <div x-show="!isLoading" x-cloak class="editor-actions btn-group-sm ms-auto">
+            <button type="button" class="btn btn-outline-secondary" x-ref="settingsButton"
+                    aria-controls="post-properties" :aria-expanded="propertiesOpen" :class="{ active: propertiesOpen }"
+                    x-on:click="toggleProperties">
+                <i class="bi-sliders me-1" aria-hidden="true"></i>@SharedLocalizer["Post settings"]
+            </button>
             <button type="submit" form="post-edit-form"
                     class="btn" :class="isDraftPost() ? 'btn-outline-accent' : 'btn-accent'"
                     id="btn-save"
@@ -118,8 +123,8 @@
 </div>
 
 <div x-show="!isLoading" x-cloak class="post-editor-container bg-body">
-    <form id="post-edit-form" x-on:submit.prevent="handleSubmit" class="post-editor-row">
-        <div class="post-editor-main">
+    <form id="post-edit-form" x-on:submit.prevent="handleSubmit" class="post-editor-row" :class="{ 'is-pinned': propertiesPinned && propertiesOpen }">
+        <div class="post-editor-main" x-on:pointerdown="if (propertiesOpen && !propertiesPinned) closeProperties(false)">
             <input type="text"
                    x-model="formData.title"
                    class="editor-title"
@@ -142,128 +147,7 @@
                 </div>
             </template>
         </div>
-        <aside class="post-editor-sidebar border-start bg-body-tertiary">
-            <div class="card border-0 bg-transparent">
-                <div class="card-body">
-                    <div class="form-floating mb-3">
-                        <textarea x-model="formData.abstract"
-                                  placeholder="@SharedLocalizer["Abstract"]"
-                                  class="form-control form-control-sm"
-                                  maxlength="1024"
-                                  required
-                                  id="post-abstract"
-                                  rows="4"></textarea>
-                        <label for="post-abstract">@SharedLocalizer["Abstract"]</label>
-                    </div>
-                    <div class="input-group input-group-sm mb-2">
-                        <label class="input-group-text">
-                            <i class="bi-link-45deg"></i>
-                        </label>
-                        <input type="text"
-                               x-model="formData.slug"
-                               class="form-control form-control-sm"
-                               placeholder="@SharedLocalizer["Slug"]"
-                               spellcheck="false"
-                               required
-                               pattern="[a-z0-9\-]+"
-                               maxlength="128"
-                               x-bind:readonly="warnSlugModification && !slugUnlocked" />
-                        <a x-show="warnSlugModification && !slugUnlocked"
-                           x-on:click="unlockSlug"
-                           class="btn btn-warning btn-sm">@SharedLocalizer["Modify"]</a>
-                    </div>
-
-                    <div class="input-group input-group-sm mb-2">
-                        <label class="input-group-text">
-                            <i class="bi-person"></i>
-                        </label>
-                        <input type="text"
-                               class="form-control form-control-sm"
-                               spellcheck="false"
-                               x-model="formData.author" />
-                    </div>
-
-                    <div class="input-group input-group-sm mb-2">
-                        <label class="input-group-text">
-                            <i class="bi-globe"></i>
-                        </label>
-                        <select class="form-select" x-model="formData.languageCode">
-                            <template x-for="lang in languages" :key="lang.value">
-                                <option :value="lang.value" x-text="lang.nativeName"></option>
-                            </template>
-                        </select>
-                    </div>
-
-                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="Editor type">
-                        <input type="radio" class="btn-check" name="editorType" id="editor-html"
-                               value="html" x-model="formData.contentType" x-on:change="switchEditor">
-                        <label class="btn btn-outline-secondary" for="editor-html">
-                            <i class="bi-code-slash me-1"></i>HTML
-                        </label>
-                        <input type="radio" class="btn-check" name="editorType" id="editor-markdown"
-                               value="markdown" x-model="formData.contentType" x-on:change="switchEditor">
-                        <label class="btn btn-outline-secondary" for="editor-markdown">
-                            <i class="bi-markdown me-1"></i>Markdown
-                        </label>
-                    </div>
-                </div>
-                <div class="card-body border-top">
-                    <div class="form-check form-switch">
-                        <input type="checkbox"
-                               x-model="formData.enableComment"
-                               class="form-check-input"
-                               id="enableComment">
-                        <label for="enableComment" class="form-check-label">@SharedLocalizer["Enable Comment"]</label>
-                    </div>
-                    <div class="form-check form-switch">
-                        <input type="checkbox"
-                               x-model="formData.featured"
-                               class="form-check-input"
-                               id="featured">
-                        <label for="featured" class="form-check-label">@SharedLocalizer["Featured"]</label>
-                    </div>
-                    <div class="form-check form-switch">
-                        <input type="checkbox"
-                               x-model="formData.isOutdated"
-                               class="form-check-input"
-                               id="isOutdated">
-                        <label for="isOutdated" class="form-check-label">@SharedLocalizer["Mark as outdated"]</label>
-                    </div>
-                    <div class="form-check form-switch">
-                        <input type="checkbox"
-                               x-model="formData.containsAiAssistedContent"
-                               class="form-check-input"
-                               id="containsAiAssistedContent">
-                        <label for="containsAiAssistedContent" class="form-check-label">@SharedLocalizer["Contains AI-assisted content"]</label>
-                    </div>
-                </div>
-                <div class="card-body border-top">
-                    <div class="mb-1">
-                        <partial name="_TagInput" model='("post-tags-input", "tagInput", "Tags")' />
-                    </div>
-
-                    <div class="form-floating">
-                        <textarea x-model="formData.keywords"
-                                  class="form-control form-control-sm"
-                                  placeholder="@SharedLocalizer["Keywords (split by comma ',')"]"
-                                  id="post-keywords"></textarea>
-                        <label class="form-label" for="post-keywords">@SharedLocalizer["Keywords (split by comma ',')"]</label>
-                    </div>
-                </div>
-                <div class="card-body border-top">
-                    <h6 class="card-subtitle mb-3 text-muted">
-                        <i class="bi-folder2 me-1"></i>
-                        @SharedLocalizer["Categories"]
-
-                        <a asp-page="./Category" target="_blank" class="float-end">
-                            <i class="bi-box-arrow-up-right"></i>
-                        </a>
-                    </h6>
-
-                    <partial name="_TagInput" model='("post-categories-input", "categoryInput", "Categories")' />
-                </div>
-            </div>
-        </aside>
+        <partial name="_PostProperties" />
     </form>
     <footer class="editor-status d-flex align-items-center gap-3 px-3 border-top small text-body-secondary">
         <span x-text="formData.contentType === 'html' ? 'HTML' : 'Markdown'"></span>

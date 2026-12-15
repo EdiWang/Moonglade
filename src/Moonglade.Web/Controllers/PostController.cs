@@ -279,6 +279,7 @@ public class PostController(
             Tags = string.Join(',', post.Tags.Select(t => t.DisplayName)),
             PublishDate = post.PubDateUtc,
             ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc,
             SelectedCatIds = post.PostCategory.Select(pc => pc.CategoryId).ToArray(),
             ContentType = post.ContentType

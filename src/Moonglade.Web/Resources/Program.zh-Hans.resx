@@ -2963,4 +2963,16 @@
   <data name="Update and preview" xml:space="preserve"><value>更新并预览</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>读者将立即看到这些更改。</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>阅读约 {0} 分钟</value></data>
+  <data name="Post settings" xml:space="preserve"><value>文章设置</value></data>
+  <data name="Post details" xml:space="preserve"><value>文章信息</value></data>
+  <data name="Permalink and search" xml:space="preserve"><value>固定链接与搜索</value></data>
+  <data name="Author and language" xml:space="preserve"><value>作者和语言</value></data>
+  <data name="Post options" xml:space="preserve"><value>文章选项</value></data>
+  <data name="Technical details" xml:space="preserve"><value>技术信息</value></data>
+  <data name="Source format" xml:space="preserve"><value>源格式</value></data>
+  <data name="Created at" xml:space="preserve"><value>创建时间</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>固定面板</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>取消固定</value></data>
+  <data name="URL preview" xml:space="preserve"><value>网址预览</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>管理分类</value></data>
 </root>

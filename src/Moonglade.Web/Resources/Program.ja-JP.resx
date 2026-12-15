@@ -2963,4 +2963,16 @@
   <data name="Update and preview" xml:space="preserve"><value>更新してプレビュー</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>変更はすぐに読者に表示されます。</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>読了時間 約 {0} 分</value></data>
+  <data name="Post settings" xml:space="preserve"><value>記事設定</value></data>
+  <data name="Post details" xml:space="preserve"><value>記事情報</value></data>
+  <data name="Permalink and search" xml:space="preserve"><value>パーマリンクと検索</value></data>
+  <data name="Author and language" xml:space="preserve"><value>著者と言語</value></data>
+  <data name="Post options" xml:space="preserve"><value>記事オプション</value></data>
+  <data name="Technical details" xml:space="preserve"><value>技術情報</value></data>
+  <data name="Source format" xml:space="preserve"><value>ソース形式</value></data>
+  <data name="Created at" xml:space="preserve"><value>作成日時</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>パネルを固定</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>パネルの固定を解除</value></data>
+  <data name="URL preview" xml:space="preserve"><value>URL プレビュー</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>カテゴリーを管理</value></data>
 </root>
