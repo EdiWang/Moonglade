@@ -13,6 +13,7 @@ internal static class PostEntityHelper
     {
         var firstPublication = !post.PubDateUtc.HasValue;
         var previousModifiedUtc = post.LastModifiedUtc;
+        PostContentRules.RequirePublishable(post);
         Publish(post, now);
         post.LastModifiedUtc = now;
         if (await SaveWithRoutesAsync(db, [post], ct) == 0) return;
@@ -53,7 +54,7 @@ internal static class PostEntityHelper
     {
         // A scheduled republication must keep its address even when a new draft
         // in the same batch requests the same route.
-        var routed = posts.Where(p => !p.IsDeleted && p.PubDateUtc.HasValue)
+        var routed = posts.Where(p => !p.IsDeleted && p.PubDateUtc.HasValue && !string.IsNullOrEmpty(p.Slug))
             .OrderByDescending(p => db.Entry(p).Property(x => x.RouteLink).OriginalValue != null)
             .ThenBy(p => p.Id).ToArray();
         if (routed.Length == 0) return await db.SaveChangesAsync(ct);
@@ -136,22 +137,27 @@ internal static class PostEntityHelper
         if (!Enum.IsDefined(model.PostStatus)) throw new ArgumentOutOfRangeException(nameof(model.PostStatus));
         if (post.IsDeleted || model.PostStatus != post.PostStatus) throw new PostChangedException(post.Id);
 
-        switch (model.Action)
-        {
-            case PostSaveAction.Save:
-                break;
-            case PostSaveAction.Publish:
-                Publish(post, now);
-                break;
-            case PostSaveAction.Schedule:
-                if (post.PostStatus != PostStatus.Draft) throw new PostChangedException(post.Id);
-                if (model.ScheduledPublishTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now)
-                    throw new InvalidScheduleTimeException();
-                post.ScheduledPublishTimeUtc = time;
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(model.Action));
-        }
+        if (!Enum.IsDefined(model.Action)) throw new ArgumentOutOfRangeException(nameof(model.Action));
+        if (model.Action != PostSaveAction.Save && post.PostStatus != PostStatus.Draft)
+            throw new PostChangedException(post.Id);
+        if (model.Action == PostSaveAction.Schedule &&
+            (model.ScheduledPublishTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now))
+            throw new InvalidScheduleTimeException();
+
+        var draft = post.PostStatus == PostStatus.Draft && post.ScheduledPublishTimeUtc == null &&
+                    model.Action == PostSaveAction.Save;
+        var slug = model.Slug?.Trim().ToLowerInvariant() ?? "";
+        PostContentRules.Validate(model.Title, model.EditorContent, model.ContentType, slug, model.Abstract, draft);
+
+        post.Title = model.Title?.Trim() ?? "";
+        post.PostContent = model.EditorContent ?? "";
+        post.ContentAbstract = model.Abstract?.Trim() ?? "";
+        if (post.PubDateUtc is { } date && (post.Slug != slug || post.RouteLink == null))
+            post.RouteLink = slug.Length == 0 ? null : UrlHelper.GenerateRouteLink(date, slug);
+        post.Slug = slug;
+
+        if (model.Action == PostSaveAction.Publish) Publish(post, now);
+        if (model.Action == PostSaveAction.Schedule) post.ScheduledPublishTimeUtc = model.ScheduledPublishTimeUtc;
     }
 
     public static void Publish(PostEntity post, DateTime now)

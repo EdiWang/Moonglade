@@ -9,6 +9,14 @@ function draft(id, days) {
     return { id, title: id, createTimeUtc: daysAgo(days) };
 }
 
+test('untitled drafts use a searchable localized label and excerpt without replacing the abstract', () => {
+    const [row] = prepareDrafts([{ ...draft('B', 5), title: '', draftPreview: 'Early notes', contentAbstract: '' }], 'Untitled');
+    assert.equal(row.title, 'Untitled');
+    assert.equal(row.excerpt, 'Early notes');
+    assert.equal(row.contentAbstract, '');
+    assert.match(row.search, /untitled.*early notes/);
+});
+
 test('draft rows retain UTC versions and format canonical dates and metadata', () => {
     const lastModifiedUtc = '2026-03-08T01:02:03.1234567Z';
     const scheduledPublishTimeUtc = '2026-03-11T09:10:11.7654321Z';
@@ -27,7 +35,7 @@ test('draft rows retain UTC versions and format canonical dates and metadata', (
     assert.equal(row.metadata, 'News, Blog · #One #Two');
     assert.deepEqual(plain.categories, []);
     assert.deepEqual(plain.tags, []);
-    assert.equal(plain.title, 'fallback');
+    assert.equal(plain.title, 'Untitled post');
     assert.equal(plain.metadata, 'fallback');
     assert.deepEqual(plain.edited, new Date(daysAgo(5)));
     assert.equal(plain.scheduled, null);

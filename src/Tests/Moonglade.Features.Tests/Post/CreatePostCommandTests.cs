@@ -33,6 +33,61 @@ public class CreatePostCommandTests
         Assert.Empty(await db.Post.ToListAsync(ct));
     }
 
+    [Theory]
+    [InlineData("Title", null)]
+    [InlineData(null, "<p>Body</p>")]
+    [InlineData("", "<img src='photo.png'>")]
+    public async Task OrdinaryDraft_SavesEitherTitleOrBody(string? title, string? body)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Title = title!;
+        model.EditorContent = body!;
+        model.ContentType = "html";
+        model.Slug = model.Abstract = null!;
+        await CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct);
+
+        var post = await db.Post.SingleAsync(ct);
+        Assert.Equal(title ?? "", post.Title);
+        Assert.Equal(body ?? "", post.PostContent);
+        Assert.Empty(post.ContentAbstract);
+        Assert.Empty(post.Slug);
+        var list = await new ListPostSegmentByStatusQueryHandler(db)
+            .HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
+        if (title is null) Assert.Equal("Body", Assert.Single(list).DraftPreview);
+
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>())
+                .HandleAsync(new PublishPostCommand(post.Id), ct));
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System, Mock.Of<ILogger<ChangeScheduleCommandHandler>>())
+                .HandleAsync(new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, null, post.LastModifiedUtc, DateTime.UtcNow.AddDays(1)), ct));
+        Assert.False(db.ChangeTracker.HasChanges());
+    }
+
+    [Theory]
+    [InlineData(PostSaveAction.Save, " ", "<p><br></p>", "")]
+    [InlineData(PostSaveAction.Save, "", "<p>&nbsp;</p>", "")]
+    [InlineData(PostSaveAction.Save, "Title", "", "bad slug")]
+    [InlineData(PostSaveAction.Schedule, "Title", "Body", "")]
+    [InlineData(PostSaveAction.Publish, "Title", "", "slug")]
+    public async Task InvalidContent_RejectsCreation(PostSaveAction action, string title, string body, string slug)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = action;
+        model.Title = title;
+        model.EditorContent = body;
+        model.ContentType = "html";
+        model.Slug = slug;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+        Assert.Empty(await db.Post.ToListAsync(ct));
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()

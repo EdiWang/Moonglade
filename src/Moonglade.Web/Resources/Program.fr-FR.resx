@@ -3029,4 +3029,7 @@
   <data name="Format locked after saving" xml:space="preserve"><value>Format verrouillé après enregistrement</value></data>
   <data name="Format locked while the post has content" xml:space="preserve"><value>Format verrouillé tant que l’article contient du texte</value></data>
   <data name="Could not load the editor." xml:space="preserve"><value>Impossible de charger l’éditeur.</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>Article sans titre</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>Saisissez un titre ou du contenu pour enregistrer le brouillon.</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>Avant de publier ou de planifier, renseignez le titre, le contenu, un slug valide et le résumé.</value></data>
 </root>

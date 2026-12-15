@@ -29,6 +29,10 @@ public class PublishScheduledPostCommandHandler(
 
             if (scheduledPosts.Count == 0) return 0;
 
+            // Publish valid rows first. If only invalid rows remain, use the worker's error backoff.
+            scheduledPosts.RemoveAll(post => !PostContentRules.CanPublish(post));
+            if (scheduledPosts.Count == 0) throw new InvalidPostContentException(false);
+
             publicationTime ??= timeProvider.GetUtcNow().UtcDateTime;
             firstPublications = scheduledPosts.Where(p => !p.PubDateUtc.HasValue).Select(p => p.Id).ToHashSet();
             foreach (var post in scheduledPosts)

@@ -14,6 +14,27 @@ namespace Moonglade.Features.Tests.Post;
 public partial class PublishScheduledPostCommandTests
 {
     [Fact]
+    public async Task HandleAsync_IncompleteDueDraftDoesNotBlockOtherPostsOrPublishOnRetry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var valid = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "ready", DueCutoffUtc.UtcDateTime);
+        var incomplete = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "", DueCutoffUtc.UtcDateTime);
+        db.Post.AddRange(valid, incomplete);
+        await db.SaveChangesAsync(ct);
+        var handler = new PublishScheduledPostCommandHandler(db,
+            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), Mock.Of<IEventMediator>(),
+            NullLogger<PublishScheduledPostCommandHandler>.Instance);
+
+        Assert.Equal(1, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        Assert.Equal(PostStatus.Published, valid.PostStatus);
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        Assert.Equal(PostStatus.Draft, incomplete.PostStatus);
+        Assert.Null(incomplete.PubDateUtc);
+    }
+
+    [Fact]
     public async Task HandleAsync_BatchPublicRouteCollision_SuffixesOnePost()
     {
         var ct = TestContext.Current.CancellationToken;

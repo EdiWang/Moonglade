@@ -1,8 +1,9 @@
 import { parseUtcDate, toLocalDateTimeInputValue } from './utils.module.mjs';
 
-export function prepareDeletedPosts(posts, locale) {
+export function prepareDeletedPosts(posts, locale, untitled = 'Untitled post') {
     const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
     return posts.map(item => {
+        const title = item.title || untitled;
         const deleted = parseUtcDate(item.deletedAtUtc);
         const published = parseUtcDate(item.pubDateUtc);
         const created = parseUtcDate(item.createTimeUtc);
@@ -10,14 +11,14 @@ export function prepareDeletedPosts(posts, locale) {
         const categories = item.categories ?? [];
         const tags = item.tags ?? [];
         return {
-            id: item.id, title: item.title || item.slug, slug: item.slug, contentAbstract: item.contentAbstract,
+            id: item.id, title, slug: item.slug, contentAbstract: item.contentAbstract,
             deleted, deletedAtUtc: item.deletedAtUtc ?? null, actor: item.deletedByAccountId || 'unknown',
             actorName: item.deletedByName?.trim(), deletedDay: deleted ? localDate(deleted) : '',
             deletedLabel: deleted ? format.format(deleted) : '',
             publishedLabel: published ? format.format(published) : '',
             status: item.postStatus, categories, tags,
             metadata: [categories.join(', '), tags.map(t => '#' + t).join(' ')].filter(Boolean).join(' · '),
-            search: [item.title, item.slug, item.contentAbstract, ...categories, ...tags].join(' ').toLowerCase(),
+            search: [title, item.slug, item.contentAbstract, ...categories, ...tags].join(' ').toLowerCase(),
             created, edited,
             createdLabel: created ? format.format(created) : '—',
             editedLabel: edited ? format.format(edited) : ''

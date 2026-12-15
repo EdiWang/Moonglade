@@ -9,6 +9,49 @@ namespace Moonglade.Features.Tests.Post;
 
 public class UpdatePostCommandTests
 {
+    [Fact]
+    public async Task UnpublishedDraft_CanReleaseItsRouteAndRepublishWithNewSlug()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original", DateTime.UtcNow);
+        post.RouteLink = $"{post.PubDateUtc:yyyy/M/d}/original";
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = "";
+        var handler = CreateHandler(db);
+        var command = new UpdatePostCommand(post.Id, model);
+        await handler.HandleAsync(command, ct);
+        Assert.Null(post.RouteLink);
+        Assert.Empty(post.Slug);
+        model.Action = PostSaveAction.Publish;
+        await Assert.ThrowsAsync<InvalidPostContentException>(() => handler.HandleAsync(command, ct));
+        model.Slug = "new-address";
+        await handler.HandleAsync(command, ct);
+        Assert.Equal($"{post.PubDateUtc:yyyy/M/d}/new-address", post.RouteLink);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Draft)]
+    [InlineData(PostStatus.Published)]
+    public async Task ScheduledOrPublishedSave_RequiresAbstract(PostStatus status)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), status, "original");
+        if (status == PostStatus.Draft) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(status);
+        model.Abstract = " ";
+        var command = new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc };
+        await Assert.ThrowsAsync<InvalidPostContentException>(() => CreateHandler(db).HandleAsync(command, ct));
+        Assert.False(db.ChangeTracker.HasChanges());
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()

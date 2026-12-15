@@ -34,6 +34,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 if (request.NewTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now)
                     return ScheduleResult.InvalidTime;
                 if (time == post.ScheduledPublishTimeUtc) return ScheduleResult.Unchanged;
+                PostContentRules.RequirePublishable(post);
                 post.ScheduledPublishTimeUtc = time;
                 post.LastModifiedUtc = now;
                 break;

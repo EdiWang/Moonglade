@@ -64,15 +64,7 @@ public class UpdatePostCommandHandler(
     private void UpdatePostDetails(PostEntity post, PostEditModel postEditModel, DateTime utcNow)
     {
         post.CommentEnabled = postEditModel.EnableComment;
-        post.PostContent = postEditModel.EditorContent;
-        post.ContentAbstract = postEditModel.Abstract.Trim();
-
         post.Author = postEditModel.Author?.Trim();
-        var slug = postEditModel.Slug.ToLowerInvariant().Trim();
-        if (post.PubDateUtc is { } date && (post.Slug != slug || post.RouteLink == null))
-            post.RouteLink = UrlHelper.GenerateRouteLink(date, slug);
-        post.Slug = slug;
-        post.Title = postEditModel.Title.Trim();
         post.LastModifiedUtc = utcNow;
         post.IsFeedIncluded = postEditModel.FeedIncluded;
         post.ContentLanguageCode = postEditModel.LanguageCode;

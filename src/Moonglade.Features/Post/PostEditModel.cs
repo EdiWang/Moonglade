@@ -12,11 +12,9 @@ public class PostEditModel
 {
     public Guid PostId { get; set; } = Guid.Empty;
 
-    [Required]
     [MaxLength(128)]
     public string Title { get; set; }
 
-    [Required]
     [RegularExpression(@"[a-z0-9\-]+")]
     [MaxLength(128)]
     public string Slug { get; set; }
@@ -31,7 +29,6 @@ public class PostEditModel
     [Display(Name = "Enable Comment")]
     public bool EnableComment { get; set; }
 
-    [Required]
     [DataType(DataType.MultilineText)]
     public string EditorContent { get; set; }
 
@@ -60,7 +57,6 @@ public class PostEditModel
     [RegularExpression("^[a-z]{2}-[a-zA-Z]{2,4}$")]
     public string LanguageCode { get; set; }
 
-    [Required]
     [DataType(DataType.MultilineText)]
     [MaxLength(1024)]
     public string Abstract { get; set; }

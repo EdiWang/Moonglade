@@ -2980,4 +2980,7 @@
   <data name="Format locked after saving" xml:space="preserve"><value>儲存後格式已鎖定</value></data>
   <data name="Format locked while the post has content" xml:space="preserve"><value>內文已有內容，格式已鎖定</value></data>
   <data name="Could not load the editor." xml:space="preserve"><value>無法載入編輯器。</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>無標題文章</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>請填寫標題或正文後再儲存草稿。</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>發佈或排程發佈前，請補齊標題、正文、有效的 Slug 和摘要。</value></data>
 </root>

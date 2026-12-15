@@ -18,7 +18,7 @@
 
 @section meta {
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="title" content="@Post.Title" />
+    <meta name="title" content="@DisplayTitle" />
     <meta name="author" content="@(string.IsNullOrWhiteSpace(Post.Author) ? presentation.Name : Post.Author) " />
     <meta name="post-is-published" content="@((Model.Post.PostStatus == PostStatus.Published).ToString().ToLower())" />
 }
@@ -50,7 +50,7 @@
 
     <header class="post-header @(snapshot.ContentSettings.PostTitleAlignment == PostTitleAlignment.Center ? "text-center" : null)">
         <h1 class="post-title">
-            @Post.Title
+            @DisplayTitle
         </h1>
 
         <hr class="d-none d-md-block" />
@@ -86,6 +86,7 @@
 
 @functions
 {
+    public string DisplayTitle => string.IsNullOrEmpty(Post.Title) ? SharedLocalizer["Untitled post"].Value : Post.Title;
     public PostEntity Post { get; set; }
 
     public async Task<IActionResult> OnGetAsync(Guid postId)
@@ -94,9 +95,8 @@
         var post = await QueryMediator.QueryAsync(new GetDraftQuery(postId));
         if (post is null) return NotFound();
 
-        ViewData["TitlePrefix"] = $"{post.Title}";
-
         Post = post;
+        ViewData["TitlePrefix"] = DisplayTitle;
         return Page();
     }
 }

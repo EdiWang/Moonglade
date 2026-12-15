@@ -18,7 +18,7 @@
                         <a class="list-group-item list-group-item-action rounded" role="option" :aria-selected="index === searchIndex"
                            :id="'match-' + index" :class="{ active: index === searchIndex }" :href="'/admin/post/edit/' + match.id"
                            x-on:click="rememberPosition()" tabindex="-1">
-                            <div class="fw-semibold" x-text="match.title"></div>
+                            <div class="fw-semibold" x-text="match.title || $el.dataset.untitled" data-untitled="@SharedLocalizer["Untitled post"]"></div>
                             <small x-text="match.label + ' · ' + match.date"></small>
                         </a>
                     </template>

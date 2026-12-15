@@ -2980,4 +2980,7 @@
   <data name="Format locked after saving" xml:space="preserve"><value>Format nach dem Speichern gesperrt</value></data>
   <data name="Format locked while the post has content" xml:space="preserve"><value>Format bei vorhandenem Inhalt gesperrt</value></data>
   <data name="Could not load the editor." xml:space="preserve"><value>Editor konnte nicht geladen werden.</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>Beitrag ohne Titel</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>Geben Sie einen Titel oder Text ein, um den Entwurf zu speichern.</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>Geben Sie vor der Veröffentlichung oder Planung Titel, Inhalt, einen gültigen Slug und eine Zusammenfassung ein.</value></data>
 </root>

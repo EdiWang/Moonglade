@@ -31,7 +31,7 @@ public class ListPostSegmentByStatusQueryHandler(BlogDbContext db) : IQueryHandl
 
         if (request.Kind == PostListKind.Draft)
         {
-            return await query.AsSplitQuery().SelectToSegment(includeMetadata: true).ToListAsync(ct);
+            return await query.AsSplitQuery().SelectToSegment(includeMetadata: true, draftPreview: true).ToListAsync(ct);
         }
 
         return await query.SelectToSegment().ToListAsync(ct);

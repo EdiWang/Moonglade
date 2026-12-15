@@ -106,6 +106,8 @@
      data-editor-load-failed="@SharedLocalizer["Could not load the editor."]"
      data-word-count="@SharedLocalizer["{0} words"]"
      data-read-time="@SharedLocalizer["About {0} min read"]"
+     data-empty-draft="@SharedLocalizer["Enter a title or content to save a draft."]"
+     data-incomplete-post="@SharedLocalizer["Complete the title, content, slug and abstract before publishing or scheduling."]"
      data-please-enter-content="@SharedLocalizer["Please enter content."]"
      data-save-unconfirmed="@SharedLocalizer["Save not confirmed"]"
      data-post-saved="@SharedLocalizer["Post saved successfully."]"
@@ -140,7 +142,7 @@
                    class="editor-title"
                    aria-label="@SharedLocalizer["Title"]"
                    placeholder="@SharedLocalizer["Title"]"
-                   required
+                   data-publish-required
                    maxlength="128"
                    x-on:change="onTitleChange" />
 

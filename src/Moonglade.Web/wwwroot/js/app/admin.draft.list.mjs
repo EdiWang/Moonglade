@@ -17,8 +17,9 @@ function groupKey(days) {
     return 'earlier';
 }
 
-export function prepareDrafts(posts) {
+export function prepareDrafts(posts, untitled = 'Untitled post') {
     return posts.map(post => {
+        const title = post.title || untitled;
         const edited = parseUtcDate(post.lastModifiedUtc) ?? parseUtcDate(post.createTimeUtc);
         const categories = post.categories ?? [];
         const tags = post.tags ?? [];
@@ -28,9 +29,10 @@ export function prepareDrafts(posts) {
             categories,
             tags,
             scheduled: parseUtcDate(post.scheduledPublishTimeUtc),
-            title: post.title || post.slug,
+            title,
+            excerpt: post.draftPreview || post.contentAbstract,
             metadata: [categories.join(', '), tags.map(tag => '#' + tag).join(' ')].filter(Boolean).join(' · ') || post.slug,
-            search: [post.title, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
+            search: [title, post.draftPreview, post.slug, post.contentAbstract, ...categories, ...tags].join(' ').toLowerCase()
         };
     }).sort((a, b) => b.edited - a.edited || a.id.localeCompare(b.id));
 }

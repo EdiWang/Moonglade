@@ -44,11 +44,12 @@
             </div>
             @foreach (var draft in stats.RecentDrafts)
             {
+                var draftTitle = string.IsNullOrEmpty(draft.Title) ? SharedLocalizer["Untitled post"].Value : draft.Title;
                 var edited = UtcDateTimeFormatter.ToIsoString(draft.DateUtc);
                 <div class="admin-list-item dashboard-draft">
                     <div>
                         <div class="dashboard-title fw-semibold">
-                            <a asp-page="/Admin/EditPost" asp-route-id="@draft.Id">@draft.Title</a>
+                            <a asp-page="/Admin/EditPost" asp-route-id="@draft.Id">@draftTitle</a>
                         </div>
                         <small class="text-muted">
                             @SharedLocalizer["Last Updated"]
@@ -56,7 +57,7 @@
                         </small>
                     </div>
                     <a class="btn btn-sm btn-outline-accent" asp-page="/Admin/EditPost" asp-route-id="@draft.Id">
-                        @SharedLocalizer["Resume draft"]<span class="visually-hidden"> @draft.Title</span>
+                        @SharedLocalizer["Resume draft"]<span class="visually-hidden"> @draftTitle</span>
                     </a>
                 </div>
             }

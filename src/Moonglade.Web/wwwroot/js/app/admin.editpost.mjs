@@ -74,6 +74,8 @@ Alpine.data('postEditor', () => ({
         }
 
         loadTagNames().then(names => this.tagInput.options = names);
+        // Capture the loaded values before the title becomes editable during editor startup.
+        this.lastSavedSnapshot = this.createPostSnapshot();
         this.isLoading = false;
 
         this.$nextTick(async () => {
@@ -87,7 +89,6 @@ Alpine.data('postEditor', () => ({
             this.initScheduleState();
             this.setupKeyboardShortcuts();
             this.setupDirtyFormWarning();
-            this.updateSavedSnapshot();
             this.setupAutoSave();
             this.setupWordCount();
             this.setupProperties();
@@ -172,7 +173,7 @@ Alpine.data('postEditor', () => ({
                 const pubDate = parseUtcDate(data.publishDate);
                 if (pubDate) {
                     const daysSincePublish = (Date.now() - pubDate.getTime()) / (1000 * 60 * 60 * 24);
-                    this.warnSlugModification = daysSincePublish > 3;
+                    this.warnSlugModification = !!data.slug && daysSincePublish > 3;
                 }
             }
         } catch (err) {
@@ -214,27 +215,26 @@ Alpine.data('postEditor', () => ({
         return JSON.stringify(snapshot);
     },
 
-    updateSavedSnapshot() {
-        this.syncEditorContent();
-        this.lastSavedSnapshot = this.createPostSnapshot();
-    },
-
-    validatePostForm(reportInvalid) {
+    validatePostForm(reportInvalid, draft) {
         const form = document.getElementById('post-edit-form');
-
-        if (form) {
-            const isValid = reportInvalid ? form.reportValidity() : !form.querySelector(':invalid');
-            if (!isValid) return false;
+        const fields = form.querySelectorAll('[data-publish-required]');
+        for (const field of fields) {
+            field.setCustomValidity(!draft && !field.value.trim() ? this.getString('incompletePost') : '');
+        }
+        try {
+            if (reportInvalid ? !form.reportValidity() : form.querySelector(':invalid')) return false;
+        } finally {
+            // A failed publication must not block the next ordinary draft save.
+            for (const field of fields) field.setCustomValidity('');
         }
 
-        if (!this.formData.editorContent) {
-            if (reportInvalid) {
-                error(this.getString('pleaseEnterContent'));
-            }
-            return false;
-        }
-
-        return true;
+        const { title, editorContent, contentType } = this.formData;
+        const body = contentType === 'html'
+            ? editorContent.replace(/<\/?(?:p|br|div|span|strong|em|h[1-6]|ul|ol|li|blockquote|pre|code)\b[^>]*>|&nbsp;|&#160;|[\u200B\uFEFF]/gi, '')
+            : editorContent;
+        if (body.trim() || (draft && title.trim())) return true;
+        if (reportInvalid) error(this.getString(draft ? 'emptyDraft' : 'pleaseEnterContent'));
+        return false;
     },
 
     confirmUpdate(action) {
@@ -266,7 +266,7 @@ Alpine.data('postEditor', () => ({
             this.tagInput.commit();
             this.categoryInput.commit();
         }
-        if (!this.validatePostForm(!automatic)) {
+        if (!this.validatePostForm(!automatic, action !== 'publish' && this.isDraftPost())) {
             if (automatic) this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
             return;
         }

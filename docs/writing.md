@@ -4,6 +4,10 @@ For a new post with an empty body, open **More actions** and choose **Switch to 
 
 Use the top bar to return to the list, save, preview or publish. **More actions** contains navigation and account links, plus **Unpublish** for published posts. The bottom bar shows the source format, an estimated word count, reading time and the auto-save switch for ordinary drafts.
 
+Save an ordinary draft with just a title or body. The slug can be empty, but if supplied it must contain only lowercase letters, digits and hyphens. Preview also saves the draft. **Untitled post** and the short body excerpt in the draft list are display aids only.
+
+Publishing, scheduling and updating a published or scheduled post require a title, body, valid slug and abstract. Clearing the slug after unpublishing releases the old address and can break external links. Supply a valid slug before publishing again.
+
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
 
 ## Post settings

@@ -22,7 +22,7 @@
                         <small class="text-body-secondary" x-text="formData.abstract.length + ' / 1024'"></small>
                     </div>
                     <textarea id="post-abstract" class="form-control" rows="4"
-                              x-model="formData.abstract" maxlength="1024" required></textarea>
+                              x-model="formData.abstract" maxlength="1024" data-publish-required></textarea>
                 </div>
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-1">
@@ -46,7 +46,7 @@
                     <label for="post-slug" class="mb-1">@SharedLocalizer["Slug"]</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="post-slug" x-model="formData.slug"
-                               spellcheck="false" required pattern="[a-z0-9\-]+" maxlength="128"
+                               spellcheck="false" data-publish-required pattern="[a-z0-9\-]+" maxlength="128"
                                :readonly="warnSlugModification && !slugUnlocked" />
                         <button type="button" x-show="warnSlugModification && !slugUnlocked" x-on:click="unlockSlug"
                                 class="btn btn-outline-secondary">@SharedLocalizer["Modify"]</button>

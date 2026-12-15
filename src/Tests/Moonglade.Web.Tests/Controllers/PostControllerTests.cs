@@ -539,6 +539,47 @@ public class PostControllerTests
     }
 
     [Fact]
+    public async Task CreateOrEdit_BodyOnlyDraftCanBeSavedButNotPublished()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, useExceptionHandler: true,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(PostController)]);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "collaborator");
+        using var token = await client.GetAsync("/test/antiforgery", ct);
+        client.DefaultRequestHeaders.Add("Cookie", token.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
+
+        const string route = "/api/post/createoredit";
+        var model = new PostEditRequest
+        {
+            PostStatus = PostStatus.Draft,
+            EditorContent = "Unfinished text",
+            ContentType = "markdown",
+            LanguageCode = "en-US"
+        };
+        using var saved = await client.PostAsJsonAsync(route, model, ct);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(ct));
+        var response = await saved.Content.ReadFromJsonAsync<SavePostResponse>(ct);
+        Assert.NotNull(response);
+        model.PostId = response.PostId;
+        model.Action = PostSaveAction.Publish;
+        using var publish = await client.PostAsJsonAsync(route, model, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, publish.StatusCode);
+        Assert.Equal("application/problem+json", publish.Content.Headers.ContentType?.MediaType);
+
+        using var quickPublish = await client.PutAsync($"/api/post/{model.PostId}/publish", null, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, quickPublish.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var draft = await db.Post.SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, draft.PostStatus);
+        Assert.Empty(draft.Title);
+        Assert.Empty(draft.Slug);
+        Assert.Empty(draft.ContentAbstract);
+    }
+
+    [Fact]
     public async Task CreateOrEdit_MissingPostReturnsConflict_UnexpectedWriteFailureReturnsServerError()
     {
         var ct = TestContext.Current.CancellationToken;

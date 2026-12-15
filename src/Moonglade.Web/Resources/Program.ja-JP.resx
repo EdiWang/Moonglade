@@ -2980,4 +2980,7 @@
   <data name="Format locked after saving" xml:space="preserve"><value>保存済みのため形式を変更できません</value></data>
   <data name="Format locked while the post has content" xml:space="preserve"><value>本文があるため形式を変更できません</value></data>
   <data name="Could not load the editor." xml:space="preserve"><value>エディターを読み込めませんでした。</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>無題の記事</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>下書きを保存するには、タイトルまたは本文を入力してください。</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>公開または予約公開するには、タイトル、本文、有効なスラッグ、概要を入力してください。</value></data>
 </root>
