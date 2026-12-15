@@ -3,6 +3,11 @@
     flex-shrink: 0;
 }
 
+.editor-toolbar .dropdown-menu {
+    /* Above the properties panel (1010), below modal backdrops (1050). */
+    --bs-dropdown-zindex: 1020;
+}
+
 .editor-actions {
     display: flex;
     gap: .5rem;
