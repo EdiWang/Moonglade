@@ -5,25 +5,6 @@ const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-
 const htmlEditorImageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 const csrfFieldName = 'CSRF-TOKEN-MOONGLADE-FORM';
 
-let richHtmlEditorModulePromise = null;
-let codeEditorModulePromise = null;
-
-async function ensureRichHtmlEditor() {
-    if (!richHtmlEditorModulePromise) {
-        richHtmlEditorModulePromise = import(richHtmlEditorModulePath);
-    }
-
-    return await richHtmlEditorModulePromise;
-}
-
-async function ensureCodeEditor() {
-    if (!codeEditorModulePromise) {
-        codeEditorModulePromise = import(codeEditorModulePath);
-    }
-
-    return await codeEditorModulePromise;
-}
-
 function getCsrfToken() {
     return document.querySelector(`input[name="${csrfFieldName}"]`)?.value ?? '';
 }
@@ -61,103 +42,107 @@ async function uploadPostImage(file) {
     };
 }
 
-async function uploadMarkdownImage(file) {
-    const result = await uploadPostImage(file);
-    return { url: result.src };
+// Editors can normalize line endings or HTML on load. Keep the original source
+// for metadata-only saves and when undo returns to the initial document.
+export function sourceForEditorValue(source, initialValue, value) {
+    return value === initialValue ? source : value;
 }
 
 export function createEditorMixin() {
+    let activeEditor;
+    let readSource;
+
     return {
-        editorChoice: '',
-        _editorInitialized: false,
+        editorReady: false,
+        switchingFormat: false,
+        pendingUploads: 0,
+        composingBody: false,
 
-        async initEditor() {
-            if (this.formData.contentType === 'html') {
-                const { createMoongladeEditor } = await ensureRichHtmlEditor();
-                const editorElement = document.getElementById('html-content-editor');
-                const textarea = document.querySelector('.post-content-textarea');
+        formatLocked() {
+            return !!this.postId || !!this.formData.editorContent;
+        },
 
-                if (editorElement && textarea) {
-                    if (window.htmlContentEditor) {
-                        window.htmlContentEditor.destroy();
-                    }
+        canSwitchFormat() {
+            return this.editorReady && !this.formatLocked() && !this.isSaving &&
+                !this.pendingUploads && !this.composingBody;
+        },
 
-                    window.htmlContentEditor = createMoongladeEditor({
-                        mode: 'rich-html',
-                        element: editorElement,
-                        textarea,
-                        height: '100%',
-                        spellcheck: true,
-                        uploadImage: uploadPostImage,
-                        allowedImageExtensions: htmlEditorImageExtensions,
-                        codesample_languages: codeSampleLanguages,
-                        onChange: (html) => {
-                            this.formData.editorContent = html;
-                        }
-                    });
-                }
+        async uploadEditorImage(file) {
+            this.pendingUploads++;
+            try {
+                return await uploadPostImage(file);
+            } finally {
+                this.pendingUploads--;
+            }
+        },
+
+        async initEditor(type = this.formData.contentType) {
+            const html = type === 'html';
+            if (!html && type !== 'markdown') throw new Error('Unsupported post format.');
+            const module = await import(html ? richHtmlEditorModulePath : codeEditorModulePath);
+
+            // Input and uploads can arrive while the other module is loading.
+            if (activeEditor) {
+                this.syncEditorContent();
+                if (!this.canSwitchFormat()) return;
             }
 
-            if (this.formData.contentType === 'markdown') {
-                const { createMoongladeCodeEditor } = await ensureCodeEditor();
-                const editorElement = document.getElementById('markdown-content-editor');
-                const textarea = document.querySelector('.post-content-textarea');
-
-                if (editorElement && textarea) {
-                    if (window.mdContentEditor) {
-                        window.mdContentEditor.destroy();
-                    }
-
-                    window.mdContentEditor = createMoongladeCodeEditor({
-                        language: 'markdown',
-                        element: editorElement,
-                        textarea,
-                        content: this.formData.editorContent || '',
-                        height: '100%',
-                        lineWrapping: true,
-                        tabSize: 2,
-                        markdownImageUpload: {
-                            upload: uploadMarkdownImage
-                        },
-                        onChange: (markdown) => {
-                            this.formData.editorContent = markdown;
-                        }
-                    });
+            const source = this.formData.editorContent;
+            const options = {
+                content: source,
+                height: '100%',
+                onChange: value => {
+                    if (activeEditor === editor) this.formData.editorContent = sourceForEditorValue(source, initialValue, value);
                 }
-            }
-
-            this._editorInitialized = true;
+            };
+            const editor = html
+                ? module.createMoongladeEditor({
+                    ...options,
+                    mode: 'rich-html',
+                    element: document.getElementById('html-content-editor'),
+                    spellcheck: true,
+                    uploadImage: file => this.uploadEditorImage(file),
+                    allowedImageExtensions: htmlEditorImageExtensions,
+                    codesample_languages: codeSampleLanguages
+                })
+                : module.createMoongladeCodeEditor({
+                    ...options,
+                    language: 'markdown',
+                    element: document.getElementById('markdown-content-editor'),
+                    lineWrapping: true,
+                    tabSize: 2,
+                    markdownImageUpload: {
+                        upload: async file => ({ url: (await this.uploadEditorImage(file)).src })
+                    }
+                });
+            const read = () => html ? editor.getHTML() : editor.getValue();
+            const initialValue = read();
+            const previous = activeEditor;
+            activeEditor = editor;
+            readSource = () => sourceForEditorValue(source, initialValue, read());
+            previous?.destroy();
+            this.formData.contentType = type;
+            this.editorReady = true;
         },
 
         async switchEditor() {
-            if (!this._editorInitialized) return;
-
             this.syncEditorContent();
-
-            // Destroy current editors
-            if (window.htmlContentEditor) {
-                window.htmlContentEditor.destroy();
-                window.htmlContentEditor = null;
+            if (this.switchingFormat || !this.canSwitchFormat()) return;
+            this.switchingFormat = true;
+            try {
+                const target = this.formData.contentType === 'html' ? 'markdown' : 'html';
+                await this.initEditor(target);
+                await this.$nextTick();
+                activeEditor.focus();
+            } catch {
+                this.reportEditorError();
+            } finally {
+                this.switchingFormat = false;
             }
-            if (window.mdContentEditor) {
-                window.mdContentEditor.destroy();
-                window.mdContentEditor = null;
-            }
-
-            // Wait for Alpine to re-render the template
-            await this.$nextTick();
-            await this.initEditor();
         },
 
         syncEditorContent() {
-            if (window.htmlContentEditor) {
-                window.htmlContentEditor.syncToTextarea();
-                this.formData.editorContent = window.htmlContentEditor.getHTML();
-            }
-
-            if (window.mdContentEditor) {
-                this.formData.editorContent = window.mdContentEditor.getValue();
-            }
+            if (readSource) this.formData.editorContent = readSource();
         }
     };
 }

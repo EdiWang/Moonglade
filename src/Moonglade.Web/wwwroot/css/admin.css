@@ -610,10 +610,6 @@
     font-size: 12px;
 }
 
-.post-content-textarea {
-    min-height: calc(100vh - 360px);
-}
-
 .admin-nav-section .list-group-item {
     border-radius: 5px;
     background-color: transparent;

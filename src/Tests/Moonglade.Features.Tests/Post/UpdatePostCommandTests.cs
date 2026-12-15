@@ -18,6 +18,48 @@ public class UpdatePostCommandTests
         return new BlogDbContext(options);
     }
 
+    [Theory]
+    [InlineData(PostStatus.Draft, "markdown", "html")]
+    [InlineData(PostStatus.Published, "html", "markdown")]
+    [InlineData(PostStatus.Draft, "", "markdown")]
+    public async Task HandleAsync_RejectsFormatChangesBeforeApplyingEdits(PostStatus status, string stored, string requested)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), status, "original", status == PostStatus.Published ? DateTime.UtcNow : null);
+        post.ContentType = stored;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(status);
+        model.ContentType = requested;
+        model.Action = status == PostStatus.Draft ? PostSaveAction.Publish : PostSaveAction.Save;
+        await Assert.ThrowsAsync<PostChangedException>(() =>
+            CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model), ct));
+
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Equal(stored, post.ContentType);
+        Assert.Equal(status, post.PostStatus);
+        Assert.Equal("Content", post.PostContent);
+    }
+
+    [Fact]
+    public async Task HandleAsync_LegacyHtmlKeepsItsOriginalFormatMarker()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "legacy");
+        post.ContentType = "";
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(PostStatus.Draft);
+        await CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model), ct);
+
+        Assert.Equal("", post.ContentType);
+        Assert.Equal(model.EditorContent, post.PostContent);
+    }
+
     [Fact]
     public async Task HandleAsync_ExistingPublishedPost_DoesNotResetPublishDate()
     {

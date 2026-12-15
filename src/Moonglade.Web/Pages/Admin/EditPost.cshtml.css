@@ -69,6 +69,7 @@
     box-shadow: inset 0 -2px var(--bs-primary);
 }
 
+.post-editor-body,
 .post-editor-html-wrapper,
 .post-editor-md-wrapper,
 #html-content-editor,
@@ -80,10 +81,6 @@
 
 .post-editor-html-wrapper ::deep .ProseMirror {
     white-space: pre-wrap;
-}
-
-.post-content-textarea {
-    min-height: 0;
 }
 
 .post-editor-container ::deep .post-editor-row.is-pinned {

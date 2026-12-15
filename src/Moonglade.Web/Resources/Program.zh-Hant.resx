@@ -2975,4 +2975,9 @@
   <data name="Unpin panel" xml:space="preserve"><value>取消固定</value></data>
   <data name="URL preview" xml:space="preserve"><value>網址預覽</value></data>
   <data name="Manage categories" xml:space="preserve"><value>管理分類</value></data>
+  <data name="Switch to HTML" xml:space="preserve"><value>切換至 HTML</value></data>
+  <data name="Switch to Markdown" xml:space="preserve"><value>切換至 Markdown</value></data>
+  <data name="Format locked after saving" xml:space="preserve"><value>儲存後格式已鎖定</value></data>
+  <data name="Format locked while the post has content" xml:space="preserve"><value>內文已有內容，格式已鎖定</value></data>
+  <data name="Could not load the editor." xml:space="preserve"><value>無法載入編輯器。</value></data>
 </root>

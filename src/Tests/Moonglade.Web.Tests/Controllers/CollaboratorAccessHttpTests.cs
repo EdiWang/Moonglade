@@ -170,6 +170,10 @@ public class CollaboratorAccessHttpTests
         Assert.Null(createdPost.PublishDate);
         var postId = createdPost.PostId;
         post.PostId = postId;
+        post.ContentType = "html";
+        using var conflicting = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
+        Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
+        post.ContentType = "markdown";
         post.Title = "Updated shared draft";
         using var updated = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);

@@ -115,21 +115,10 @@
         <details>
             <summary><i class="bi-info-circle" aria-hidden="true"></i>@SharedLocalizer["Technical details"]</summary>
             <div class="properties-fields">
-                <div>
-                    <div class="mb-1">@SharedLocalizer["Source format"]</div>
-                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="@SharedLocalizer["Source format"]">
-                        <input type="radio" class="btn-check" name="editorType" id="editor-html"
-                               value="html" x-model="formData.contentType" x-on:change="switchEditor">
-                        <label class="btn btn-outline-secondary" for="editor-html">
-                            <i class="bi-code-slash me-1"></i>HTML
-                        </label>
-                        <input type="radio" class="btn-check" name="editorType" id="editor-markdown"
-                               value="markdown" x-model="formData.contentType" x-on:change="switchEditor">
-                        <label class="btn btn-outline-secondary" for="editor-markdown">
-                            <i class="bi-markdown me-1"></i>Markdown
-                        </label>
-                    </div>
-                </div>
+                <dl class="mb-0 small">
+                    <dt>@SharedLocalizer["Source format"]</dt>
+                    <dd x-text="formData.contentType === 'html' ? 'HTML' : 'Markdown'"></dd>
+                </dl>
                 <dl class="mb-0 small" x-show="postId">
                     <dt>@SharedLocalizer["Post ID"]</dt>
                     <dd x-text="postId" class="text-break"></dd>

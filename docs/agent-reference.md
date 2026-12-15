@@ -129,6 +129,7 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
+- Only new posts with an empty body can switch source format. Recheck the active editor after loading the other module. Preserve the original source when an editor normalizes HTML or line endings without a user edit. Updated posts keep their stored format. Treat an empty legacy marker as HTML and return HTTP 409 for mismatched formats.
 - Keep pending publication choices separate from saved post fields. Retain the schedule and feed selection after validation or request failure, and discard pending choices on dismissal. Save shortcuts and update buttons require confirmation for scheduled and published posts. Show the saved schedule or immediate reader impact. Scheduled “Update and preview” also writes and requires confirmation.
 - `_TagInput.cshtml` and `admin.tag-input.mjs` share tag entry between the full editor (comma-separated names) and Quick Edit (name array). Suggestions are optional. The full editor also uses this control for existing categories only: preserve numeric IDs even when names repeat or contain commas. Commit pending input on manual save, not during draft auto-save or IME composition.
 - Load the local Mermaid bundle only when the post or draft preview contains a Mermaid block. Exclude Mermaid blocks from highlight.js. Register code sample languages in both `post.highlight.mjs` and `admin.editor.module.mjs`.

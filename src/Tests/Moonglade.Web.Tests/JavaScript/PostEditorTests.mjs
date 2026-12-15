@@ -3,6 +3,7 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { previewPostUrl } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.properties.mjs';
 import { estimateWordCount } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.stats.mjs';
+import { createEditorMixin, sourceForEditorValue } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.editor.mjs';
 import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
 import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
 
@@ -73,7 +74,7 @@ test('editor keeps current status separate from save schedule and publish action
     });
     await import('../../../Moonglade.Web/wwwroot/js/app/admin.editpost.mjs');
     const editor = Object.assign(globalThis.editorTest.create(), {
-        postId: 'post', isLoading: false, validatePostForm: () => true, getString: key => key,
+        postId: 'post', isLoading: false, editorReady: true, validatePostForm: () => true, getString: key => key,
         updateScheduleInfo() {}, syncAutoSaveAvailability() {}
     });
     editor.formData.postId = 'post';
@@ -173,4 +174,39 @@ test('permalink preview uses original publication, schedule or current UTC day u
     assert.equal(previewPostUrl(base, 'post', null, scheduled), base + '2027/1/3/post');
     assert.equal(previewPostUrl(base, 'post', null, null, new Date('2026-01-02T03:00:00+08:00')), base + '2026/1/1/post');
     assert.equal(previewPostUrl(base, '../invalid', null, scheduled), '');
+});
+
+test('format changes require a new, empty post and an idle editor', async () => {
+    const editor = {
+        ...createEditorMixin(),
+        editorReady: true,
+        formData: { contentType: 'markdown', editorContent: '' }
+    };
+    assert.ok(editor.canSwitchFormat());
+    for (const state of [{ postId: 'saved' }, { pendingUploads: 1 }, { composingBody: true }, { isSaving: true }, { editorReady: false }]) {
+        assert.equal(editor.canSwitchFormat.call({ ...editor, ...state }), false);
+    }
+    for (const body of [' ', '\n', '## Heading', '<img src="image.png">', '```\ncode\n```']) {
+        editor.formData.editorContent = body;
+        assert.equal(editor.canSwitchFormat(), false);
+    }
+
+    // The editor can contain input that has not reached its debounced change handler.
+    editor.formData.editorContent = '';
+    editor.syncEditorContent = () => editor.formData.editorContent = 'just typed';
+    await editor.switchEditor();
+    assert.equal(editor.formData.contentType, 'markdown');
+    assert.equal(editor.formData.editorContent, 'just typed');
+});
+
+test('metadata-only edits keep original HTML and line endings, including after undo', () => {
+    for (const [source, normalized] of [
+        ['<P data-id="old">A &amp; B</P>', '<p>A &amp; B</p>'],
+        ['# Title\r\n\r\nLine 2', '# Title\n\nLine 2'],
+        ['', '<p></p>']
+    ]) {
+        assert.equal(sourceForEditorValue(source, normalized, normalized), source);
+        assert.equal(sourceForEditorValue(source, normalized, 'edited'), 'edited');
+        assert.equal(sourceForEditorValue(source, normalized, normalized), source);
+    }
 });

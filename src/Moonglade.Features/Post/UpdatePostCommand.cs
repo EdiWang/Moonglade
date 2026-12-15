@@ -28,6 +28,10 @@ public class UpdatePostCommandHandler(
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new PostChangedException(postId);
 
+        // Legacy posts with no format are rendered as HTML.
+        var storedFormat = string.IsNullOrEmpty(post.ContentType) ? "html" : post.ContentType;
+        if (storedFormat != postEditModel.ContentType) throw new PostChangedException(postId);
+
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
         if ((post.ScheduledPublishTimeUtc.HasValue || postEditModel.Action == PostSaveAction.Schedule) &&
             post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
@@ -75,7 +79,6 @@ public class UpdatePostCommandHandler(
         post.IsFeatured = postEditModel.Featured;
         post.IsOutdated = postEditModel.IsOutdated;
         post.ContainsAiAssistedContent = postEditModel.ContainsAiAssistedContent;
-        post.ContentType = postEditModel.ContentType;
 
         post.Keywords = ContentProcessor.GetKeywords(postEditModel.Keywords);
     }

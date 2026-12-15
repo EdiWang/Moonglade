@@ -7,7 +7,7 @@ import { keepAlive } from './admin.editor.module.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
-import { createEditorMixin } from './admin.editpost.editor.mjs';
+import { createEditorMixin } from './admin.editpost.editor.mjs?v=3';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
 import { createFormMixin } from './admin.editpost.form.mjs?v=4';
@@ -77,7 +77,12 @@ Alpine.data('postEditor', () => ({
         this.isLoading = false;
 
         this.$nextTick(async () => {
-            await this.initEditor();
+            try {
+                await this.initEditor();
+            } catch {
+                this.reportEditorError();
+                return;
+            }
             this.updateMinScheduleDate();
             this.initScheduleState();
             this.setupKeyboardShortcuts();
@@ -88,6 +93,10 @@ Alpine.data('postEditor', () => ({
             this.setupProperties();
             keepAlive();
         });
+    },
+
+    reportEditorError() {
+        error(this.getString('editorLoadFailed'));
     },
 
     setupWordCount() {
@@ -108,7 +117,6 @@ Alpine.data('postEditor', () => ({
         try {
             const meta = await fetch2('/api/post/meta', 'GET');
             if (meta) {
-                this.editorChoice = meta.editorChoice;
                 this.categories = meta.categories || [];
                 this.languages = meta.languages || [];
 
@@ -156,7 +164,7 @@ Alpine.data('postEditor', () => ({
                 publishDate: data.publishDate ? data.publishDate.substring(0, 10) : null,
                 scheduledPublishTimeUtc: data.scheduledPublishTimeUtc || null,
                 lastModifiedUtc: data.lastModifiedUtc || null,
-                contentType: data.contentType || this.editorChoice || 'html'
+                contentType: data.contentType || 'html'
             };
 
             // Determine warnSlugModification: post published > 3 days ago
@@ -248,7 +256,7 @@ Alpine.data('postEditor', () => ({
     },
 
     async savePost(action) {
-        if (this.isLoading || this.isSaving) return;
+        if (this.isLoading || this.isSaving || !this.editorReady || this.switchingFormat) return;
         const automatic = action === 'autoSave';
         if (automatic && !this.isDraftPost()) return;
 

@@ -2975,4 +2975,9 @@
   <data name="Unpin panel" xml:space="preserve"><value>パネルの固定を解除</value></data>
   <data name="URL preview" xml:space="preserve"><value>URL プレビュー</value></data>
   <data name="Manage categories" xml:space="preserve"><value>カテゴリーを管理</value></data>
+  <data name="Switch to HTML" xml:space="preserve"><value>HTML に切り替える</value></data>
+  <data name="Switch to Markdown" xml:space="preserve"><value>Markdown に切り替える</value></data>
+  <data name="Format locked after saving" xml:space="preserve"><value>保存済みのため形式を変更できません</value></data>
+  <data name="Format locked while the post has content" xml:space="preserve"><value>本文があるため形式を変更できません</value></data>
+  <data name="Could not load the editor." xml:space="preserve"><value>エディターを読み込めませんでした。</value></data>
 </root>

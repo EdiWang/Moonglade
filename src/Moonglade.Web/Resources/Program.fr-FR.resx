@@ -3024,4 +3024,9 @@
   <data name="Unpin panel" xml:space="preserve"><value>Détacher le panneau</value></data>
   <data name="URL preview" xml:space="preserve"><value>Aperçu de l’URL</value></data>
   <data name="Manage categories" xml:space="preserve"><value>Gérer les catégories</value></data>
+  <data name="Switch to HTML" xml:space="preserve"><value>Passer à HTML</value></data>
+  <data name="Switch to Markdown" xml:space="preserve"><value>Passer à Markdown</value></data>
+  <data name="Format locked after saving" xml:space="preserve"><value>Format verrouillé après enregistrement</value></data>
+  <data name="Format locked while the post has content" xml:space="preserve"><value>Format verrouillé tant que l’article contient du texte</value></data>
+  <data name="Could not load the editor." xml:space="preserve"><value>Impossible de charger l’éditeur.</value></data>
 </root>
