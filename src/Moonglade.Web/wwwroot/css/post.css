@@ -53,20 +53,12 @@
 
 h1.post-title,
 .post-content h1 {
-    font-size: 1.6rem;
-    
-    @media (max-width: 767px) {
-        font-size: 1.4rem;
-    }
+    font-size: clamp(1.4rem, 1.2rem + .5vw, 1.6rem);
 }
 
 .post-content {
     h2 {
-        font-size: 1.35rem;
-        
-        @media (max-width: 767px) {
-            font-size: 1.3rem;
-        }
+        font-size: clamp(1.3rem, 1.25rem + .125vw, 1.35rem);
     }
     
     h3 {
