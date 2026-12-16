@@ -10,7 +10,8 @@ export function createFormMixin() {
         },
 
         handleSubmit(event) {
-            if (this.isLoading || this.isSaving) return;
+            if (this.isLoading || this.conflict) return;
+            if (this.isSaving && !this.isDraftPost()) return;
             const action = event?.submitter?.id === 'btn-preview' ? 'preview' : 'save';
             if (this.isDraftPost()) return this.savePost(action);
             this.confirmUpdate(action);
@@ -36,7 +37,7 @@ export function createFormMixin() {
 
             window.addEventListener('beforeunload', (event) => {
                 this.syncEditorContent();
-                if (this.hasUnsavedChanges()) {
+                if (!this.leaving && this.hasUnsavedChanges()) {
                     event.preventDefault();
                     const message = getLocalizedString('unsavedChanges');
                     event.returnValue = message;

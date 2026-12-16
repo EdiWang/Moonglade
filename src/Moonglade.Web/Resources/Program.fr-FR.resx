@@ -3029,4 +3029,18 @@
   <data name="Untitled post" xml:space="preserve"><value>Article sans titre</value></data>
   <data name="Enter a title or content to save a draft." xml:space="preserve"><value>Saisissez un titre ou du contenu pour enregistrer le brouillon.</value></data>
   <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>Avant de publier ou de planifier, renseignez le titre, le contenu, un slug valide et le résumé.</value></data>
+  <data name="Discard your changes and load the latest version?" xml:space="preserve"><value>Abandonner vos modifications et charger la dernière version ?</value></data>
+  <data name="Saved at {0}" xml:space="preserve"><value>Enregistré à {0}</value></data>
+  <data name="Restore unsaved changes from this browser?" xml:space="preserve"><value>Restaurer les modifications non enregistrées dans ce navigateur ?</value></data>
+  <data name="Later" xml:space="preserve"><value>Plus tard</value></data>
+  <data name="Discard local copy" xml:space="preserve"><value>Supprimer la copie locale</value></data>
+  <data name="Copy content" xml:space="preserve"><value>Copier le contenu</value></data>
+  <data name="This post changed or is unavailable. Saving is paused." xml:space="preserve"><value>Article modifié ou indisponible. Enregistrement suspendu.</value></data>
+  <data name="Load latest version" xml:space="preserve"><value>Charger la dernière version</value></data>
+  <data name="Save as new draft" xml:space="preserve"><value>Enregistrer comme nouveau brouillon</value></data>
+  <data name="Local recovery unavailable" xml:space="preserve"><value>Restauration locale indisponible</value></data>
+  <data name="Offline" xml:space="preserve"><value>Hors ligne</value></data>
+  <data name="Save failed" xml:space="preserve"><value>Échec de l’enregistrement</value></data>
+  <data name="Not saved yet" xml:space="preserve"><value>Pas encore enregistré</value></data>
+  <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Enregistrement non confirmé. Vérifiez les brouillons avant de réessayer.</value></data>
 </root>

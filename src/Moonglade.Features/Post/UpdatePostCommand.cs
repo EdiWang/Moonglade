@@ -33,10 +33,12 @@ public class UpdatePostCommandHandler(
         if (storedFormat != postEditModel.ContentType) throw new PostChangedException(postId);
 
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
-        if ((post.ScheduledPublishTimeUtc.HasValue || postEditModel.Action == PostSaveAction.Schedule) &&
-            post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
+        if (post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
             throw new PostChangedException(postId);
 
+        // Even two writes in the same clock tick must produce different stored versions.
+        if (post.LastModifiedUtc is { } previous && utcNow.Ticks / 10 <= previous.Ticks / 10)
+            utcNow = previous.AddTicks(10);
         var previousModifiedUtc = post.LastModifiedUtc;
         var firstPublication = post.PubDateUtc == null && postEditModel.Action == PostSaveAction.Publish;
         PostEntityHelper.ApplySaveAction(post, postEditModel, utcNow);

@@ -170,6 +170,7 @@ public class CollaboratorAccessHttpTests
         Assert.Null(createdPost.PublishDate);
         var postId = createdPost.PostId;
         post.PostId = postId;
+        post.LastModifiedUtc = createdPost.LastModifiedUtc;
         post.ContentType = "html";
         using var conflicting = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
         Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
@@ -178,6 +179,10 @@ public class CollaboratorAccessHttpTests
         using var updated = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var savedPost = (await updated.Content.ReadFromJsonAsync<SavePostResponse>(ct))!;
+        post.Title = "Stale owner edit";
+        using var stale = await owner.PostAsJsonAsync("/api/post/createoredit", post, ct);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        post.Title = "Updated shared draft";
         var details = (await collaborator.GetFromJsonAsync<Moonglade.Data.DTO.PostEditDetail>($"/api/post/{postId}", ct))!;
         Assert.Equal(createdPost.CreateTimeUtc, savedPost.CreateTimeUtc);
         Assert.Equal(savedPost.CreateTimeUtc, details.CreateTimeUtc);

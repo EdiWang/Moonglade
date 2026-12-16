@@ -130,6 +130,8 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
+- Send the last read or acknowledged `LastModifiedUtc` with every editor update. The handler compares versions at microsecond precision and EF checks concurrency during the write. A conflict pauses saving. Keep the current input available and require explicit confirmation to discard it.
+- Only new posts and unscheduled drafts participate in auto save and browser recovery. Scope local copies to the site, account, post and editing window. Expire them on editor startup after seven days. Save acknowledgements apply to the submitted snapshot, preserving later input.
 - Ordinary draft saves require a title or body. Keep an omitted slug, abstract, title or body empty in storage. Localize untitled labels in the UI and limit body excerpts to the draft list. Use the stored schedule and status to enforce complete publication fields on all other writes, including quick publication and scheduling.
 - Only new posts with an empty body can switch source format. Recheck the active editor after loading the other module. Preserve the original source when an editor normalizes HTML or line endings without a user edit. Updated posts keep their stored format. Treat an empty legacy marker as HTML and return HTTP 409 for mismatched formats.
 - Keep pending publication choices separate from saved post fields. Retain the schedule and feed selection after validation or request failure, and discard pending choices on dismissal. Save shortcuts and update buttons require confirmation for scheduled and published posts. Show the saved schedule or immediate reader impact. Scheduled “Update and preview” also writes and requires confirmation.

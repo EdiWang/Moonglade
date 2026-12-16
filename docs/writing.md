@@ -10,6 +10,16 @@ Publishing, scheduling and updating a published or scheduled post require a titl
 
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
 
+## Auto save and recovery
+
+New posts and ordinary drafts save automatically after four seconds of inactivity or 30 seconds of continued editing. Auto save starts enabled and remembers your choice in this browser. Press Ctrl+S or Cmd+S to save immediately. If a save is running, the shortcut queues changes made since it began. The bottom bar shows pending changes, progress, the last successful save time and failures.
+
+While offline, continue editing in the same tab. When the connection returns, auto save resumes for eligible drafts. An existing draft retries transient auto-save failures after 5, 10 and 20 seconds. If the first save is unconfirmed, check the draft list before retrying to avoid creating a duplicate.
+
+This browser keeps unsaved changes to new posts and ordinary drafts for up to seven days, even with auto save disabled. Reopen the same draft or the new post editor with the same account and browser profile to restore a local copy. A successful save clears the saved changes. **Later** keeps the copy and **Discard local copy** removes it. Copies are stored locally in plain text and survive sign-out. Anyone with access to the browser profile may be able to read them. Published posts and scheduled drafts require manual updates and have no local recovery.
+
+If the article changed elsewhere, saving pauses. **Copy content** copies the source, **Save as new draft** preserves your edits in a separate draft, and **Load latest version** discards your edits after confirmation.
+
 ## Post settings
 
 Select **Post settings** to open a temporary panel over the editor. **Pin panel** reserves space alongside the text and remembers the choice in this browser. Closing a pinned panel hides it for this session. Unpin it to start with the panel closed next time. Press Escape in the panel to return to writing.

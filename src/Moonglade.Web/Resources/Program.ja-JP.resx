@@ -2980,4 +2980,18 @@
   <data name="Untitled post" xml:space="preserve"><value>無題の記事</value></data>
   <data name="Enter a title or content to save a draft." xml:space="preserve"><value>下書きを保存するには、タイトルまたは本文を入力してください。</value></data>
   <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>公開または予約公開するには、タイトル、本文、有効なスラッグ、概要を入力してください。</value></data>
+  <data name="Discard your changes and load the latest version?" xml:space="preserve"><value>変更を破棄して最新版を読み込みますか？</value></data>
+  <data name="Saved at {0}" xml:space="preserve"><value>{0} に保存済み</value></data>
+  <data name="Restore unsaved changes from this browser?" xml:space="preserve"><value>このブラウザーの未保存の変更を復元しますか？</value></data>
+  <data name="Later" xml:space="preserve"><value>後で</value></data>
+  <data name="Discard local copy" xml:space="preserve"><value>ローカルコピーを破棄</value></data>
+  <data name="Copy content" xml:space="preserve"><value>本文をコピー</value></data>
+  <data name="This post changed or is unavailable. Saving is paused." xml:space="preserve"><value>記事が変更されたか、アクセスできません。保存を一時停止しました。</value></data>
+  <data name="Load latest version" xml:space="preserve"><value>最新版を読み込む</value></data>
+  <data name="Save as new draft" xml:space="preserve"><value>新しい下書きとして保存</value></data>
+  <data name="Local recovery unavailable" xml:space="preserve"><value>ローカル復元は利用できません</value></data>
+  <data name="Offline" xml:space="preserve"><value>オフライン</value></data>
+  <data name="Save failed" xml:space="preserve"><value>保存失敗</value></data>
+  <data name="Not saved yet" xml:space="preserve"><value>未保存</value></data>
+  <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>保存結果を確認できません。再試行の前に下書き一覧を確認してください。</value></data>
 </root>

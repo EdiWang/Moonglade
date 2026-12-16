@@ -101,3 +101,17 @@
     min-height: 36px;
     font-variant-numeric: tabular-nums;
 }
+
+dialog {
+    width: min(32rem, 90vw);
+}
+
+dialog::backdrop {
+    background: rgb(0 0 0 / 40%);
+}
+
+.editor-status .bi-circle-fill {
+    font-size: .55rem;
+    vertical-align: middle;
+    color: var(--accent-color1);
+}

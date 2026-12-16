@@ -2980,4 +2980,18 @@
   <data name="Untitled post" xml:space="preserve"><value>Beitrag ohne Titel</value></data>
   <data name="Enter a title or content to save a draft." xml:space="preserve"><value>Geben Sie einen Titel oder Text ein, um den Entwurf zu speichern.</value></data>
   <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>Geben Sie vor der Veröffentlichung oder Planung Titel, Inhalt, einen gültigen Slug und eine Zusammenfassung ein.</value></data>
+  <data name="Discard your changes and load the latest version?" xml:space="preserve"><value>Änderungen verwerfen und die neueste Version laden?</value></data>
+  <data name="Saved at {0}" xml:space="preserve"><value>Um {0} gespeichert</value></data>
+  <data name="Restore unsaved changes from this browser?" xml:space="preserve"><value>Ungespeicherte Änderungen aus diesem Browser wiederherstellen?</value></data>
+  <data name="Later" xml:space="preserve"><value>Später</value></data>
+  <data name="Discard local copy" xml:space="preserve"><value>Lokale Kopie verwerfen</value></data>
+  <data name="Copy content" xml:space="preserve"><value>Inhalt kopieren</value></data>
+  <data name="This post changed or is unavailable. Saving is paused." xml:space="preserve"><value>Beitrag geändert oder nicht verfügbar. Speichern pausiert.</value></data>
+  <data name="Load latest version" xml:space="preserve"><value>Neueste Version laden</value></data>
+  <data name="Save as new draft" xml:space="preserve"><value>Als neuen Entwurf speichern</value></data>
+  <data name="Local recovery unavailable" xml:space="preserve"><value>Lokale Wiederherstellung nicht verfügbar</value></data>
+  <data name="Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Save failed" xml:space="preserve"><value>Speichern fehlgeschlagen</value></data>
+  <data name="Not saved yet" xml:space="preserve"><value>Noch nicht gespeichert</value></data>
+  <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Speichern nicht bestätigt. Prüfen Sie vor einem erneuten Versuch die Entwürfe.</value></data>
 </root>

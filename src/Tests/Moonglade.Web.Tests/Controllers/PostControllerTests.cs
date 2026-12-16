@@ -563,6 +563,7 @@ public class PostControllerTests
         var response = await saved.Content.ReadFromJsonAsync<SavePostResponse>(ct);
         Assert.NotNull(response);
         model.PostId = response.PostId;
+        model.LastModifiedUtc = response.LastModifiedUtc;
         model.Action = PostSaveAction.Publish;
         using var publish = await client.PostAsJsonAsync(route, model, ct);
         Assert.Equal(HttpStatusCode.BadRequest, publish.StatusCode);

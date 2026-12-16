@@ -10,10 +10,8 @@ import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs?v=3';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
-import { createFormMixin } from './admin.editpost.form.mjs?v=4';
-
-const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
-const AUTO_SAVE_STORAGE_KEY = 'moonglade.postEditor.autoSaveEnabled';
+import { createFormMixin } from './admin.editpost.form.mjs?v=5';
+import { createSavingMixin } from './admin.editpost.saving.mjs';
 
 Alpine.data('postEditor', () => ({
     postId: null,
@@ -22,7 +20,7 @@ Alpine.data('postEditor', () => ({
     wordCount: 0,
     categories: [],
     languages: [],
-    autoSaveTimerId: null,
+    ...createSavingMixin(),
     lastSavedSnapshot: '',
 
     formData: {
@@ -76,6 +74,8 @@ Alpine.data('postEditor', () => ({
         loadTagNames().then(names => this.tagInput.options = names);
         // Capture the loaded values before the title becomes editable during editor startup.
         this.lastSavedSnapshot = this.createPostSnapshot();
+        await this.prepareRecovery();
+        if (this.loadFailed && !this.restored) return;
         this.isLoading = false;
 
         this.$nextTick(async () => {
@@ -140,7 +140,7 @@ Alpine.data('postEditor', () => ({
 
         try {
             const data = await fetch2(`/api/post/${this.postId}`, 'GET');
-            if (!data) return;
+            if (!data) throw new Error(this.getString('editorLoadFailed'));
 
             this.createTimeUtc = data.createTimeUtc;
             this.publishedUtc = data.publishDate;
@@ -177,6 +177,7 @@ Alpine.data('postEditor', () => ({
                 }
             }
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         }
     },
@@ -256,22 +257,30 @@ Alpine.data('postEditor', () => ({
     },
 
     async savePost(action) {
-        if (this.isLoading || this.isSaving || !this.editorReady || this.switchingFormat) return;
+        if (this.isSaving) return this.queueSave(action);
+        const copy = action === 'copy';
+        if (this.isLoading || !this.editorReady || this.switchingFormat || (this.conflict && !copy)) return;
         const automatic = action === 'autoSave';
-        if (automatic && !this.isDraftPost()) return;
+        if (automatic && (!this.autoEnabled || !this.isDraftPost() || this.offline || this.saveFailed)) return;
 
         this.syncEditorContent();
-        if (this.tagInput.composing || this.categoryInput.composing) return;
+        if (this.tagInput.composing || this.categoryInput.composing || this.composingBody || this.pendingUploads) return;
         if (!automatic) {
             this.tagInput.commit();
             this.categoryInput.commit();
         }
-        if (!this.validatePostForm(!automatic, action !== 'publish' && this.isDraftPost())) {
-            if (automatic) this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
+        if (!this.validatePostForm(!automatic, copy || (action !== 'publish' && this.isDraftPost()))) {
+            if (automatic) this.waiting = true;
             return;
         }
 
         const payload = this.createPostRequestData();
+        if (copy) {
+            payload.postId = window.emptyGuid;
+            payload.postStatus = 'Draft';
+            payload.lastModifiedUtc = null;
+            payload.publishDate = null;
+        }
         if (action === 'publish') {
             payload.action = this.enableSchedule ? 'Schedule' : 'Publish';
             payload.scheduledPublishLocalTime = this.enableSchedule ? this.publishTime : null;
@@ -280,12 +289,22 @@ Alpine.data('postEditor', () => ({
         const snapshot = this.createPostSnapshot(payload);
         if (automatic && snapshot === this.lastSavedSnapshot) return;
 
-        this.isSaving = true;
+        let ok = false;
+        this.beginSave();
         try {
-            const resp = await fetch2('/api/post/createoredit', 'POST', payload);
-            if (!resp?.postId) return error(this.getString('saveUnconfirmed'));
+            const resp = await fetch2('/api/post/createoredit', 'POST', payload, { includeStatus: true });
+            if (!resp?.postId) throw new Error(this.getString('saveUnconfirmed'));
 
-            if (!this.postId) {
+            if (copy) {
+                this.conflict = false;
+                this.loadFailed = false;
+                this.formData.postStatus = 'Draft';
+                this.formData.scheduledPublishTimeUtc = this.formData.scheduledPublishLocalTime = null;
+                this.formData.publishDate = null;
+                this.warnSlugModification = this.enableSchedule = this.retryPublish = false;
+                this.scheduleInfoHtml = '';
+            }
+            if (!this.postId || copy) {
                 const url = new URL(window.location.href);
                 url.pathname = `/admin/post/edit/${resp.postId}`;
                 window.history.replaceState(window.history.state, '', url);
@@ -310,98 +329,14 @@ Alpine.data('postEditor', () => ({
             this.syncEditorContent();
             this.isFormDirty = this.hasUnsavedChanges();
 
-            if (automatic) {
-                const savedAt = new Date().toLocaleTimeString();
-                this.updateAutoSaveStatus(this.getString('autoSavedAt').replace('{0}', savedAt));
-                return;
-            }
-
-            success(this.getString('postSaved'));
-            this.syncAutoSaveAvailability();
-            if (action === 'preview') {
-                window.open(`/admin/post/preview/${resp.postId}`);
-            }
+            ok = true;
+            if (!automatic) success(this.getString('postSaved'));
+            if (action === 'preview') window.open(`/admin/post/preview/${resp.postId}`);
         } catch (err) {
-            error(err);
+            this.failedSave(action, err);
+            if (!automatic && err.status !== 409) error(err.message || String(err));
         } finally {
-            this.isSaving = false;
-        }
-    },
-
-    setupAutoSave() {
-        const toggle = document.getElementById('auto-save-toggle');
-        if (!toggle) return;
-
-        toggle.addEventListener('change', () => {
-            this.setAutoSaveEnabled(toggle.checked);
-        });
-
-        this.syncAutoSaveAvailability();
-    },
-
-    isDraftPost() {
-        return this.formData.postStatus === 'Draft' && !this.isScheduledPost();
-    },
-
-    syncAutoSaveAvailability() {
-        const item = document.getElementById('auto-save-nav-item');
-        const toggle = document.getElementById('auto-save-toggle');
-        const isAvailable = this.isDraftPost();
-
-        if (item) {
-            item.classList.toggle('d-none', !isAvailable);
-            item.classList.toggle('d-flex', isAvailable);
-        }
-
-        if (!isAvailable) {
-            if (toggle) {
-                toggle.checked = false;
-            }
-            this.stopAutoSave();
-            this.updateAutoSaveStatus('');
-            return;
-        }
-
-        const autoSaveEnabled = window.localStorage.getItem(AUTO_SAVE_STORAGE_KEY) === 'true';
-        if (toggle) {
-            toggle.checked = autoSaveEnabled;
-        }
-        this.setAutoSaveEnabled(autoSaveEnabled, false);
-    },
-
-    stopAutoSave() {
-        window.clearInterval(this.autoSaveTimerId);
-        this.autoSaveTimerId = null;
-    },
-
-    setAutoSaveEnabled(enabled, persist = true) {
-        if (enabled && !this.isDraftPost()) {
-            const toggle = document.getElementById('auto-save-toggle');
-            if (toggle) {
-                toggle.checked = false;
-            }
-            this.stopAutoSave();
-            this.updateAutoSaveStatus('');
-            return;
-        }
-
-        if (persist) {
-            window.localStorage.setItem(AUTO_SAVE_STORAGE_KEY, enabled ? 'true' : 'false');
-        }
-
-        this.stopAutoSave();
-
-        this.updateAutoSaveStatus(enabled ? this.getString('autoSaveOn') : this.getString('autoSaveOff'));
-
-        if (!enabled) return;
-
-        this.autoSaveTimerId = window.setInterval(() => this.savePost('autoSave'), AUTO_SAVE_INTERVAL_MS);
-    },
-
-    updateAutoSaveStatus(message) {
-        const status = document.getElementById('auto-save-status');
-        if (status) {
-            status.textContent = message || '';
+            this.finishSave(ok);
         }
     },
 
