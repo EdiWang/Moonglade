@@ -52,6 +52,36 @@ public class UpdatePostCommandTests
         Assert.False(db.ChangeTracker.HasChanges());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_ScheduleWithoutSummary_PreservesDraft(bool alreadyScheduled)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original");
+        var target = DateTime.UtcNow.AddDays(2);
+        DateTime? original = alreadyScheduled ? target.AddDays(-1) : null;
+        post.ScheduledPublishTimeUtc = original;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = target;
+        model.Abstract = " ";
+        var command = new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc };
+
+        var error = await Assert.ThrowsAsync<InvalidPostContentException>(() => CreateHandler(db).HandleAsync(command, ct));
+
+        Assert.False(error.IsDraft);
+        Assert.False(db.ChangeTracker.HasChanges());
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal(original, saved.ScheduledPublishTimeUtc);
+        Assert.Equal("original", saved.Slug);
+        Assert.Equal(command.ExpectedModifiedUtc, saved.LastModifiedUtc);
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()

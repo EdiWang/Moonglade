@@ -21,6 +21,23 @@ public class CreatePostCommandTests
     }
 
     [Fact]
+    public async Task HandleAsync_ScheduleWithoutSummary_RejectsCreation()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        model.Abstract = " ";
+
+        var error = await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+
+        Assert.False(error.IsDraft);
+        Assert.Empty(await db.Post.ToListAsync(ct));
+    }
+
+    [Fact]
     public async Task HandleAsync_PastSchedule_RejectsCreation()
     {
         using var db = CreateDbContext();

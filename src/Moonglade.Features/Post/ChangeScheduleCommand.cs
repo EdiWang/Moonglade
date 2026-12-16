@@ -33,8 +33,8 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
             case ScheduleAction.Reschedule:
                 if (request.NewTimeUtc is not { Kind: DateTimeKind.Utc } time || time <= now)
                     return ScheduleResult.InvalidTime;
-                if (time == post.ScheduledPublishTimeUtc) return ScheduleResult.Unchanged;
                 PostContentRules.RequirePublishable(post);
+                if (time == post.ScheduledPublishTimeUtc) return ScheduleResult.Unchanged;
                 post.ScheduledPublishTimeUtc = time;
                 post.LastModifiedUtc = now;
                 break;
@@ -42,8 +42,7 @@ public class ChangeScheduleCommandHandler(BlogDbContext db, IEventMediator event
                 await PostEntityHelper.PublishNowAsync(db, post, now, events, logger, ct);
                 return ScheduleResult.Changed;
             case ScheduleAction.Cancel:
-                post.ScheduledPublishTimeUtc = null;
-                post.LastModifiedUtc = now;
+                PostEntityHelper.CancelSchedule(post, now);
                 break;
             case ScheduleAction.Recycle:
                 PostEntityHelper.Recycle(post, request.ActorId, now);

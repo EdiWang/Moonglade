@@ -17,32 +17,42 @@ public class PublishScheduledPostCommandHandler(
     {
         var dueCutoffUtc = timeProvider.GetUtcNow().UtcDateTime;
         DateTime? publicationTime = null;
-        List<PostEntity> scheduledPosts;
+        List<PostEntity> published;
+        List<(Guid PostId, PublicationErrors Reasons)> cancelled;
         HashSet<Guid> firstPublications;
         int rows;
         while (true)
         {
-            scheduledPosts = await db.Post
+            var scheduledPosts = await db.Post
                 .ScheduledDrafts()
                 .Where(p => p.ScheduledPublishTimeUtc <= dueCutoffUtc)
                 .ToListAsync(ct);
 
             if (scheduledPosts.Count == 0) return 0;
 
-            // Publish valid rows first. If only invalid rows remain, use the worker's error backoff.
-            scheduledPosts.RemoveAll(post => !PostContentRules.CanPublish(post));
-            if (scheduledPosts.Count == 0) throw new InvalidPostContentException(false);
-
             publicationTime ??= timeProvider.GetUtcNow().UtcDateTime;
-            firstPublications = scheduledPosts.Where(p => !p.PubDateUtc.HasValue).Select(p => p.Id).ToHashSet();
+            published = [];
+            cancelled = [];
+            firstPublications = [];
             foreach (var post in scheduledPosts)
             {
+                var errors = PostContentRules.GetPublicationErrors(post);
+                if (errors != PublicationErrors.None)
+                {
+                    PostEntityHelper.CancelSchedule(post, publicationTime.Value);
+                    cancelled.Add((post.Id, errors));
+                    continue;
+                }
+
+                if (!post.PubDateUtc.HasValue) firstPublications.Add(post.Id);
                 PostEntityHelper.Publish(post, publicationTime.Value);
+                published.Add(post);
             }
 
             try
             {
-                rows = await PostEntityHelper.SaveWithRoutesAsync(db, scheduledPosts, ct);
+                // Save both outcomes together, but only resolve routes for publications.
+                rows = await PostEntityHelper.SaveWithRoutesAsync(db, published, ct);
                 break;
             }
             catch (DbUpdateConcurrencyException ex) when (ex.Entries.Count > 0 && ex.Entries.All(entry =>
@@ -53,20 +63,27 @@ public class PublishScheduledPostCommandHandler(
             }
         }
 
-        if (rows > 0)
+        if (rows == 0) return 0;
+        foreach (var (postId, reasons) in cancelled)
         {
-            var publications = Array.AsReadOnly(scheduledPosts
-                .Select(post => new ScheduledPostPublication(post.Id, post.Title, publicationTime.Value,
-                    new PostPublication(post.Id, post.RouteLink, post.PostContent,
-                        firstPublications.Contains(post.Id), post.LastModifiedUtc)))
-                .ToArray());
-            try
+            logger.LogWarning("Cancelled scheduled publication for post {PostId}. Validation failed: {Reasons}",
+                postId, reasons);
+        }
+
+        var publications = Array.AsReadOnly(published
+            .Select(post => new ScheduledPostPublication(post.Id, post.Title, publicationTime.Value,
+                new PostPublication(post.Id, post.RouteLink, post.PostContent,
+                    firstPublications.Contains(post.Id), post.LastModifiedUtc)))
+            .ToArray());
+        try
+        {
+            await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
+        }
+        finally
+        {
+            // A cache failure after commit must not suppress activity or notifications.
+            if (publications.Count > 0)
             {
-                await eventMediator.PublishAsync(new PostChangedEvent(), cancellationToken: CancellationToken.None);
-            }
-            finally
-            {
-                // A cache failure after commit must not suppress activity or notifications.
                 try
                 {
                     await eventMediator.PublishAsync(new ScheduledPostsPublishedEvent(publications), cancellationToken: CancellationToken.None);
@@ -80,6 +97,6 @@ public class PublishScheduledPostCommandHandler(
             }
         }
 
-        return rows;
+        return published.Count;
     }
 }

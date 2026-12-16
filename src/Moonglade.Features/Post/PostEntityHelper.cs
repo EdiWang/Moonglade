@@ -160,6 +160,12 @@ internal static class PostEntityHelper
         if (model.Action == PostSaveAction.Schedule) post.ScheduledPublishTimeUtc = model.ScheduledPublishTimeUtc;
     }
 
+    public static void CancelSchedule(PostEntity post, DateTime now)
+    {
+        post.ScheduledPublishTimeUtc = null;
+        post.LastModifiedUtc = now;
+    }
+
     public static void Publish(PostEntity post, DateTime now)
     {
         if (post.IsDeleted || post.PostStatus != PostStatus.Draft) throw new PostChangedException(post.Id);

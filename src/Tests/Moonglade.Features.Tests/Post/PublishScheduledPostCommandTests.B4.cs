@@ -19,19 +19,84 @@ public partial class PublishScheduledPostCommandTests
         var ct = TestContext.Current.CancellationToken;
         using var db = CreateDbContext();
         var valid = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "ready", DueCutoffUtc.UtcDateTime);
-        var incomplete = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "", DueCutoffUtc.UtcDateTime);
+        var incomplete = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "bad slug", DueCutoffUtc.UtcDateTime);
+        incomplete.ContentAbstract = "";
         db.Post.AddRange(valid, incomplete);
         await db.SaveChangesAsync(ct);
+        var notices = new List<IEvent>();
+        var logger = new Mock<ILogger<PublishScheduledPostCommandHandler>>();
+        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
         var handler = new PublishScheduledPostCommandHandler(db,
-            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), Mock.Of<IEventMediator>(),
-            NullLogger<PublishScheduledPostCommandHandler>.Instance);
+            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), RecordingEvents(notices).Object, logger.Object);
 
         Assert.Equal(1, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
-        Assert.Equal(PostStatus.Published, valid.PostStatus);
-        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
-            handler.HandleAsync(new PublishScheduledPostCommand(), ct));
-        Assert.Equal(PostStatus.Draft, incomplete.PostStatus);
-        Assert.Null(incomplete.PubDateUtc);
+        db.ChangeTracker.Clear();
+        Assert.Equal(PostStatus.Published, (await db.Post.SingleAsync(p => p.Id == valid.Id, ct)).PostStatus);
+        AssertUnscheduledDraft(await db.Post.SingleAsync(p => p.Id == incomplete.Id, ct));
+        Assert.Equal(0, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        var handoff = Assert.Single(notices.OfType<ScheduledPostsPublishedEvent>());
+        Assert.Equal(valid.Id, Assert.Single(handoff.Posts).PostId);
+        var warning = Assert.Single(ReadWarnings(logger));
+        Assert.Equal(incomplete.Id, warning.Key);
+        Assert.Equal(["InvalidSlug", "MissingSummary"], warning.Value);
+    }
+
+    [Fact]
+    public async Task HandleAsync_MissingSummary_UnschedulesDraftAndWarnsOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "no-summary", DueCutoffUtc.UtcDateTime);
+        post.ContentAbstract = " ";
+        var empty = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "", DueCutoffUtc.UtcDateTime);
+        empty.Title = " ";
+        empty.PostContent = "<p><br></p>";
+        db.Post.AddRange(post, empty);
+        await db.SaveChangesAsync(ct);
+        var notices = new List<IEvent>();
+        var logger = new Mock<ILogger<PublishScheduledPostCommandHandler>>();
+        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        var handler = new PublishScheduledPostCommandHandler(db,
+            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), RecordingEvents(notices).Object, logger.Object);
+
+        Assert.Equal(0, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        AssertUnscheduledDraft(saved[post.Id]);
+        AssertUnscheduledDraft(saved[empty.Id]);
+        var warnings = ReadWarnings(logger);
+        Assert.Equal(2, warnings.Count);
+        Assert.Equal(["MissingSummary"], warnings[post.Id]);
+        Assert.Equal(["EmptyBody", "InvalidSlug", "MissingTitle"], warnings[empty.Id]);
+        db.ChangeTracker.Clear();
+        Assert.Equal(0, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        Assert.IsType<PostChangedEvent>(Assert.Single(notices));
+        Assert.Equal(2, ReadWarnings(logger).Count);
+    }
+
+    private static void AssertUnscheduledDraft(PostEntity post)
+    {
+        Assert.Equal(PostStatus.Draft, post.PostStatus);
+        Assert.False(post.IsDeleted);
+        Assert.Null(post.ScheduledPublishTimeUtc);
+        Assert.Null(post.PubDateUtc);
+        Assert.Null(post.RouteLink);
+        Assert.Equal(SuccessfulPublishTimeUtc.UtcDateTime, post.LastModifiedUtc);
+    }
+
+    private static Dictionary<Guid, string[]> ReadWarnings(Mock<ILogger<PublishScheduledPostCommandHandler>> logger)
+    {
+        var warnings = new Dictionary<Guid, string[]>();
+        foreach (var call in logger.Invocations.Where(call => call.Method.Name == nameof(ILogger.Log) &&
+                     call.Arguments[0] is LogLevel.Warning or LogLevel.Error or LogLevel.Critical))
+        {
+            Assert.Equal(LogLevel.Warning, call.Arguments[0]);
+            Assert.Null(call.Arguments[3]);
+            var fields = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(call.Arguments[2]).ToDictionary();
+            var id = Assert.IsType<Guid>(fields["PostId"]);
+            var reasons = fields["Reasons"]!.ToString()!.Split(',', StringSplitOptions.TrimEntries);
+            Assert.True(warnings.TryAdd(id, reasons.Order(StringComparer.Ordinal).ToArray()), $"Duplicate warning for {id}");
+        }
+        return warnings;
     }
 
     [Fact]
@@ -211,7 +276,8 @@ public partial class PublishScheduledPostCommandTests
         var handler = new PublishScheduledPostCommandHandler(db, new SequenceTimeProvider(cutoff, execution), events.Object,
             NullLogger<PublishScheduledPostCommandHandler>.Instance);
 
-        Assert.Equal(3, await handler.HandleAsync(new(), ct));
+        Assert.Equal(2, await handler.HandleAsync(new(), ct));
+        Assert.Equal("retained", (await db.BlogConfiguration.AsNoTracking().SingleAsync(c => c.CfgKey == "B4-count", ct)).CfgValue);
 
         Assert.Equal([typeof(PostChangedEvent), typeof(ScheduledPostsPublishedEvent)], notices.Select(item => item.GetType()));
         var publications = Assert.IsType<ScheduledPostsPublishedEvent>(notices[1]).Posts;
