@@ -396,9 +396,6 @@
   <data name="General" xml:space="preserve">
     <value>常规</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>生成密码</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>获取更新</value>
   </data>

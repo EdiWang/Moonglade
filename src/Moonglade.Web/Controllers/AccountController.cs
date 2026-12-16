@@ -1,4 +1,3 @@
-using Edi.PasswordGenerator;
 using LiteBus.Commands.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -66,10 +65,6 @@ public class AccountController(
         return NoContent();
     }
 
-    [HttpGet("password/generate")]
-    public IActionResult GeneratePassword([FromServices] IPasswordGenerator passwordGenerator) =>
-        Ok(new GeneratedPasswordResponse(DateTime.UtcNow, passwordGenerator.GeneratePassword()));
-
     [HttpPut("password/local")]
     public async Task<IActionResult> UpdateLocalAccountPassword(UpdateLocalAccountPasswordRequest request)
     {
@@ -116,9 +111,3 @@ public class AccountController(
 }
 
 file sealed record OwnerEmailResponse(string Email, Guid? Revision);
-
-file sealed class GeneratedPasswordResponse(DateTime serverTimeUtc, string password)
-{
-    public DateTime ServerTimeUtc { get; } = serverTimeUtc;
-    public string Password { get; } = password;
-}

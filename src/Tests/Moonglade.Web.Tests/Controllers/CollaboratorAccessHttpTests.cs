@@ -82,7 +82,7 @@ public class CollaboratorAccessHttpTests
         ("POST", "/api/site-verification-files"), ("PUT", $"/api/site-verification-files/{Id}"),
         ("POST", $"/api/site-verification-files/{Id}/toggle"), ("DELETE", $"/api/site-verification-files/{Id}"),
         ("GET", "/siteicon"), ("POST", "/siteicon"), ("PUT", "/api/account/profile"), ("GET", "/api/account/email"),
-        ("PUT", "/api/account/email"), ("GET", "/api/account/password/generate"), ("PUT", "/api/account/password/local"),
+        ("PUT", "/api/account/email"), ("PUT", "/api/account/password/local"),
         ("PUT", "/api/account/totp/local/reset"), ("POST", "/avatar"), ("POST", "/api/account/avatar"),
         ("PUT", "/api/account/avatar/gravatar"), ("GET", "/auth/me"),
         ("POST", "/api/post/recyclebin/destroy"),

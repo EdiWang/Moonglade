@@ -396,9 +396,6 @@
   <data name="General" xml:space="preserve">
     <value>一般</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>パスワードの生成</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>最新情報を入手する</value>
   </data>

@@ -291,9 +291,6 @@
   <data name="General" xml:space="preserve">
     <value>Général</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>Générer un mot de passe</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>Obtenir la mise à jour</value>
   </data>

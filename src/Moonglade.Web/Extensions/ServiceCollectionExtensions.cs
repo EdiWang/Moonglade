@@ -1,5 +1,4 @@
 using Edi.AspNetCore.Utils.Filters;
-using Edi.PasswordGenerator;
 using LiteBus.Commands;
 using LiteBus.Commands.Abstractions;
 using LiteBus.Events;
@@ -56,7 +55,6 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeRequestLocalization(cultures);
         services.AddMoongladeRouteOptions();
         services.AddMoongladeResponseCompression();
-        services.AddTransient<IPasswordGenerator, DefaultPasswordGenerator>();
         services.AddMoongladeHealthChecks();
         services.AddMoongladeProblemDetails();
         services.AddMoongladeLocalAccountRateLimiting(configuration);

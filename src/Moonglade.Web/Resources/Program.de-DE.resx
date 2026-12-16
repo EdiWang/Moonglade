@@ -396,9 +396,6 @@
   <data name="General" xml:space="preserve">
     <value>Allgemein</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>Passwort erstellen</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>Aktualisieren</value>
   </data>
