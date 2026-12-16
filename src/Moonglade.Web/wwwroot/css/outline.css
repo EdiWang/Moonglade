@@ -13,7 +13,9 @@
     border-radius: 8px;
     font-size: 1em;
     line-height: 1.5em;
-    transition: width .35s;
+    @media (prefers-reduced-motion: no-preference) {
+        transition: width .35s;
+    }
 }
 
 [data-bs-theme=dark] .outline-nav {
@@ -67,7 +69,9 @@
 
 .outline-nav span {
     margin-bottom: 3%;
-    transition: color .1s;
+    @media (prefers-reduced-motion: no-preference) {
+        transition: color .1s;
+    }
 }
 
 .outline-nav span:hover {
@@ -98,7 +102,9 @@
 
 #outline-list-root {
     margin-right: 2em;
-    transition: opacity .2s;
+    @media (prefers-reduced-motion: no-preference) {
+        transition: opacity .2s;
+    }
 }
 
 .li-content {
