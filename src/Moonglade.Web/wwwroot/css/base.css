@@ -224,6 +224,9 @@ footer {
 }
 
 .card-background-container {
+    display: grid;
+    grid-template: 100% / 100%;
+    place-items: center;
     height: 320px;
     overflow: hidden;
 
@@ -233,16 +236,12 @@ footer {
 }
 
 .card-bkimg {
-    filter: blur(30px);
-    margin-left: -69px;
-    margin-top: -57px;
-    min-width: 150%;
-
-    @media (width <= 767px) {
-        margin-left: -63px;
-        margin-top: -124px;
-        min-width: 141%;
-    }
+    --blur: 30px;
+    /* Keep the blur's translucent edges outside the crop. */
+    width: calc(100% + 4 * var(--blur));
+    height: calc(100% + 4 * var(--blur));
+    object-fit: cover;
+    filter: blur(var(--blur));
 }
 
 .blogger-head-pic {
