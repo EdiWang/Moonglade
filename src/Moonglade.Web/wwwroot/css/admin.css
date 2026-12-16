@@ -19,6 +19,14 @@
 
 .admin-body {
     --admin-sidebar-width: 190px;
+    --admin-row-hover-bg: color-mix(in srgb, var(--accent-color1) 5%, transparent);
+    --admin-accent-highlight: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    --admin-selection-bg: color-mix(in srgb, var(--accent-color1) 10%, transparent);
+    --admin-resizer-hover-bg: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+    --admin-current-item-bg: color-mix(in srgb, var(--accent-color1) 9%, var(--bs-body-bg));
+    --admin-callout-bg: color-mix(in srgb, var(--accent-color1) 5%, var(--bs-body-bg));
+    --admin-callout-border: color-mix(in srgb, var(--accent-color1) 30%, var(--bs-border-color));
+
     /* Keep dropdown colors tied to the page theme, not the dark navbar. */
     --admin-user-menu-bg: var(--bs-body-bg);
     --admin-user-menu-color: var(--bs-body-color);
@@ -59,7 +67,7 @@
 
 .aspnet-tag-moonglade-userinfo-email {
     font-size: 12px;
-    margin-left: 6px;
+    margin-inline-start: 6px;
 }
 
     .aspnet-tag-moonglade-userinfo-email:before {
@@ -216,7 +224,7 @@
     min-width: 0;
     min-height: 0;
     background-color: var(--bs-body-bg);
-    border-right: 1px solid var(--bs-border-color);
+    border-inline-end: 1px solid var(--bs-border-color);
     display: flex;
     flex-direction: column;
 
@@ -577,11 +585,11 @@
 }
 
 .admin-settings-panel .settings-entry > :first-child {
-    padding-left: 0;
+    padding-inline-start: 0;
 }
 
 .admin-settings-panel .settings-entry > :last-child {
-    padding-right: 0;
+    padding-inline-end: 0;
 }
 
 .admin-panel .empty-recycle {
@@ -614,7 +622,7 @@
     border-radius: 5px;
     background-color: transparent;
     border: 0 none;
-    padding-left: 12px;
+    padding-inline-start: 12px;
 }
 
     .admin-nav-section .list-group-item .positioning-region {
@@ -641,8 +649,7 @@
     color: var(--accent-color1);
 }
 
-    .admin-toolbar .nav-link:hover,
-    .admin-toolbar .nav-link:focus {
+    .admin-toolbar .nav-link:is(:hover, :focus) {
         background-color: var(--transparent-dark-2);
     }
 
@@ -718,8 +725,7 @@
     }
 
 .settings-entry {
-    margin-left: 0;
-    margin-right: 0;
+    margin-inline: 0;
     background-color: var(--bs-white);
 }
 
@@ -922,5 +928,5 @@
 
 .mention-item-entry.is-selected {
     box-shadow: inset .2rem 0 var(--accent-color1);
-    background-color: color-mix(in srgb, var(--accent-color1) 9%, var(--bs-body-bg));
+    background-color: var(--admin-current-item-bg);
 }

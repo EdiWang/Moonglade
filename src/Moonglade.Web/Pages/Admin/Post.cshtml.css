@@ -78,9 +78,8 @@
     background-color: var(--bs-secondary-bg);
 }
 
-article.post-row:hover,
-article.post-row:focus-within {
-    background: color-mix(in srgb, var(--accent-color1) 5%, transparent);
+article.post-row:is(:hover, :focus-within) {
+    background: var(--admin-row-hover-bg);
 }
 
 .post-title {
@@ -112,7 +111,7 @@ article.post-row:focus-within {
 }
 
 .post-row.is-selected {
-    background: color-mix(in srgb, var(--accent-color1) 10%, transparent);
+    background: var(--admin-selection-bg);
 }
 
 [data-density="compact"] article.post-row {
@@ -164,5 +163,5 @@ article.post-row:focus-within {
 
 .with-preview .post-row.is-previewed {
     box-shadow: inset 3px 0 var(--accent-color1);
-    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    background-color: var(--admin-accent-highlight);
 }

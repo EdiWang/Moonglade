@@ -24,8 +24,8 @@
     user-select: none;
 }
 
-.pane-handle:hover, .pane-handle:focus-visible {
-    background: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+.pane-handle:is(:hover, :focus-visible) {
+    background: var(--admin-resizer-hover-bg);
 }
 
 .page-inspector {

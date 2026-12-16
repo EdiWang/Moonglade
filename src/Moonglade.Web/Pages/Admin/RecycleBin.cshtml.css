@@ -10,7 +10,7 @@
 
 .bin-switches [aria-pressed="true"] {
     color: var(--accent-color1);
-    background: color-mix(in srgb, var(--accent-color1) 10%, transparent);
+    background: var(--admin-selection-bg);
     font-weight: 600;
 }
 
@@ -33,7 +33,7 @@
     border-top: 1px solid var(--bs-border-color);
 }
 
-.bin-row:hover, .bin-row:focus-within {
+.bin-row:is(:hover, :focus-within) {
     background: color-mix(in srgb, var(--accent-color1) 4%, transparent);
 }
 
@@ -61,7 +61,7 @@
     font-size: .75rem;
 }
 
-.bin-title:hover, .bin-title:focus-visible {
+.bin-title:is(:hover, :focus-visible) {
     color: var(--accent-color1);
 }
 
@@ -110,7 +110,7 @@
 
 .bin-row.selected {
     box-shadow: inset 3px 0 var(--accent-color1);
-    background: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    background: var(--admin-accent-highlight);
 }
 
 .with-preview {

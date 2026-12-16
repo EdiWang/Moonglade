@@ -23,7 +23,7 @@
 }
 
 .mention-views i {
-    margin-right: .35rem;
+    margin-inline-end: .35rem;
 }
 
 /* Keep the total and bulk actions in the same slot without reflowing the toolbar. */

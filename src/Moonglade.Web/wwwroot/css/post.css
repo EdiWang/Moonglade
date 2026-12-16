@@ -18,7 +18,7 @@
 .ul-cat-list-desktop,
 .ul-tag-list-desktop {
     a.btn {
-        margin-right: 10px;
+        margin-inline-end: 10px;
     }
 }
 
@@ -88,7 +88,7 @@ h1.post-title,
     
     blockquote,
     .blockquote {
-        border-left: 5px solid var(--bs-gray-300);
+        border-inline-start: 5px solid var(--bs-gray-300);
         color: var(--bs-secondary);
         margin: 0 0 20px;
         padding: 10px 20px;
@@ -106,7 +106,7 @@ h1.post-title,
         }
         
         [data-bs-theme=dark] & {
-            border-left: 5px solid var(--bs-border-color);
+            border-inline-start-color: var(--bs-border-color);
             color: var(--bs-secondary-color);
         }
     }

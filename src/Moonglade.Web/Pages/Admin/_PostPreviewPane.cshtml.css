@@ -5,7 +5,7 @@
 }
 
 .preview-resizer:hover {
-    background: color-mix(in srgb, var(--accent-color1) 12%, transparent);
+    background: var(--admin-resizer-hover-bg);
 }
 
 .post-preview {

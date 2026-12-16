@@ -30,8 +30,8 @@
 
 .draft-resume {
     padding: 1rem 1.25rem;
-    background: color-mix(in srgb, var(--accent-color1) 5%, var(--bs-body-bg));
-    border-color: color-mix(in srgb, var(--accent-color1) 30%, var(--bs-border-color));
+    background: var(--admin-callout-bg);
+    border-color: var(--admin-callout-border);
     margin-bottom: 1.5rem;
 }
 
@@ -77,8 +77,8 @@
     margin-inline: 1rem;
 }
 
-.draft-row:hover, .draft-row:focus-within {
-    background: color-mix(in srgb, var(--accent-color1) 5%, transparent);
+.draft-row:is(:hover, :focus-within) {
+    background: var(--admin-row-hover-bg);
 }
 
 .draft-title {
@@ -87,7 +87,7 @@
     overflow-wrap: anywhere;
 }
 
-.draft-title:hover, .draft-title:focus-visible, .draft-row .btn:hover {
+.draft-title:is(:hover, :focus-visible), .draft-row .btn:hover {
     color: var(--accent-color1);
 }
 
@@ -125,5 +125,5 @@
 
 .draft-row.is-previewed {
     box-shadow: inset 3px 0 var(--accent-color1);
-    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    background-color: var(--admin-accent-highlight);
 }

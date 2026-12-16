@@ -95,13 +95,13 @@
 }
 
 .outline-nav ul:first-child {
-    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
     margin-block-start: 0 !important;
-    padding-left: 0 !important;
+    padding-inline-start: 0 !important;
 }
 
 #outline-list-root {
-    margin-right: 2em;
+    margin-inline-end: 2em;
     @media (prefers-reduced-motion: no-preference) {
         transition: opacity .2s;
     }
