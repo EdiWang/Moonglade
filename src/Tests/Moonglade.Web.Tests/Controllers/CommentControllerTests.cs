@@ -217,10 +217,12 @@ public class CommentControllerTests
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public async Task Create_WithRealPersistence_PreservesModerationReviewAndOutboxWithoutAudit(bool review, bool notify)
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task Create_WithRealPersistence_SavesCommentIndependentlyOfEmail(bool review, bool notify, bool rejectEnqueue)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var store = await ActivityLogTestStore.CreateAsync(1, ct);
@@ -236,7 +238,7 @@ public class CommentControllerTests
                 WordFilterMode = WordFilterMode.Mask,
                 WordFilterKeywords = "bad"
             },
-            NotificationSettings = new NotificationSettings { EnableEmailSending = true, SendEmailOnNewComment = notify }
+            NotificationSettings = new NotificationSettings { EnableEmailSending = true, SendEmailOnNewComment = notify, EmailDisplayName = "Blog" }
         });
         using var scope = store.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -262,13 +264,19 @@ public class CommentControllerTests
             CommentEnabled = true
         });
         await db.SaveChangesAsync(ct);
+        if (rejectEnqueue)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER reject_mail BEFORE INSERT ON EmailOutboxMessage BEGIN SELECT RAISE(ABORT, 'Mail enqueue rejected'); END;", ct);
+        }
+        var logger = new Mock<ILogger<CommentController>>();
         var guardOptions = new Mock<IOptionsMonitor<CommentSubmissionGuardOptions>>();
         guardOptions.SetupGet(value => value.CurrentValue).Returns(new CommentSubmissionGuardOptions());
         var controller = new CommentController(
             services.GetRequiredService<ICommandMediator>(), services.GetRequiredService<IQueryMediator>(),
             new MoongladeModeratorService(), store.Config,
             new CommentSubmissionGuard(guardOptions.Object),
-            services.GetRequiredService<IEventMediator>(), Mock.Of<ILogger<CommentController>>())
+            services.GetRequiredService<IEventMediator>(), logger.Object)
         {
             ControllerContext = new ControllerContext
             {
@@ -299,7 +307,15 @@ public class CommentControllerTests
         Assert.Equal((historical.Id, historical.EventKey, historical.TargetDisplayName, historical.Details),
             (audit.Id, audit.EventKey, audit.TargetDisplayName, audit.Details));
         var outbox = await db.EmailOutboxMessage.AsNoTracking().ToListAsync(ct);
-        if (!notify)
+        if (rejectEnqueue)
+        {
+            Assert.Contains(logger.Invocations, call =>
+                call.Method.Name == nameof(ILogger.Log) &&
+                call.Arguments[0] is LogLevel.Error &&
+                call.Arguments[3] is Exception error &&
+                error.GetBaseException().Message.Contains("Mail enqueue rejected", StringComparison.Ordinal));
+        }
+        if (!notify || rejectEnqueue)
         {
             Assert.Empty(outbox);
             return;
