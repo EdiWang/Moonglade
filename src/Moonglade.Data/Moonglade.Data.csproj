@@ -15,6 +15,7 @@
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
 		<PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
 		<PackageReference Include="LiteBus" Version="8.0.0" />
+		<PackageReference Include="LiteBus.Outbox.Storage.EntityFrameworkCore" Version="8.0.0" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
 	</ItemGroup>
     <ItemGroup>

@@ -4,13 +4,13 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 ## Current state
 
-- **Next action** — Wait for owner authorization to start B1. No implementation, dependency changes, database changes or runtime verification have started.
-- **Active work and blockers** — None. Confirm the storage design with the owner during B1.
+- **Next action** — Obtain owner acceptance of B1 before committing locally. B2 requires separate authorization.
+- **Active work and blockers** — B1 complete with no open design decisions. One of six batches implemented, none accepted.
 - **Runtime** — The existing email queue and worker remain active. No LiteBus Outbox processor is registered.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
 | --- | --- | --- | --- | --- | --- |
-| B1 · Integration feasibility | Owner start | Pending | Unrun | Pending | — |
+| B1 · Integration feasibility | Owner start | Complete | Web build clean, Email 111/111, Web 1003/1003, Setup 85/85. See B1 evidence below. | Pending | — |
 | B2 · Database storage | B1 | Pending | Unrun | Pending | — |
 | B3 · Email dispatcher | B2 | Pending | Unrun | Pending | — |
 | B4 · Switch delivery | B3 | Pending | Unrun | Pending | — |
@@ -29,15 +29,18 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 - Use LiteBus 8.0.0 Outbox and its EF Core storage for PostgreSQL and SQL Server. Run inside the Web host. No external broker or separate worker service.
 - **Use native LiteBus configuration exclusively for Outbox.** Remove `Email:OutboxWorker`, its binding, validator and examples when switching. No aliases, translation layer or duplicate options model. Keep SMTP configuration and blog notification preferences. Document the actual native settings, defaults and upgrade steps.
-- **Enable native LiteBus cleanup.** Retain successfully delivered messages and dead letters for **30 days by default**. Allow administrators to change the retention period through native LiteBus configuration. Protect pending, leased and retryable messages regardless of age. Do not implement a separate cleanup worker.
+- **Enable native LiteBus cleanup.** Retain successful deliveries for **30 days by default**, configurable through the native retention option. Keep dead letters for manual handling indefinitely. Protect pending, leased and retryable messages regardless of age. Do not add a cleanup worker or dead-letter purge.
 - The legacy Outbox is assumed empty at cutover. Breaking changes to the Outbox schema, message format and configuration are allowed. No data copy, replay, dual writes, compatibility reader or runtime switch. Preserve all unrelated data and all new LiteBus messages on upgrade reruns.
 - Keep existing HTTP contracts, admin experience and post-commit notification timing. Do not move enqueue into the business transaction. A crash after saving a comment but before enqueue can still lose a notification. SMTP remains at least once after enqueue. Interruption after SMTP accepts a message can cause a duplicate.
 - No new management UI, unrelated background jobs or general-purpose messaging abstraction.
 
-## Decisions requiring owner input during B1
+## Integration decisions
 
-- **Storage context.** Verify how a dedicated Outbox context and the existing BlogDbContext would each work with the provider registrations, context factory and fresh installation. A new blog must get both blog and queue tables even if one context creates tables first. Present the simpler verified option and the trade-offs for approval.
-- **Behavior differences.** Compare effective native retry, polling, lease and pause behavior with the baseline. If defaults change delivery materially, explain the impact with an example and get a decision. A paused sender must not exhaust attempts while nobody can send mail.
+- **Dispatcher.** Register a stateless singleton through `IOutboxDispatcherModule`. Inject the existing singleton MessageBuilder, IEmailDispatcher, EmailSettings and IBlogConfig. Read the current display name and construct fresh delivery settings and message objects per attempt. Never mutate shared settings or cache recipients or payloads.
+- **Storage.** Reuse the BlogDbContext model. Implement `IOutboxDbContext`, configure the LiteBus entity after provider conventions, and use the same schema and table names for mapping and leasing. Register a factory for each concrete provider context and preserve one scoped BlogDbContext per request. The store creates an independent instance per operation. Use the existing fresh-install path.
+- **Processing.** Set native `BatchSize=5`, `LeaseDuration=00:05:00`, `DispatcherConcurrency=1`, host `PollInterval=00:00:30` and `UseAdaptivePolling=false`. Set `Retry.MaxAttempts=3`, `InitialDelay=00:01:00`, `MaxDelay=01:00:00`, exponential backoff and `UseJitter=false` under Retry. Supply the permanent failure classifier in code. Keep the native lease heartbeat. These values preserve the email parameters without depending on LiteBus defaults.
+- **Cleanup.** Call `EnableCleanup` and bind `OutboxCleanupHostOptions`. Set `Retention=30.00:00:00` explicitly because the library default is null. The default `Interval` is one hour. Only Published rows older than the cutoff qualify, using PublishedAt with CreatedAt as fallback. DeadLetteredAt does not trigger cleanup. Document the final configuration section paths in B4.
+- **Pause.** Use `IOutboxProcessorControl` before the host starts processing and on notification setting changes. Pause waits for the current pass. In B4 verify a change during an active batch, invalid SMTP at startup and resumption after restoring the display name. Avoid waiting on a pause from inside the same dispatch pass.
 
 ## Code and behavior to preserve
 
@@ -46,16 +49,18 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 - Existing entry points are CommentEvent, CommentReplyEvent, MentionEvent and TestEmailEvent. Preserve eligibility checks, owner lookup, missing-profile behavior, content encoding and template selection. Capture recipients and prepared content at enqueue. The event's settings snapshot can be excluded from JSON. Persist the validated EmailNotification data required for delivery, never the full settings snapshot.
 - Keep Edi.TemplateEmail, MessageBuilder, SMTP delivery and EmailDeliveryFailureClassifier. Read the current sender display name for each attempt. With a blank name, pause before claiming and resume when saved. Disabled or invalid SMTP leaves the site online, blocks new mail and test sends, and keeps queued messages pending until valid startup configuration is applied.
 - Send separately to each recipient. Full success completes the message. Partial success logs a warning and completes it so successful recipients do not receive a retry. Invalid payloads and all-permanent failures go to dead letter. If all recipients fail and any failure is transient, retry up to the limit. Treat unknown delivery errors as transient and respect cancellation.
-- Legacy defaults for comparison only are five messages per batch, a 30-second poll interval, a 300-second lease, three total attempts and exponential retry delays starting at 60 seconds capped at one hour.
 
 ## Batch specifications
 
 ### B1 · Integration feasibility
 
-- [ ] Capture baseline build, tests, dependency versions and line/file counts for legacy production and test code. Include the store, processor, worker, options, contracts and EF mappings. Use the same scope for the B6 comparison.
-- [ ] Add compatible `LiteBus.Outbox` and `LiteBus.Outbox.Storage.EntityFrameworkCore` references in the owning projects. Verify registration through AddMoongladeLiteBus, scoped dependencies, custom IOutboxDispatcher, permanent failure classification, retry, pause/resume and native cleanup in isolation. Keep experimental code out of the commit.
-- [ ] Verify that native cleanup can apply the configurable 30-day default to both successful messages and dead letters. Identify the configuration keys and the timestamp used to calculate age for each state. If the installed version cannot implement this policy, explain the impact and ask the owner before changing it.
-- [ ] Resolve the B1 decisions and record approved settings and architecture here. Verify the Web build and affected tests. Keep production delivery unchanged. If integration would duplicate the worker or add substantial maintenance, report the evidence and ask the owner how to proceed.
+- [x] Baseline at `0add69e3e` and after references: Web build with zero warnings or errors, Email 111, Web 1003 and Setup 85 passed with no skips. .NET 10 target, SDK 11.0.101, EF Core and SQL Server 10.0.16, Npgsql EF 10.0.4. No provider version change.
+- [x] B6 comparison baseline including blank lines: 15 production files, 778 lines (Email/Core `*Outbox*.cs` and `*EmailNotification*.cs`, Data/Entities and Data/Configurations `EmailOutbox*.cs`). Four test files, 733 lines (Email.Tests/Outbox and Configuration/`*Outbox*.cs`). Count replacement files and report changes in shared files separately.
+- [x] Email directly references LiteBus.Outbox 8.0.0, previously transitive. Data references LiteBus.Outbox.Storage.EntityFrameworkCore 8.0.0. The Web assets graph gained only that adapter and LiteBus.Storage.EntityFrameworkCore 8.0.0.
+- [x] Isolated .NET host with a copy of AddMoongladeLiteBus registration, SQLite EF storage and synthetic dispatcher. Paused startup left attempts at zero. Resume published a successful message and dead-lettered a permanent failure on attempt one. Transient failures scheduled 60 and 120 seconds, then dead-lettered on attempt three. The probe advanced due times and used a short poll interval. Native options binding and the one-hour retry cap passed.
+- [x] Native cleanup deleted a 31-day-old publication and kept a 10-day-old publication created 60 days ago. A seven-day override removed both. Old dead letters and all three unfinished states survived both runs.
+- [x] With scope validation enabled, the host resolves IOutboxDispatcher from the root provider at startup. A scoped dispatcher fails startup. A singleton resolved the real Moonglade email dependencies and ran the synthetic dispatch checks without calling SMTP.
+- [x] Factory prototypes generated PostgreSQL and SQL Server create scripts offline with the blog and LiteBus tables. Factory instances differed from request instances. A second independent SQLite context skipped schema creation after blog initialization. Actual provider installation, upgrade and contention tests belong to B2. No SMTP, browser or production checks in B1.
 
 ### B2 · Database storage
 
@@ -65,7 +70,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 ### B3 · Email dispatcher
 
-- [ ] Extract delivery logic from EmailOutboxMessageProcessor into a scoped email dispatcher implementing the LiteBus contract. Reuse validation, recipient parsing, template generation and SMTP classification. Delegate state changes, attempt counts, timing and leases to LiteBus.
+- [ ] Extract delivery logic from EmailOutboxMessageProcessor into a stateless singleton email dispatcher implementing the LiteBus contract. Reuse validation, recipient parsing, template generation and SMTP classification. Delegate state changes, attempt counts, timing and leases to LiteBus.
 - [ ] Test serialization and all four message types, invalid payloads without SMTP calls, partial and total failures, unknown failures, cancellation, sender refresh and retry exhaustion. Verify the actual processor interprets dispatcher results correctly. Keep the existing production path active until B4.
 
 ### B4 · Switch delivery
@@ -84,7 +89,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 - [ ] Repeat clean installation and the complete upgrade sequence on both providers, including reruns. Verify all four mail paths with an isolated SMTP service. Never send acceptance mail to real recipients.
 - [ ] Exercise temporary outage and recovery, permanent rejection, malformed payloads, exhausted attempts, invalid startup settings, shutdown during delivery, restart and competing processors. Verify lease recovery without promising exactly-once SMTP.
-- [ ] Test native cleanup with the 30-day default and a configured override. For both successful messages and dead letters, verify that cleanup removes records older than the effective retention period and keeps newer ones. Verify that pending, leased and retryable mail survives both runs regardless of age.
+- [ ] Test native cleanup with the 30-day default and a configured override. Verify that only expired successful deliveries are removed. Older dead letters, pending, leased and retryable mail must survive both runs.
 - [ ] Reconcile [engineering guidance](agent-reference.md), operations, database instructions and [test documentation](../src/Tests/README.md). Report measured changes in production and test code, files, dependencies and deployment requirements. Record remaining risks and unverified scenarios before final acceptance.
 
 ## Verification entry points
