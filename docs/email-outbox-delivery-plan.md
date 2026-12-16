@@ -5,7 +5,7 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 ## Current state
 
 - **Next action** — Wait for owner authorization to start B1. No implementation, dependency changes, database changes or runtime verification have started.
-- **Active work and blockers** — None. Resolve the B1 design choices below before committing to a storage or retention policy.
+- **Active work and blockers** — None. Confirm the storage design with the owner during B1.
 - **Runtime** — The existing email queue and worker remain active. No LiteBus Outbox processor is registered.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
@@ -29,7 +29,7 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 - Use LiteBus 8.0.0 Outbox and its EF Core storage for PostgreSQL and SQL Server. Run inside the Web host. No external broker or separate worker service.
 - **Use native LiteBus configuration exclusively for Outbox.** Remove `Email:OutboxWorker`, its binding, validator and examples when switching. No aliases, translation layer or duplicate options model. Keep SMTP configuration and blog notification preferences. Document the actual native settings, defaults and upgrade steps.
-- **Enable native LiteBus cleanup.** Protect pending, leased and retryable messages. Verify eligible terminal states and retention behavior against the installed version. Do not implement a separate cleanup worker.
+- **Enable native LiteBus cleanup.** Retain successfully delivered messages and dead letters for **30 days by default**. Allow administrators to change the retention period through native LiteBus configuration. Protect pending, leased and retryable messages regardless of age. Do not implement a separate cleanup worker.
 - The legacy Outbox is assumed empty at cutover. Breaking changes to the Outbox schema, message format and configuration are allowed. No data copy, replay, dual writes, compatibility reader or runtime switch. Preserve all unrelated data and all new LiteBus messages on upgrade reruns.
 - Keep existing HTTP contracts, admin experience and post-commit notification timing. Do not move enqueue into the business transaction. A crash after saving a comment but before enqueue can still lose a notification. SMTP remains at least once after enqueue. Interruption after SMTP accepts a message can cause a duplicate.
 - No new management UI, unrelated background jobs or general-purpose messaging abstraction.
@@ -37,7 +37,6 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 ## Decisions requiring owner input during B1
 
 - **Storage context.** Verify how a dedicated Outbox context and the existing BlogDbContext would each work with the provider registrations, context factory and fresh installation. A new blog must get both blog and queue tables even if one context creates tables first. Present the simpler verified option and the trade-offs for approval.
-- **Retention.** Confirm what native cleanup supports before asking the owner to set retention. The suggested starting point is seven days for successful messages and thirty days for dead letters if separate periods are supported. These periods are unapproved. Explain when a failed message would disappear from diagnostics. If only one period is possible, recommend a supported choice and ask before adopting it.
 - **Behavior differences.** Compare effective native retry, polling, lease and pause behavior with the baseline. If defaults change delivery materially, explain the impact with an example and get a decision. A paused sender must not exhaust attempts while nobody can send mail.
 
 ## Code and behavior to preserve
@@ -55,6 +54,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 - [ ] Capture baseline build, tests, dependency versions and line/file counts for legacy production and test code. Include the store, processor, worker, options, contracts and EF mappings. Use the same scope for the B6 comparison.
 - [ ] Add compatible `LiteBus.Outbox` and `LiteBus.Outbox.Storage.EntityFrameworkCore` references in the owning projects. Verify registration through AddMoongladeLiteBus, scoped dependencies, custom IOutboxDispatcher, permanent failure classification, retry, pause/resume and native cleanup in isolation. Keep experimental code out of the commit.
+- [ ] Verify that native cleanup can apply the configurable 30-day default to both successful messages and dead letters. Identify the configuration keys and the timestamp used to calculate age for each state. If the installed version cannot implement this policy, explain the impact and ask the owner before changing it.
 - [ ] Resolve the B1 decisions and record approved settings and architecture here. Verify the Web build and affected tests. Keep production delivery unchanged. If integration would duplicate the worker or add substantial maintenance, report the evidence and ask the owner how to proceed.
 
 ### B2 · Database storage
@@ -84,7 +84,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 - [ ] Repeat clean installation and the complete upgrade sequence on both providers, including reruns. Verify all four mail paths with an isolated SMTP service. Never send acceptance mail to real recipients.
 - [ ] Exercise temporary outage and recovery, permanent rejection, malformed payloads, exhausted attempts, invalid startup settings, shutdown during delivery, restart and competing processors. Verify lease recovery without promising exactly-once SMTP.
-- [ ] Verify native cleanup removes eligible old records, retains newer records and leaves pending, leased and retryable mail intact. Verify the approved dead-letter policy separately.
+- [ ] Test native cleanup with the 30-day default and a configured override. For both successful messages and dead letters, verify that cleanup removes records older than the effective retention period and keeps newer ones. Verify that pending, leased and retryable mail survives both runs regardless of age.
 - [ ] Reconcile [engineering guidance](agent-reference.md), operations, database instructions and [test documentation](../src/Tests/README.md). Report measured changes in production and test code, files, dependencies and deployment requirements. Record remaining risks and unverified scenarios before final acceptance.
 
 ## Verification entry points
