@@ -31,8 +31,23 @@
     
     [data-bs-theme=dark] & {
         background-color: transparent !important;
-        padding: 0;
         border: 0 none !important;
+
+        @media (width > 767px) {
+            padding: 0;
+        }
+    }
+
+    @media (width <= 767px) {
+        padding: 8px;
+        box-shadow: none !important;
+        border: none !important;
+    }
+}
+
+@media (width <= 767px) {
+    .post-publish-info {
+        margin-bottom: 5px;
     }
 }
 

@@ -170,6 +170,14 @@ footer {
 .article-post-summary {
     padding: 22px 40px;
     gap: 30px;
+
+    @media (width <= 1400px) {
+        padding-inline: 30px;
+    }
+
+    @media (width <= 767px) {
+        padding-bottom: 15px;
+    }
 }
 
 .post-date-box {
@@ -203,6 +211,10 @@ footer {
     line-height: 24px;
     word-break: break-all;
     word-wrap: break-word;
+
+    @media (width <= 767px) {
+        line-height: 22px;
+    }
 }
 
 .blog-info-desktop-lg {
@@ -214,6 +226,10 @@ footer {
 .card-background-container {
     height: 320px;
     overflow: hidden;
+
+    @media (width <= 767px) {
+        height: 105px;
+    }
 }
 
 .card-bkimg {
@@ -221,12 +237,46 @@ footer {
     margin-left: -69px;
     margin-top: -57px;
     min-width: 150%;
+
+    @media (width <= 767px) {
+        margin-left: -63px;
+        margin-top: -124px;
+        min-width: 141%;
+    }
 }
 
 .blogger-head-pic {
     border: 5px solid var(--transparent-light-50);
     height: 120px;
     width: 120px;
+
+    @media (width <= 767px) {
+        height: 65px;
+        width: 65px;
+    }
+}
+
+@media (width <= 767px) {
+    .profile-mobile {
+        position: relative;
+    }
+
+    .blogger-intro-content {
+        color: var(--bs-white);
+        padding: 15px;
+        position: absolute;
+        top: 0;
+        width: 100%;
+
+        h4 {
+            background-color: var(--transparent-light-20);
+            border-radius: 5px;
+            color: var(--bs-white);
+            font-size: 1rem;
+            padding: 5px;
+            text-shadow: 2px 0 2px #000;
+        }
+    }
 }
 
 .blog-info-photo-text {
@@ -239,6 +289,12 @@ footer {
 
 .bg-accent1 {
     background-color: var(--accent-color1);
+}
+
+@media (width <= 767px) {
+    .pagination-container .pagination {
+        margin: 10px 0;
+    }
 }
 
 .page-link {
@@ -295,10 +351,16 @@ footer {
 }
 
 .lightswitch {
+    background-color: var(--bs-white);
     bottom: 20px;
     position: fixed;
     right: 20px;
     z-index: 996;
+
+    @media (width <= 767px) {
+        bottom: 100px;
+        right: 10px;
+    }
 }
 
 .font-125rem {
@@ -391,6 +453,19 @@ div.animbrand a:hover {
         line-height: 1.7rem;
     }
 
+@media (width <= 767px) {
+    .navbar:where(#blog-nav) {
+        .nav-item {
+            margin: 0;
+        }
+
+        .dropdown-menu {
+            box-shadow: none;
+            font-size: 1rem;
+        }
+    }
+}
+
 .navbar .dropdown-item.active,
 .navbar .dropdown-item:hover,
 .navbar .dropdown-item:focus {
@@ -446,10 +521,6 @@ div.animbrand a:hover {
     position: fixed;
     bottom: 60px;
     right: 20px;
-}
-
-.lightswitch {
-    background-color: var(--bs-white);
 }
 
 .archive-post-count-badge {
