@@ -19,4 +19,11 @@
     }
 }
 
-@Html.Raw(content)
+@if (ViewData["PostPreviewSnapshot"] is true)
+{
+    <template id="post-preview-source">@content</template>
+}
+else
+{
+    @Html.Raw(content)
+}

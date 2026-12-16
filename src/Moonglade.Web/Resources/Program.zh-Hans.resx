@@ -2957,7 +2957,6 @@
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>此页面地址已被占用。请检查回收站或使用其他地址。</value></data>
   <data name="Update scheduled post" xml:space="preserve"><value>更新定时文章</value></data>
   <data name="Update published post" xml:space="preserve"><value>更新已发布文章</value></data>
-  <data name="Update and preview" xml:space="preserve"><value>更新并预览</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>读者将立即看到这些更改。</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>阅读约 {0} 分钟</value></data>
   <data name="Post settings" xml:space="preserve"><value>文章设置</value></data>
@@ -2994,4 +2993,5 @@
   <data name="Save failed" xml:space="preserve"><value>保存失败</value></data>
   <data name="Not saved yet" xml:space="preserve"><value>尚未保存</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>未确认保存结果，请先检查草稿列表再重试。</value></data>
+  <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>这是打开此标签页时的编辑内容快照。</value></data>
 </root>

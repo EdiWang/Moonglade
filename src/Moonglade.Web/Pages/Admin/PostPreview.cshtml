@@ -1,5 +1,8 @@
-﻿@page "/admin/post/preview/{postId:guid}"
+﻿@page "/admin/post/preview/{postId:guid?}"
 @attribute [Authorize(Policy = BlogAuthSchemas.ContentManagementPolicy)]
+@attribute [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+@attribute [RequestFormLimits(ValueLengthLimit = 16 * 1024 * 1024)]
+@using Moonglade.Web.Models
 @inject Moonglade.Auth.IOwnerProfileReader OwnerProfiles
 @{
     var snapshot = ViewData.CaptureSettings(SettingsReader);
@@ -13,6 +16,9 @@
 
 @{
     Layout = "_Layout";
+    ViewData["EmbeddedPagePreview"] = Snapshot != null;
+    ViewData["PostPreviewSnapshot"] = Snapshot != null;
+    ViewBag.PostLangCode = Post.ContentLanguageCode;
     ViewBag.BodyClass = "body-post-slug";
 }
 
@@ -29,20 +35,29 @@
 }
 
 @section scripts {
-    <script src="~/js/3rd/highlight.min.js"></script>
-    <script src="~/js/3rd/katex.min.js"></script>
-    <script type="module" src="~/js/app/post.mjs"></script>
-    @if (snapshot.AdvancedSettings.WarnPostExternalLink)
+    @if (Snapshot != null)
     {
-        <script type="module" src="~/js/app/externalLinkWarning.mjs"></script>
+        <script nonce="@ScriptNonce" src="~/js/3rd/highlight.min.js"></script>
+        <script nonce="@ScriptNonce" src="~/js/3rd/katex.min.js"></script>
+        <script nonce="@ScriptNonce" type="module" src="~/js/app/post.snapshot.mjs" asp-append-version="true"></script>
+    }
+    else
+    {
+        <script src="~/js/3rd/highlight.min.js"></script>
+        <script src="~/js/3rd/katex.min.js"></script>
+        <script type="module" src="~/js/app/post.mjs"></script>
+        @if (snapshot.AdvancedSettings.WarnPostExternalLink)
+        {
+            <script type="module" src="~/js/app/externalLinkWarning.mjs"></script>
+        }
     }
 }
 
 <div class="alert alert-info">
-    @SharedLocalizer["This is a preview for draft content."]
+    @(Snapshot != null ? SharedLocalizer["Preview of the editor at the time you opened this tab."] : SharedLocalizer["This is a preview for draft content."])
 </div>
 
-<article class="article-post-slug position-relative rounded-3 shadow-sm border bg-white mb-4" data-postid="@Post.Id" lang="@Post.ContentLanguageCode">
+<article class="article-post-slug position-relative rounded-3 shadow-sm border bg-white mb-4" data-postid="@(Snapshot == null ? Post.Id : (Guid?)null)" lang="@Post.ContentLanguageCode">
     @if (Post.IsFeatured)
     {
         <partial name="_FeaturedTag" />
@@ -53,9 +68,26 @@
             @DisplayTitle
         </h1>
 
+        @if (Snapshot != null)
+        {
+            <div class="post-publish-info text-secondary mb-2">
+                @if (!string.IsNullOrWhiteSpace(Post.Author))
+                {
+                    <i class="bi-person"></i> <span class="me-2">@Post.Author</span>
+                }
+                @if (Post.ContainsAiAssistedContent)
+                {
+                    <i class="bi-stars"></i> @SharedLocalizer["This post contains AI-generated or AI-assisted edits."]
+                }
+            </div>
+        }
         <hr class="d-none d-md-block" />
     </header>
 
+    @if (Snapshot != null && Post.IsOutdated)
+    {
+        <partial name="_PostOutdatedMessage" />
+    }
     <section class="post-content clearfix">
         <partial name="_PostContentRender" model="(Post.PostContent, Post.ContentType)" />
     </section>
@@ -66,32 +98,81 @@
         </section>
     }
 
-    <partial name="_PostActions" model="Post" />
+    @if (Snapshot == null)
+    {
+        <partial name="_PostActions" model="Post" />
+    }
+    else if (Snapshot.Categories.Length + Snapshot.Tags.Length > 0)
+    {
+        <hr />
+        <section class="post-cat-tag-info">
+            @foreach (var category in Snapshot.Categories)
+            {
+                <span class="btn btn-sm btn-outline-secondary mb-1"><i class="bi-folder2"></i> @category</span>
+            }
+            @foreach (var tag in Snapshot.Tags)
+            {
+                <span class="btn btn-sm btn-outline-secondary mb-1"><i class="bi-tag"></i> @tag</span>
+            }
+        </section>
+    }
 </article>
 
-<div class="modal fade" id="imgzoomModal" tabindex="-1" role="dialog" aria-labelledby="imgzoomModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-imgzoom" role="document" style="max-width: 100%">
-        <div class="modal-content">
-            <img id="imgzoom" alt="imgzoom" class="img-fluid" />
+@if (Snapshot == null)
+{
+    <div class="modal fade" id="imgzoomModal" tabindex="-1" role="dialog" aria-labelledby="imgzoomModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-imgzoom" role="document" style="max-width: 100%">
+            <div class="modal-content">
+                <img id="imgzoom" alt="imgzoom" class="img-fluid" />
+            </div>
         </div>
     </div>
-</div>
 
-@if (snapshot.AdvancedSettings.WarnPostExternalLink)
-{
-    <partial name="_ExternalLink" />
+    @if (snapshot.AdvancedSettings.WarnPostExternalLink)
+    {
+        <partial name="_ExternalLink" />
+    }
+
+    <partial name="_PostForestageAdmin" />
 }
-
-<partial name="_PostForestageAdmin" />
 
 @functions
 {
     public string DisplayTitle => string.IsNullOrEmpty(Post.Title) ? SharedLocalizer["Untitled post"].Value : Post.Title;
     public PostEntity Post { get; set; }
 
+    private PostPreviewInput Snapshot { get; set; }
+    private string ScriptNonce { get; set; }
+
+    public IActionResult OnPost([FromForm] PostPreviewInput input)
+    {
+        if (input == null || !ModelState.IsValid) return BadRequest();
+        Snapshot = input;
+        Post = new PostEntity
+        {
+            Title = input.Title?.Trim(),
+            Author = input.Author,
+            ContentLanguageCode = input.LanguageCode,
+            ContentType = input.ContentType,
+            PostContent = input.EditorContent ?? "",
+            IsFeatured = input.Featured,
+            IsOutdated = input.IsOutdated,
+            ContainsAiAssistedContent = input.ContainsAiAssistedContent
+        };
+        ViewData["TitlePrefix"] = DisplayTitle;
+        ScriptNonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+        Response.Headers.Append("Content-Security-Policy",
+            $"default-src 'none'; script-src 'nonce-{ScriptNonce}' 'strict-dynamic'; " +
+            "style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; font-src 'self'; " +
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return Page();
+    }
+
     public async Task<IActionResult> OnGetAsync(Guid postId)
     {
-        var snapshot = ViewData.CaptureSettings(SettingsReader);
+        if (postId == Guid.Empty) return NotFound();
         var post = await QueryMediator.QueryAsync(new GetDraftQuery(postId));
         if (post is null) return NotFound();
 

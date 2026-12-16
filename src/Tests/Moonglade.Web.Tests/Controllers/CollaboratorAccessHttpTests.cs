@@ -27,6 +27,7 @@ public class CollaboratorAccessHttpTests
     [
         ("GET", "/admin/post"), ("GET", "/admin/post/draft"), ("GET", "/admin/post/scheduled"),
         ("GET", "/admin/post/edit"), ("GET", $"/admin/post/edit/{Id}"), ("GET", $"/admin/post/preview/{Id}"),
+        ("POST", "/admin/post/preview"),
         ("GET", "/admin/post/recycle-bin"), ("GET", "/admin/page"), ("GET", "/admin/page/edit"),
         ("GET", $"/admin/page/edit/{Id}"), ("GET", $"/admin/page/preview/{Id}"),
         ("GET", "/admin/page/recycle-bin"), ("GET", "/admin/category"), ("GET", "/admin/tags"),
@@ -110,6 +111,39 @@ public class CollaboratorAccessHttpTests
         using var response = await client.GetAsync("/admin/post/scheduled", ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/admin/post/draft?filter=scheduled", response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task EditorPreview_RequiresAntiforgeryAndRendersWithoutCreatingAPost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, includeSettings: true,
+            enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        const string path = "/admin/post/preview";
+        using var invalid = await client.PostAsync(path, new FormUrlEncodedContent(
+            [new("contentType", "invalid")]), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent("markdown"), "contentType" },
+            { new StringContent("Unpublished **notes**"), "editorContent" }
+        };
+        using var preview = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.True(preview.Headers.CacheControl?.NoStore);
+        Assert.Contains("frame-ancestors 'none'", preview.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("no-referrer", preview.Headers.GetValues("Referrer-Policy").Single());
+
+        using var shared = await client.GetAsync(path, ct);
+        Assert.Equal(HttpStatusCode.NotFound, shared.StatusCode);
+        client.DefaultRequestHeaders.Remove("XSRF-TOKEN");
+        using var rejected = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Fact]

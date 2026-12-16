@@ -189,7 +189,6 @@ export function createSavingMixin() {
             if (this.failedAction === 'publish') return this.openPublishModal();
             if (this.failedAction === 'copy') return this.savePost('copy');
             if (this.failedAction === 'autoSave' && this.autoEnabled) return this.savePost('autoSave');
-            if (this.failedAction === 'preview') return this.handleSubmit({ submitter: { id: 'btn-preview' } });
             this.handleSubmit();
         },
 

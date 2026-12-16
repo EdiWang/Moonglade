@@ -104,22 +104,49 @@ test('editor keeps current status separate from save schedule and publish action
     ]);
 });
 
-test('only draft submissions write directly and preview intent belongs to its submitter', () => {
+test('preview captures live source and selected metadata independently of save and publication state', () => {
+    for (const postStatus of ['Draft', 'Published']) {
+        const fields = new FormData();
+        const editor = {
+            ...createFormMixin(),
+            formData: {
+                title: '', author: 'Alex', languageCode: 'en-US', editorContent: 'Older text', contentType: 'markdown',
+                featured: true, isOutdated: false, containsAiAssistedContent: true,
+                postStatus, postId: 'id', scheduledPublishTimeUtc: '2030-03-02T10:00:00Z', lastModifiedUtc: 'version'
+            },
+            syncEditorContent() { this.formData.editorContent = 'Current **text**'; },
+            categoryInput: { selected: [{ displayName: 'Travel' }] },
+            tagInput: { values: ['A', 'B'], text: 'Uncommitted' },
+            isSaving: true, conflict: true
+        };
+        editor.fillPreview(fields);
+        editor.formData.editorContent = 'Later edit';
+        assert.equal(fields.get('editorContent'), 'Current **text**');
+        assert.equal(fields.get('featured'), 'true');
+        assert.deepEqual(fields.getAll('categories'), ['Travel']);
+        assert.deepEqual(fields.getAll('tags'), ['A', 'B']);
+        assert.equal(editor.tagInput.text, 'Uncommitted');
+        assert.equal(fields.has('postId'), false);
+        assert.equal(fields.has('scheduledPublishTimeUtc'), false);
+        assert.equal(fields.has('lastModifiedUtc'), false);
+    }
+});
+
+test('only ordinary drafts bypass update confirmation', () => {
     const calls = [];
     const editor = {
         ...createFormMixin(),
         isDraftPost: () => false,
-        savePost: action => calls.push(['save', action]),
-        confirmUpdate: action => calls.push(['confirm', action])
+        savePost: action => calls.push(action),
+        confirmUpdate: () => calls.push('confirm')
     };
-    editor.handleSubmit({ submitter: { id: 'btn-preview' } });
-    editor.handleSubmit({ submitter: { id: 'btn-save' } });
+    editor.handleSubmit();
     editor.isSaving = true;
     editor.handleSubmit();
     editor.isSaving = false;
     editor.isDraftPost = () => true;
     editor.handleSubmit();
-    assert.deepEqual(calls, [['confirm', 'preview'], ['confirm', 'save'], ['save', 'save']]);
+    assert.deepEqual(calls, ['confirm', 'save']);
 });
 
 test('save shortcuts respect open dialogs, composition and held keys', t => {
@@ -135,7 +162,7 @@ test('save shortcuts respect open dialogs, composition and held keys', t => {
     const editor = {
         ...createFormMixin(),
         isDraftPost: () => false,
-        confirmUpdate: action => calls.push(action)
+        confirmUpdate: () => calls.push('confirm')
     };
     editor.setupKeyboardShortcuts();
     const press = keys => {
@@ -149,7 +176,7 @@ test('save shortcuts respect open dialogs, composition and held keys', t => {
     press({ metaKey: true, isComposing: true });
     dialogOpen = true;
     press({ ctrlKey: true });
-    assert.deepEqual(calls, ['save', 'save']);
+    assert.deepEqual(calls, ['confirm', 'confirm']);
 });
 
 test('editor estimates mixed-language prose without counting Markdown destinations or code', () => {

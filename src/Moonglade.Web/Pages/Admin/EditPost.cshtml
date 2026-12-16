@@ -39,15 +39,9 @@
                 <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
             </button>
 
-            <button type="submit" form="post-edit-form"
-                    class="btn btn-outline-secondary"
-                    id="btn-preview"
-                    x-show="formData.postStatus !== 'Published'"
-                    x-cloak
-                    x-bind:disabled="conflict || isSaving || !editorReady || switchingFormat">
-                <i class="bi-eye me-1"></i>
-                <span x-show="isDraftPost()">@SharedLocalizer["Preview"]</span>
-                <span x-show="isScheduledPost()">@SharedLocalizer["Update and preview"]</span>
+            <button type="submit" form="post-preview-form" class="btn btn-outline-secondary" id="btn-preview"
+                    :disabled="!editorReady || switchingFormat">
+                <i class="bi-eye me-1" aria-hidden="true"></i>@SharedLocalizer["Preview"]
             </button>
 
             <button x-show="formData.postStatus !== 'Published'" x-cloak
@@ -99,7 +93,9 @@
     <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
-@Html.AntiForgeryToken()
+<form id="post-preview-form" method="post" asp-page="/Admin/PostPreview" asp-route-culture="@System.Globalization.CultureInfo.CurrentUICulture.Name"
+      target="_blank" rel="noopener noreferrer"
+      enctype="multipart/form-data" x-on:formdata="fillPreview($event.formData)" hidden></form>
 
 <div id="localizedStrings" style="display:none"
      data-editor-load-failed="@SharedLocalizer["Could not load the editor."]"
@@ -124,7 +120,6 @@
      data-modify="@SharedLocalizer["Modify"]"
      data-update-scheduled="@SharedLocalizer["Update scheduled post"]"
      data-update-published="@SharedLocalizer["Update published post"]"
-     data-update-preview="@SharedLocalizer["Update and preview"]"
      data-update-warning="@SharedLocalizer["Readers will see these changes immediately."]"
      data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"></div>
 

@@ -3006,7 +3006,6 @@
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>Ce slug est déjà utilisé. Vérifiez la corbeille ou choisissez un autre slug.</value></data>
   <data name="Update scheduled post" xml:space="preserve"><value>Mettre à jour l’article programmé</value></data>
   <data name="Update published post" xml:space="preserve"><value>Mettre à jour l’article publié</value></data>
-  <data name="Update and preview" xml:space="preserve"><value>Mettre à jour et prévisualiser</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Les lecteurs verront immédiatement ces modifications.</value></data>
   <data name="About {0} min read" xml:space="preserve"><value>Environ {0} min de lecture</value></data>
   <data name="Post settings" xml:space="preserve"><value>Paramètres de l’article</value></data>
@@ -3043,4 +3042,5 @@
   <data name="Save failed" xml:space="preserve"><value>Échec de l’enregistrement</value></data>
   <data name="Not saved yet" xml:space="preserve"><value>Pas encore enregistré</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Enregistrement non confirmé. Vérifiez les brouillons avant de réessayer.</value></data>
+  <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>Aperçu du contenu au moment de l’ouverture de cet onglet.</value></data>
 </root>

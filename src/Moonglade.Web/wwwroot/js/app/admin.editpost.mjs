@@ -10,8 +10,8 @@ import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs?v=3';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
-import { createFormMixin } from './admin.editpost.form.mjs?v=5';
-import { createSavingMixin } from './admin.editpost.saving.mjs';
+import { createFormMixin } from './admin.editpost.form.mjs?v=6';
+import { createSavingMixin } from './admin.editpost.saving.mjs?v=6';
 
 Alpine.data('postEditor', () => ({
     postId: null,
@@ -238,7 +238,7 @@ Alpine.data('postEditor', () => ({
         return false;
     },
 
-    confirmUpdate(action) {
+    confirmUpdate() {
         const scheduled = this.isScheduledPost();
         const title = this.getString(scheduled ? 'updateScheduled' : 'updatePublished');
         const message = scheduled
@@ -247,11 +247,11 @@ Alpine.data('postEditor', () => ({
         showConfirmModal({
             title,
             body: escapeHtml(message),
-            confirmText: action === 'preview' ? this.getString('updatePreview') : title,
+            confirmText: title,
             confirmClass: 'btn-accent',
             onConfirm: () => {
                 hideConfirmModal();
-                this.savePost(action);
+                this.savePost('save');
             }
         });
     },
@@ -331,7 +331,6 @@ Alpine.data('postEditor', () => ({
 
             ok = true;
             if (!automatic) success(this.getString('postSaved'));
-            if (action === 'preview') window.open(`/admin/post/preview/${resp.postId}`);
         } catch (err) {
             this.failedSave(action, err);
             if (!automatic && err.status !== 409) error(err.message || String(err));
