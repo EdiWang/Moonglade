@@ -91,7 +91,7 @@ The repository suite covers current application behavior and EF Core mappings. S
 
 Run `dotnet test --project src/Tests/Moonglade.Email.Tests/Moonglade.Email.Tests.csproj` for the four durable email contracts. `Outbox/EmailRequestTests.cs` uses an isolated SQLite database, LiteBus in-process dispatch and the real email templates. Only the SMTP sender is replaced for delivery. The test host disables background polling and advances a test clock across the persisted retry time. Keep LiteBus testing packages in test projects. These tests do not exercise a real SMTP server or provider-specific leasing SQL.
 
-For [integrated email acceptance](../../docs/email-outbox-delivery-plan.md#b6--integrated-acceptance), use fresh and upgraded databases on both providers with a loopback SMTP sink. Verify test, comment, reply and Webmention delivery. Reject only the Outbox insert and check the public response, persisted comment, approval and log in both review modes. Separately exercise SMTP recovery, retry exhaustion, concurrent processors, restart after lease expiry and retention with old messages in each state. Keep provider fixtures outside the repository.
+For [integrated acceptance](#integrated-acceptance), use fresh and upgraded databases on both providers with a loopback SMTP sink. Verify test, comment, reply and Webmention delivery. Reject only the Outbox insert and check the public response, persisted comment, approval and log in both review modes. Separately exercise SMTP recovery, retry exhaustion, concurrent processors, restart after lease expiry and retention with old messages in each state. Keep provider fixtures outside the repository.
 
 ## Run Tests
 
