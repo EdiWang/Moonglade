@@ -12,9 +12,13 @@ The editor estimates reading time locally at 225 words per minute. It counts Han
 
 ## Preview before saving
 
-Choose **Preview** to open a snapshot of the editor in a new tab. You can preview a new post, a draft, a scheduled post or unpublished changes to a live article. The title, slug and abstract can be empty. The snapshot includes the current body and selected tags and categories.
+Choose **Edit** to write, **Split** to see the rendered body beside the source, or **Preview** to read the body at full width. All three views share the title. In Split, the preview updates about 400 ms after you stop typing. If an update fails, choose **Retry** to refresh it without losing your edits.
 
-Preview has no save or publish step. Auto save continues independently for eligible drafts. Later edits and saves leave the open snapshot unchanged. Choose **Preview** again to see the latest edits. The URL alone cannot reopen or share the snapshot.
+Drag the divider or focus it and press the left or right arrow key. **Sync scrolling** links the panes by percentage in both directions. Turn it off to read a different section while writing. The browser remembers your view, divider position and sync preference. Split temporarily hides a pinned settings panel. Open settings as an overlay while writing, then leave Split to restore the pinned panel.
+
+Choose **Website preview** to open a snapshot of the editor in a new tab. You can preview a new post, a draft, a scheduled post or unpublished changes to a live article. The title, slug and abstract can be empty. The snapshot includes the current body and selected tags and categories.
+
+Preview has no save or publish step. Auto save continues independently for eligible drafts. Later edits and saves leave the open snapshot unchanged. Choose **Website preview** again to see the latest edits. The URL alone cannot reopen or share the snapshot.
 
 The preview uses the site theme and renders Markdown, HTML, images, tables, code highlighting and Mermaid diagrams. It omits active embeds, custom scripts, comments and view tracking. Navigation and forms are inactive, and some custom HTML styles may look different.
 

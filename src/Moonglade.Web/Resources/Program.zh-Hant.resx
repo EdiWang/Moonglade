@@ -2994,4 +2994,10 @@
   <data name="Not saved yet" xml:space="preserve"><value>尚未儲存</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>未確認儲存結果，請先檢查草稿清單再重試。</value></data>
   <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>這是開啟此分頁時的編輯內容快照。</value></data>
+  <data name="Editor view" xml:space="preserve"><value>編輯器檢視</value></data>
+  <data name="Split" xml:space="preserve"><value>分欄</value></data>
+  <data name="Website preview" xml:space="preserve"><value>網站預覽</value></data>
+  <data name="Editor width" xml:space="preserve"><value>編輯區寬度</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>同步捲動</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>無法更新預覽。</value></data>
 </root>

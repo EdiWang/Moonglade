@@ -2994,4 +2994,10 @@
   <data name="Not saved yet" xml:space="preserve"><value>未保存</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>保存結果を確認できません。再試行の前に下書き一覧を確認してください。</value></data>
   <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>このタブを開いた時点の編集内容を表示しています。</value></data>
+  <data name="Editor view" xml:space="preserve"><value>エディターの表示</value></data>
+  <data name="Split" xml:space="preserve"><value>分割</value></data>
+  <data name="Website preview" xml:space="preserve"><value>サイトでプレビュー</value></data>
+  <data name="Editor width" xml:space="preserve"><value>編集領域の幅</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>スクロール同期</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>プレビューを更新できませんでした。</value></data>
 </root>

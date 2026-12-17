@@ -9,14 +9,7 @@
         ? Configuration.GetValue<EditorChoice>("Editor").ToString().ToLower()
         : Model.ContentType;
 
-    var content = effectiveType == "markdown"
-        ? ContentProcessor.MarkdownToPostHtml(Model.Content)
-        : Model.Content;
-
-    if (snapshot.ImageSettings.EnableCDNRedirect)
-    {
-        content = content.ReplaceCDNEndpointToImgTags(snapshot.ImageSettings.CDNEndpoint);
-    }
+    var content = PostBodyRenderer.Render(Model.Content, effectiveType, snapshot.ImageSettings);
 }
 
 @if (ViewData["PostPreviewSnapshot"] is true)

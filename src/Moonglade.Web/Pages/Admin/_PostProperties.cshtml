@@ -3,7 +3,7 @@
        x-on:keydown.escape="if (!$event.isComposing) closeProperties()">
     <div class="properties-header d-flex align-items-center gap-2 border-bottom px-3">
         <h2 id="properties-heading" class="fs-6 mb-0 me-auto">@SharedLocalizer["Post settings"]</h2>
-        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="togglePin"
+        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="togglePin" x-show="viewMode !== 'split'"
                 data-pin="@SharedLocalizer["Pin panel"]" data-unpin="@SharedLocalizer["Unpin panel"]"
                 :title="propertiesPinned ? $el.dataset.unpin : $el.dataset.pin"
                 :aria-label="propertiesPinned ? $el.dataset.unpin : $el.dataset.pin"

@@ -144,6 +144,13 @@
     private PostPreviewInput Snapshot { get; set; }
     private string ScriptNonce { get; set; }
 
+    public IActionResult OnPostLive([FromForm] PostPreviewInput input)
+    {
+        if (input == null || !ModelState.IsValid) return BadRequest();
+        var images = ViewData.CaptureSettings(SettingsReader).ImageSettings;
+        return new JsonResult(PostBodyRenderer.Render(input.EditorContent ?? "", input.ContentType, images));
+    }
+
     public IActionResult OnPost([FromForm] PostPreviewInput input)
     {
         if (input == null || !ModelState.IsValid) return BadRequest();

@@ -2994,4 +2994,10 @@
   <data name="Not saved yet" xml:space="preserve"><value>Noch nicht gespeichert</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Speichern nicht bestätigt. Prüfen Sie vor einem erneuten Versuch die Entwürfe.</value></data>
   <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>Vorschau des Inhalts beim Öffnen dieses Tabs.</value></data>
+  <data name="Editor view" xml:space="preserve"><value>Editoransicht</value></data>
+  <data name="Split" xml:space="preserve"><value>Geteilt</value></data>
+  <data name="Website preview" xml:space="preserve"><value>Website-Vorschau</value></data>
+  <data name="Editor width" xml:space="preserve"><value>Editorbreite</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>Synchron scrollen</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>Vorschau konnte nicht aktualisiert werden.</value></data>
 </root>

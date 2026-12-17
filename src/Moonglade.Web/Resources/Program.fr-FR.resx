@@ -3043,4 +3043,10 @@
   <data name="Not saved yet" xml:space="preserve"><value>Pas encore enregistré</value></data>
   <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Enregistrement non confirmé. Vérifiez les brouillons avant de réessayer.</value></data>
   <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>Aperçu du contenu au moment de l’ouverture de cet onglet.</value></data>
+  <data name="Editor view" xml:space="preserve"><value>Affichage de l’éditeur</value></data>
+  <data name="Split" xml:space="preserve"><value>Scinder</value></data>
+  <data name="Website preview" xml:space="preserve"><value>Aperçu du site</value></data>
+  <data name="Editor width" xml:space="preserve"><value>Largeur de l’éditeur</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>Défilement synchronisé</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>Impossible d’actualiser l’aperçu.</value></data>
 </root>

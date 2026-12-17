@@ -141,6 +141,10 @@ export function createEditorMixin() {
             }
         },
 
+        focusEditor() {
+            activeEditor?.focus();
+        },
+
         syncEditorContent() {
             if (readSource) this.formData.editorContent = readSource();
         }

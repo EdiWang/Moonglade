@@ -27,7 +27,7 @@ public class CollaboratorAccessHttpTests
     [
         ("GET", "/admin/post"), ("GET", "/admin/post/draft"), ("GET", "/admin/post/scheduled"),
         ("GET", "/admin/post/edit"), ("GET", $"/admin/post/edit/{Id}"), ("GET", $"/admin/post/preview/{Id}"),
-        ("POST", "/admin/post/preview"),
+        ("POST", "/admin/post/preview"), ("POST", "/admin/post/preview?handler=Live"),
         ("GET", "/admin/post/recycle-bin"), ("GET", "/admin/page"), ("GET", "/admin/page/edit"),
         ("GET", $"/admin/page/edit/{Id}"), ("GET", $"/admin/page/preview/{Id}"),
         ("GET", "/admin/page/recycle-bin"), ("GET", "/admin/category"), ("GET", "/admin/tags"),
@@ -111,6 +111,33 @@ public class CollaboratorAccessHttpTests
         using var response = await client.GetAsync("/admin/post/scheduled", ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/admin/post/draft?filter=scheduled", response.Headers.Location?.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("markdown", "A **draft**", "<strong>draft</strong>")]
+    [InlineData("html", "<p>Changes</p>", "<p>Changes</p>")]
+    public async Task LivePreview_OnlyRendersCurrentBody(string format, string source, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, includeSettings: true,
+            enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        const string path = "/admin/post/preview?handler=Live";
+        using var content = new FormUrlEncodedContent([new("contentType", format), new("editorContent", source)]);
+        using var rendered = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.OK, rendered.StatusCode);
+        Assert.True(rendered.Headers.CacheControl?.NoStore);
+        Assert.Equal("application/json", rendered.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(expected, await rendered.Content.ReadFromJsonAsync<string>(ct));
+
+        using var invalid = await client.PostAsync(path, new FormUrlEncodedContent([new("contentType", "invalid")]), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        client.DefaultRequestHeaders.Remove("XSRF-TOKEN");
+        using var rejected = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Fact]
