@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using LiteBus.Outbox.Storage.EntityFrameworkCore;
+using LiteBus.Storage.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Moonglade.Data.PostgreSql.Configurations;
 using Npgsql.NameTranslation;
 
@@ -6,6 +8,11 @@ namespace Moonglade.Data.PostgreSql;
 
 public class PostgreSqlBlogDbContext : BlogDbContext
 {
+    private static readonly EntityFrameworkCoreOutboxStoreOptions OutboxOptions = new() { SchemaName = "public" };
+
+    public static void ConfigureOutboxStorage(EfCoreOutboxStorageModuleBuilder builder) =>
+        builder.UseDbContext<PostgreSqlBlogDbContext>().UseOptions(OutboxOptions);
+
     public PostgreSqlBlogDbContext()
     {
     }
@@ -41,5 +48,6 @@ public class PostgreSqlBlogDbContext : BlogDbContext
         Data.Configurations.BlogAccountConfiguration.ConfigureConstraints(modelBuilder, "false");
         ConfigureOwnerAvatarConstraint(modelBuilder);
         ConfigureOwnerOidcConstraint(modelBuilder);
+        modelBuilder.GetModelBuilderConfiguration(OutboxOptions, EfCoreStorageProvider.PostgreSql);
     }
 }

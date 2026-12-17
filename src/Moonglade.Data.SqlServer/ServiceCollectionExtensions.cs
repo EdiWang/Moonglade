@@ -8,12 +8,14 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddSqlServerStorage(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<BlogDbContext, SqlServerBlogDbContext>(options => options
+        services.AddDbContextFactory<SqlServerBlogDbContext>(options => options
                 .UseSqlServer(connectionString, builder =>
                 {
                     builder.EnableRetryOnFailure(3, TimeSpan.FromSeconds(30), null);
                 }).
                 EnableDetailedErrors());
+
+        services.AddScoped<BlogDbContext>(sp => sp.GetRequiredService<SqlServerBlogDbContext>());
 
         return services;
     }

@@ -1,10 +1,11 @@
+using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Moonglade.Data.Configurations;
 using Moonglade.Data.Entities;
 
 namespace Moonglade.Data;
 
-public class BlogDbContext : DbContext, IDataProtectionKeyContext
+public class BlogDbContext : DbContext, IDataProtectionKeyContext, IOutboxDbContext
 {
     public BlogDbContext()
     {
@@ -33,6 +34,7 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
     public virtual DbSet<WidgetEntity> Widget { get; set; }
     public virtual DbSet<ActivityLogEntity> ActivityLog { get; set; }
     public virtual DbSet<EmailOutboxMessageEntity> EmailOutboxMessage { get; set; }
+    public DbSet<OutboxMessageEntity> OutboxMessages => Set<OutboxMessageEntity>();
     public virtual DbSet<SiteVerificationFileEntity> SiteVerificationFile { get; set; }
     public DbSet<OwnerAvatarEntity> OwnerAvatar { get; set; }
     public virtual DbSet<BlogAccountEntity> BlogAccount { get; set; }

@@ -1,8 +1,13 @@
+using LiteBus.Outbox.Abstractions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Moonglade.Data;
+using Moonglade.Data.PostgreSql;
+using Moonglade.Data.SqlServer;
 using Moonglade.ImageStorage;
 using Moonglade.Setup;
 using Moonglade.Syndication;
@@ -14,14 +19,16 @@ namespace Moonglade.Web.Tests.Hosting;
 
 public class ConcreteServiceRegistrationTests
 {
-    [Fact]
-    public void WebServices_ResolveConcreteServicesWithTheirOriginalLifetimes()
+    [Theory]
+    [InlineData("PostgreSql", "Host=localhost;Database=registration-test")]
+    [InlineData("SqlServer", "Server=localhost;Database=registration-test;Integrated Security=true")]
+    public async Task WebServices_ResolveConcreteServicesWithTheirOriginalLifetimes(string databaseProvider, string connectionString)
     {
         var imageRoot = Path.Combine(Path.GetTempPath(), "moonglade-registration-tests", Guid.NewGuid().ToString("N"));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:DatabaseProvider"] = "PostgreSql",
-            ["ConnectionStrings:MoongladeDatabase"] = "Host=localhost;Database=registration-test",
+            ["ConnectionStrings:DatabaseProvider"] = databaseProvider,
+            ["ConnectionStrings:MoongladeDatabase"] = connectionString,
             ["ImageStorage:FileSystemPath"] = Path.Combine(imageRoot, "primary"),
             ["ImageStorage:OriginalFileSystemPath"] = Path.Combine(imageRoot, "original")
         }).Build();
@@ -35,13 +42,18 @@ public class ConcreteServiceRegistrationTests
         services.AddSingleton<IHostEnvironment>(environment.Object);
         services.AddSingleton(environment.Object);
         services.AddMoongladeWebServices(configuration, []);
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var context = new DefaultHttpContext();
         context.Request.Scheme = "https";
         context.Request.Host = new HostString("blog.example.com");
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
-        using var first = provider.CreateScope();
-        using var second = provider.CreateScope();
+        await using var first = provider.CreateAsyncScope();
+        await using var second = provider.CreateAsyncScope();
+
+        if (databaseProvider == "PostgreSql")
+            AssertStorage<PostgreSqlBlogDbContext>(first.ServiceProvider);
+        else
+            AssertStorage<SqlServerBlogDbContext>(first.ServiceProvider);
 
         foreach (var type in new[] { typeof(ImageUploadValidator), typeof(CommentSubmissionGuard), typeof(AvatarCacheInvalidator) })
         {
@@ -50,7 +62,7 @@ public class ConcreteServiceRegistrationTests
 
         foreach (var type in new[]
         {
-            typeof(StartUpInitializer), typeof(ConfigInitializer),
+            typeof(BlogDbContext), typeof(StartUpInitializer), typeof(ConfigInitializer),
             typeof(SyndicationDataSource), typeof(DatedGuidFileNameGenerator)
         })
         {
@@ -60,5 +72,17 @@ public class ConcreteServiceRegistrationTests
         }
 
         Assert.NotSame(first.ServiceProvider.GetRequiredService<SiteIconBuilder>(), first.ServiceProvider.GetRequiredService<SiteIconBuilder>());
+    }
+
+    private static void AssertStorage<TContext>(IServiceProvider services) where TContext : BlogDbContext
+    {
+        var request = services.GetRequiredService<BlogDbContext>();
+        Assert.Same(request, services.GetRequiredService<TContext>());
+        using var independent = services.GetRequiredService<IDbContextFactory<TContext>>().CreateDbContext();
+        Assert.NotSame(request, independent);
+        Assert.Same(request.Model, independent.Model);
+        Assert.NotNull(services.GetRequiredService<IOutboxStore>());
+        Assert.NotNull(services.GetRequiredService<IOutboxLeaseStore>());
+        Assert.NotNull(services.GetRequiredService<IOutboxStateWriter>());
     }
 }

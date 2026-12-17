@@ -4,6 +4,8 @@ using LiteBus.Commands.Abstractions;
 using LiteBus.Events;
 using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
+using LiteBus.Outbox;
+using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -38,7 +40,8 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration,
         List<CultureInfo> cultures)
     {
-        services.AddMoongladeLiteBus();
+        var configureOutboxStorage = services.AddMoongladeDatabase(configuration);
+        services.AddMoongladeLiteBus(configureOutboxStorage);
         services.AddSingleton<PostCacheInvalidator>();
         services.AddSingleton<PageCacheInvalidator>();
         services.AddSingleton<WidgetCacheInvalidator>();
@@ -61,7 +64,6 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeCommentRateLimiting(configuration);
         services.AddMoongladeCommentSubmissionGuard(configuration);
         services.AddMoongladeCoreServices(configuration);
-        services.AddMoongladeDatabase(configuration);
         services.AddMoongladeInitializers();
         services.AddSingleton<ImageUploadValidator>();
 
@@ -108,7 +110,9 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddMoongladeLiteBus(this IServiceCollection services)
+    private static IServiceCollection AddMoongladeLiteBus(
+        this IServiceCollection services,
+        Action<EfCoreOutboxStorageModuleBuilder> configureOutboxStorage)
     {
         var assemblies = new[]
         {
@@ -127,6 +131,7 @@ public static class ServiceCollectionExtensions
         services.AddLiteBus(liteBus =>
         {
             liteBus.AddMessaging(_ => { });
+            liteBus.AddOutbox(outbox => outbox.UseEntityFrameworkCoreStorage(configureOutboxStorage));
 
             foreach (var assembly in assemblies)
             {
@@ -334,7 +339,8 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddMoongladeDatabase(this IServiceCollection services, IConfiguration configuration)
+    private static Action<EfCoreOutboxStorageModuleBuilder> AddMoongladeDatabase(
+        this IServiceCollection services, IConfiguration configuration)
     {
         var connStr = configuration.GetConnectionString("MoongladeDatabase");
         var dbType = configuration.GetConnectionString("DatabaseProvider")
@@ -343,17 +349,16 @@ public static class ServiceCollectionExtensions
         if (string.Equals(dbType, "postgresql", StringComparison.OrdinalIgnoreCase))
         {
             services.AddPostgreSqlStorage(connStr!);
-        }
-        else if (string.Equals(dbType, "sqlserver", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddSqlServerStorage(connStr!);
-        }
-        else
-        {
-            throw new NotSupportedException($"Unknown database type '{dbType}', please check connection string.");
+            return PostgreSqlBlogDbContext.ConfigureOutboxStorage;
         }
 
-        return services;
+        if (string.Equals(dbType, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSqlServerStorage(connStr!);
+            return SqlServerBlogDbContext.ConfigureOutboxStorage;
+        }
+
+        throw new NotSupportedException($"Unknown database type '{dbType}', please check connection string.");
     }
 
     private static IServiceCollection AddMoongladeInitializers(this IServiceCollection services)

@@ -104,3 +104,13 @@ This data-only upgrade converts scheduled posts to drafts. Active schedules reta
 Check publication dates, live URLs and deletion metadata. Published posts reserve their UTC day and slug even in the Recycle Bin. For duplicate addresses or stored routes, the live post wins; among recycled copies the lowest canonical GUID wins. Only conflicting recycled copies receive a new slug (up to 119 original characters plus a hyphen and eight hexadecimal characters) and matching `yyyy/M/d/slug` route. Review changed addresses before restarting. Rerun to verify converted rows and later schedule edits remain intact.
 
 A conflicting recycled route without a usable date and slug aborts the transaction. On PostgreSQL, roll back or close the failed session before retrying. The previous application cannot interpret draft schedules correctly. To roll back, stop all hosts and restore the backup and matching application together.
+
+## LiteBus Outbox Storage (19)
+
+After script 18, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 19](PostgreSql/19.litebus-outbox.sql) or [SQL Server script 19](SqlServer/19.litebus-outbox.sql) before starting the storage release. Fresh installations create the table through EF Core.
+
+Verify that `public.litebus_outbox_messages` or `dbo.LitebusOutboxMessages` has 25 columns, a primary key on `message_id` and four secondary indexes. The SQL Server table uses PascalCase. Its columns retain the names used directly by LiteBus lease SQL. Rerunning the script creates missing indexes and preserves existing messages. Stop and inspect any unexpected pre-existing table or index definition. The scripts do not convert an incompatible table. Close a failed PostgreSQL session or roll back before retrying.
+
+SQL Server may warn that the LiteBus 8.1.0 unique index on `tenant_id` and `idempotency_key` has a theoretical maximum of 1,800 bytes. Keep the official mapping. The filtered index excludes messages with a null idempotency key, including Moonglade email. Future producers supplying a key must keep the combined indexed value within 1,700 bytes. Message content does not contribute to this limit.
+
+The existing email queue stays active. Script 19 does not move or delete mail. The preceding application can run with the additional table. For rollback before the delivery switch, stop the hosts and restart the preceding version with the table intact.

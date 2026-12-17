@@ -93,6 +93,7 @@ public class StartUpInitializer(
             && !await context.Widget.AnyAsync(ct)
             && !await context.ActivityLog.AnyAsync(ct)
             && !await context.EmailOutboxMessage.AnyAsync(ct)
+            && !await context.OutboxMessages.AnyAsync(ct)
             && !await context.SiteVerificationFile.AnyAsync(ct);
     }
 

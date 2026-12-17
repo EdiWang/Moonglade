@@ -42,7 +42,13 @@ public class ProviderNamingModelTests
         Assert.Equal(provider == "PostgreSql" ? "owner_avatar" : "OwnerAvatar", avatar.GetTableName());
         Assert.Equal(provider == "PostgreSql" ? "image_base64" : "ImageBase64",
             avatar.FindProperty(nameof(OwnerAvatarEntity.ImageBase64))!.GetColumnName());
-        Assert.Equal(23, db.Model.GetEntityTypes().Count());
+        var outbox = db.OutboxMessages.EntityType;
+        Assert.Equal(provider == "PostgreSql" ? "litebus_outbox_messages" : "LitebusOutboxMessages", outbox.GetTableName());
+        Assert.Equal(provider == "PostgreSql" ? "public" : "dbo", outbox.GetSchema());
+        Assert.Equal("message_id", Assert.Single(outbox.FindPrimaryKey()!.Properties).GetColumnName());
+        Assert.Equal(provider == "PostgreSql" ? "jsonb" : "nvarchar(max)",
+            outbox.FindProperty("TraceContext")!.GetColumnType());
+        Assert.Equal(24, db.Model.GetEntityTypes().Count());
         if (provider == "PostgreSql")
         {
             foreach (var entity in db.Model.GetEntityTypes())

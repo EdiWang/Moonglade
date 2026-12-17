@@ -4,15 +4,15 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 ## Current state
 
-- **Next action** — Obtain owner acceptance of B1.1 before committing locally. B2 requires separate authorization.
-- **Active work and blockers** — B1 is committed. B1.1 verification is complete. No open design decisions.
-- **Runtime** — The existing email queue and worker remain active. No LiteBus Outbox processor is registered.
+- **Next action** — Apply script 19 to the confirmed development database and implement B3. B4 requires separate authorization.
+- **Active work and blockers** — B2 accepted. B3 authorized.
+- **Runtime** — The LiteBus EF Core store is registered without a processor. The existing email queue and worker remain active.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
 | --- | --- | --- | --- | --- | --- |
 | B1 · Integration feasibility | Owner start | Complete | Web build clean, Email 111/111, Web 1003/1003, Setup 85/85 | Commit present | `9fa74bff8` |
-| B1.1 · Native event dispatch and comment isolation | B1 | Complete | LiteBus 8.1.0, Web build clean, solution 2469/2469, isolated dispatch passed | Pending | — |
-| B2 · Database storage | B1.1 | Pending | Unrun | Pending | — |
+| B1.1 · Native event dispatch and comment isolation | B1 | Complete | LiteBus 8.1.0, Web build clean, solution 2469/2469, isolated dispatch passed | Accepted | `33defe6cd` |
+| B2 · Database storage | B1.1 | Complete | Web build clean, solution 2471/2471, both providers tested | Accepted | — |
 | B3 · Typed email events and handlers | B2 | Pending | Unrun | Pending | — |
 | B4 · Switch delivery | B3 | Pending | Unrun | Pending | — |
 | B5 · Remove legacy infrastructure | B4 | Pending | Unrun | Pending | — |
@@ -39,7 +39,7 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 - **Dispatch.** Use [LiteBus.Outbox.Dispatch.InProcess](https://litebus.io/docs/catalog/dispatch/outbox-in-process) 8.1.0 with `UseInProcessDispatch()` and the default required-handler check. Register stable contract names and versions for four typed email request events. Use one `IEventHandler<T>` per type. Keep request-side events distinct from durable events so delivery cannot enqueue itself. No custom Outbox dispatcher, generic queue wrapper, string routing or nested JSON.
 - **Recipients and sender.** Persist one typed event per recipient with the prepared content and sender display name captured at enqueue. Each address has independent attempts and results. A blank display name blocks new mail including test sends. Renaming or clearing it leaves queued messages deliverable with their saved name. Never persist the settings snapshot or SMTP credentials.
-- **Storage.** Reuse the BlogDbContext model. Implement `IOutboxDbContext`, configure the LiteBus entity after provider conventions, and use the same schema and table names for mapping and leasing. Register a factory for each concrete provider context and preserve one scoped BlogDbContext per request. The store creates an independent instance per operation. Use the existing fresh-install path.
+- **Storage.** Reuse the BlogDbContext model. Implement `IOutboxDbContext`, configure the LiteBus entity after provider conventions, and use the same schema and table names for mapping and leasing. Register a factory for each concrete provider context and preserve one scoped BlogDbContext per request. The store creates an independent instance per operation. Use the existing fresh-install path. SQL Server uses `dbo.LitebusOutboxMessages` and PostgreSQL uses `public.litebus_outbox_messages`. Preserve the column names required by native LiteBus lease SQL.
 - **Processing.** Configure host `PollInterval=00:00:30`, `Retry.MaxAttempts=3` and `Retry.InitialDelay=00:01:00`. Keep native defaults for batch size, lease, heartbeat, concurrency, adaptive polling, exponential backoff, jitter and maximum delay. Classify permanent SMTP errors through the exception wrapped by LiteBus. Retry timing varies around the configured delays.
 - **Cleanup.** Call `EnableCleanup` and bind `OutboxCleanupHostOptions`. Set `Retention=30.00:00:00` explicitly because the library default is null. The default `Interval` is one hour. Only Published rows older than the cutoff qualify, using PublishedAt with CreatedAt as fallback. DeadLetteredAt does not trigger cleanup. Document the final configuration section paths in B4.
 
@@ -70,12 +70,13 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 ### B2 · Database storage
 
-- [ ] Implement the approved EF Core model, factory and provider registrations. Check raw lease SQL against actual schema names, tables, indexes, column types and UTC handling. Verify fresh creation and seeding. Leave the legacy table and worker operational. Keep the new consumer inactive.
-- [ ] Follow [database upgrade rules](../database/README.md). Add paired manual, idempotent creation scripts using the next available matching number. Update the upgrade order. Administrators apply scripts before startup.
-- [ ] On disposable PostgreSQL and SQL Server databases, verify clean installation, upgrade, a second script run preserving newly inserted messages, enqueue, exclusive concurrent claims, completion and expired lease recovery. Check unrelated data. Keep migration fixtures outside the repository and remove them afterward.
+- [x] Both provider factories share the request context within a scope and create independent instances for the LiteBus store. The startup empty-database check includes both queues. Web build passed. All 2471 tests passed, including Setup and Web registration tests. The existing DashboardTests.cs CS8602 warning remains.
+- [x] [Script 19](../database/README.md#litebus-outbox-storage-19) verified on disposable PostgreSQL 18.7 and SQL Server 2022 databases. The final SQL Server naming check used a restored seeded fixture with the new table removed. Fresh StartUpInitializer runs seeded one post and eleven settings on each provider. Upgraded and fresh columns and indexes matched. Reruns preserved the blog, settings and new messages. Missing indexes were recreated and invalid tables rejected.
+- [x] On both fresh and upgraded databases, exactly one of two competing claims succeeded. A further claim failed before expiry. After expiry a second owner reclaimed the message and persisted Published with UTC timestamps and two attempts. No email worker, SMTP server or browser was needed for these storage checks.
 
 ### B3 · Typed email events and handlers
 
+- [ ] Keep the official SQL Server index mapping. Test all four email contracts through typed enqueue. Assert no tenant or idempotency key is supplied and that the stored tenant is empty and the idempotency key null. Include a long body. B2 verified a synthetic 5,000-character body on both providers without adding data to either key.
 - [ ] Define typed requests and handlers for test mail, new comments, replies and Webmentions. Register explicit contracts in the isolated test host. Reuse validation, template generation and SMTP classification. Keep the production path active until B4.
 - [ ] Use LiteBus.Testing.DurableMessaging and LiteBus.Testing.Hosting only in test projects. For deterministic tests call DisableLiteBusBackgroundServices after registration, inspect typed events with ReadStagedAsync and ReadDeadLettersAsync, and deliver one pass with DeliverOneHopAsync. Advance an injected TimeProvider around the stored VisibleAfter to account for jitter. Keep normal hosted processing and the database clock in production and in separate end-to-end tests.
 - [ ] Exercise the real in-process adapter with all four contracts. Verify one result per recipient, saved sender names across retries, invalid payloads without SMTP calls, wrapped permanent and transient failures, unknown errors, cancellation and retry exhaustion. Ensure a failing recipient cannot cause redelivery to a successful one.
