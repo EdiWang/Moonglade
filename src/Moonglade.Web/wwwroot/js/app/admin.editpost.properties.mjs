@@ -38,6 +38,7 @@ export function createPropertiesMixin() {
                     event.preventDefault();
                     return;
                 }
+                if (this.focusMode) this.toggleFocus();
                 this.propertiesOpen = true;
                 this.$refs.properties.hidden = false;
                 field.closest('details').open = true;

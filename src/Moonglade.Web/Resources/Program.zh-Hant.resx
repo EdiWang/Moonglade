@@ -3023,4 +3023,16 @@
   <data name="Unsupported image" xml:space="preserve"><value>不支援此圖片格式</value></data>
   <data name="Upload failed" xml:space="preserve"><value>上載失敗</value></data>
   <data name="Dismiss" xml:space="preserve"><value>略過</value></data>
+  <data name="Outline" xml:space="preserve"><value>大綱</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>專注模式</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>退出專注模式</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>寫作偏好</value></data>
+  <data name="Writing width" xml:space="preserve"><value>編輯區寬度</value></data>
+  <data name="Automatic" xml:space="preserve"><value>自動</value></data>
+  <data name="Line height" xml:space="preserve"><value>行高</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>顯示行號</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>自動換行</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>還原預設值</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>為內文加入標題後，大綱會顯示在這裏。</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>標題層級有跳級</value></data>
 </root>

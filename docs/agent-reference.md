@@ -132,7 +132,9 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
-- The Markdown post editor opts into `markdownTools` in `Moonglade.Editor.StaticAssets` 1.1.0. Keep CodeMirror commands, selection handling and upload retry in that package. Web provides localized labels, languages, progress through `POST /image` and published links via `GET /api/post/quick-open?publishedOnly=true`. Filter before the result limit and use the UTC publication date for links.
+- Editor 1.2.0 exposes heading positions and navigation for both engines. Keep positions transient. `admin.editpost.writing.mjs` owns hierarchy, fold state and browser preferences. Use rendered headings in preview-only mode. Temporary focus changes must preserve the saved view and pin preferences.
+
+- The Markdown post editor opts into `markdownTools` in `Moonglade.Editor.StaticAssets`. Keep CodeMirror commands, selection handling and upload retry in that package. Web provides localized labels, languages, progress through `POST /image` and published links via `GET /api/post/quick-open?publishedOnly=true`. Filter before the result limit and use the UTC publication date for links.
 - For local testing, pack the sibling editor and pass its package directory to restore on the command line only. Keep the normal PackageReference. Before release, restore the published version from NuGet.org with a clean package cache so the same-version local package cannot mask a missing release.
 
 - Send the last read or acknowledged `LastModifiedUtc` with every editor update. The handler compares versions at microsecond precision and EF checks concurrency during the write. A conflict pauses saving. Keep the current input available and require explicit confirmation to discard it.

@@ -3023,4 +3023,16 @@
   <data name="Unsupported image" xml:space="preserve"><value>Nicht unterstütztes Bildformat</value></data>
   <data name="Upload failed" xml:space="preserve"><value>Upload fehlgeschlagen</value></data>
   <data name="Dismiss" xml:space="preserve"><value>Schließen</value></data>
+  <data name="Outline" xml:space="preserve"><value>Gliederung</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>Fokusmodus</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>Fokusmodus beenden</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>Schreibeinstellungen</value></data>
+  <data name="Writing width" xml:space="preserve"><value>Textbreite</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="Line height" xml:space="preserve"><value>Zeilenhöhe</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>Zeilennummern</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>Zeilenumbruch</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>Zurücksetzen</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>Fügen Sie Überschriften hinzu, um die Gliederung zu sehen.</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>Überschriftenebene übersprungen</value></data>
 </root>

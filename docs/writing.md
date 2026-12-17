@@ -10,6 +10,14 @@ Publishing, scheduling and updating a published or scheduled post require a titl
 
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
 
+## Outline and focus mode
+
+Choose **Outline** to navigate Markdown or rich HTML headings. The outline ignores code samples. The arrows fold branches in the outline only. A warning marks a skipped level, treating the post title as H1. Select a heading to move to that section. In Preview the outline follows the rendered body. In Split it opens temporarily over the editor and closes after a jump.
+
+**Focus mode** centers the writing surface and hides both panels and formatting toolbars. Save, update confirmations, conflict controls and save status remain available. Press Esc or choose **Exit focus mode** to restore the previous view and panels. Close any open dialog or search panel first.
+
+**Writing preferences** controls the text width, font size and line height. Markdown also supports line numbers and wrapping. Automatic width uses the available space in the normal view and up to 960 pixels in focus mode. Split uses the divider for width. The browser remembers these preferences and the normal outline switch locally. They do not change the published article.
+
 ## Markdown tools
 
 Use **H** for headings 1 through 6. The list and quote buttons act on whole lines. Select text and press Ctrl+B, Ctrl+I or Ctrl+K for bold, italic or a link. On macOS use Command instead of Ctrl. The toolbar also inserts strikethrough, inline code, fenced blocks with a language, a table, a divider and a Mermaid diagram.

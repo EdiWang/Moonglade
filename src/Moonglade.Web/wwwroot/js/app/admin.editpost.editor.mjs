@@ -11,8 +11,8 @@ export async function searchPublishedLinks(query, signal) {
     });
 }
 
-const richHtmlEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.rich-html.js';
-const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js?v=1.1.0';
+const richHtmlEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.rich-html.js?v=1.2.0';
+const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js?v=1.2.0';
 const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 const csrfFieldName = 'CSRF-TOKEN-MOONGLADE-FORM';
 
@@ -160,6 +160,22 @@ export function createEditorMixin() {
             } finally {
                 this.switchingFormat = false;
             }
+        },
+
+        editorHeadings() {
+            return activeEditor.getHeadings();
+        },
+
+        readingPosition(caret) {
+            return activeEditor.getReadingPosition(caret);
+        },
+
+        jumpEditor(position) {
+            return activeEditor.goToHeading(position);
+        },
+
+        applyWrapping() {
+            activeEditor?.setLineWrapping?.(this.writing.wrap);
         },
 
         focusEditor() {

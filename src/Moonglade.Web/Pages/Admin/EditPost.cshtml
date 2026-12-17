@@ -23,7 +23,7 @@
 }
 
 @section editorToolbar {
-    <header class="editor-toolbar d-flex align-items-center gap-3 px-3 bg-body border-bottom">
+    <header :class="{ focusing: focusMode }" x-on:keydown.escape.window.capture="exitFocus($event)" class="editor-toolbar d-flex align-items-center gap-3 px-3 bg-body border-bottom">
         <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="history.back()">
             <i class="bi-arrow-left me-1" aria-hidden="true"></i>@SharedLocalizer["Back"]
         </button>
@@ -35,7 +35,59 @@
                 <i class="bi-check-circle me-1"></i>@SharedLocalizer["Published"]
             </span>
         </div>
-        <div x-show="editorReady" x-cloak class="editor-view btn-group btn-group-sm ms-auto" role="group" aria-label="@SharedLocalizer["Editor view"]">
+        <div class="writing-tools d-flex gap-2 align-items-center" x-cloak x-show.important="editorReady">
+            <button type="button" class="btn btn-sm btn-outline-secondary" x-show="!focusMode"
+                    id="outline-toggle" aria-controls="post-outline" :aria-expanded="outlineVisible()"
+                    :class="{ active: outlineVisible() }" x-on:click="toggleOutline" title="@SharedLocalizer["Outline"]">
+                <i class="bi-list-nested me-1"></i>@SharedLocalizer["Outline"]
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="focus-toggle"
+                    :aria-pressed="focusMode" x-on:click="toggleFocus" title="@SharedLocalizer["Focus mode"]">
+                <i :class="focusMode ? 'bi-fullscreen-exit' : 'bi-fullscreen'"></i>
+                <span x-show="!focusMode" class="visually-hidden">@SharedLocalizer["Focus mode"]</span>
+                <span x-show="focusMode" class="ms-1">@SharedLocalizer["Exit focus mode"] · Esc</span>
+            </button>
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="writing-options"
+                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                        aria-label="@SharedLocalizer["Writing preferences"]" title="@SharedLocalizer["Writing preferences"]">
+                    <i class="bi-fonts"></i>
+                </button>
+                <div class="dropdown-menu writing-menu shadow-sm p-3" aria-labelledby="writing-options">
+                    <h2 class="fs-6 mb-3">@SharedLocalizer["Writing preferences"]</h2>
+                    <label>@SharedLocalizer["Writing width"]
+                        <select class="form-select form-select-sm" x-model.number="writing.width">
+                            <option value="0">@SharedLocalizer["Automatic"]</option>
+                            <option value="760">760 px</option>
+                            <option value="960">960 px</option>
+                            <option value="1160">1160 px</option>
+                        </select>
+                    </label>
+                    <label>@SharedLocalizer["Font size"]
+                        <select class="form-select form-select-sm" x-model.number="writing.size">
+                            @foreach (var size in new[] { 13, 15, 17, 19, 21 })
+                            {
+                                <option value="@size">@size px</option>
+                            }
+                        </select>
+                    </label>
+                    <label>@SharedLocalizer["Line height"]
+                        <select class="form-select form-select-sm" x-model.number="writing.spacing">
+                            @foreach (var spacing in new[] { "1.35", "1.55", "1.8", "2" })
+                            {
+                                <option value="@spacing">@spacing</option>
+                            }
+                        </select>
+                    </label>
+                    <div x-show="formData.contentType === 'markdown'" class="border-top pt-2">
+                        <label>@SharedLocalizer["Line numbers"]<input type="checkbox" class="form-check-input" x-model="writing.numbers" /></label>
+                        <label>@SharedLocalizer["Wrap lines"]<input type="checkbox" class="form-check-input" x-model="writing.wrap" /></label>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-link p-0" x-on:click="resetWriting">@SharedLocalizer["Reset preferences"]</button>
+                </div>
+            </div>
+        </div>
+        <div x-show="editorReady && !focusMode" x-cloak class="editor-view btn-group btn-group-sm ms-auto" role="group" aria-label="@SharedLocalizer["Editor view"]">
             <button type="button" class="btn btn-outline-secondary" :class="{ active: viewMode === 'edit' }"
                     :aria-pressed="viewMode === 'edit'" x-on:mousedown.prevent x-on:click="setView('edit')">
                 <i class="bi-pencil me-1" aria-hidden="true"></i>@SharedLocalizer["Edit"]
@@ -199,11 +251,40 @@
     <span>@SharedLocalizer["Loading post data..."]</span>
 </div>
 
-<div x-show="!isLoading" x-cloak class="post-editor-container bg-body">
+<div x-show="!isLoading" x-cloak class="post-editor-container bg-body"
+     :class="{ focusing: focusMode, 'no-numbers': !writing.numbers }"
+     :style="{ '--writing-width': writing.width ? writing.width + 'px' : (focusMode ? '960px' : '100%'), '--writing-size': writing.size + 'px', '--writing-spacing': writing.spacing }">
     <form id="post-edit-form" x-on:submit.prevent="handleSubmit"
           x-on:compositionstart="composingBody = true" x-on:compositionend="composingBody = false"
-          class="post-editor-row" :class="{ 'is-pinned': propertiesPinned && propertiesOpen && viewMode !== 'split' }">
-        <div class="post-editor-main" x-on:pointerdown="if (propertiesOpen && (!propertiesPinned || viewMode === 'split')) closeProperties(false)">
+          class="post-editor-row" :class="{ 'is-pinned': propertiesPinned && propertiesOpen && viewMode !== 'split',
+              'has-outline': outlineVisible() && viewMode !== 'split', 'overlay-outline': viewMode === 'split' }">
+        <nav id="post-outline" x-ref="outline" x-cloak x-show="outlineVisible()" aria-label="@SharedLocalizer["Outline"]"
+             class="post-outline bg-body border-end" x-on:keydown.escape.stop="toggleOutline">
+            <div class="outline-header d-flex align-items-center px-3 border-bottom">
+                <h2 class="fs-6 mb-0 me-auto">@SharedLocalizer["Outline"]</h2>
+                <button class="btn-close btn-sm" type="button" aria-label="@SharedLocalizer["Close"]" x-on:click="toggleOutline"></button>
+            </div>
+            <div class="outline-list p-2">
+                <p x-show="!headings.length" class="small text-body-secondary p-2">@SharedLocalizer["Add headings to see the outline."]</p>
+                <template x-for="item in rows" :key="item.index">
+                    <div class="outline-row" :class="{ current: activeHeading === item.index }" x-show="item.hiddenBy === null"
+                         :style="{ paddingInlineStart: (item.depth * 12) + 'px' }">
+                        <button type="button" class="branch" :style="{ visibility: item.branch ? 'visible' : 'hidden' }"
+                                :aria-expanded="!item.closed" :aria-label="item.text || 'H' + item.level" x-on:click="toggleBranch(item.index)">
+                            <i :class="item.closed ? 'bi-chevron-right' : 'bi-chevron-down'"></i>
+                        </button>
+                        <button type="button" class="outline-link" x-on:click="jumpSection(item)" :title="item.text"
+                                :aria-current="activeHeading === item.index ? 'location' : null">
+                            <span class="outline-level" x-text="'H' + item.level"></span>
+                            <span class="text-truncate" x-text="item.text || '…'"></span>
+                            <i class="bi-exclamation-triangle text-warning-emphasis ms-auto" x-show="item.skipped"
+                               title="@SharedLocalizer["Skipped heading level"]" role="img" aria-label="@SharedLocalizer["Skipped heading level"]"></i>
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </nav>
+        <div class="post-editor-main" x-on:pointerdown="splitOutline = false; if (propertiesOpen && (!propertiesPinned || viewMode === 'split')) closeProperties(false)">
             <input type="text"
                    x-model="formData.title"
                    class="editor-title"

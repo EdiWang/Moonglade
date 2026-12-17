@@ -3023,4 +3023,16 @@
   <data name="Unsupported image" xml:space="preserve"><value>不支持此图片格式</value></data>
   <data name="Upload failed" xml:space="preserve"><value>上传失败</value></data>
   <data name="Dismiss" xml:space="preserve"><value>忽略</value></data>
+  <data name="Outline" xml:space="preserve"><value>大纲</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>专注模式</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>退出专注模式</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>写作偏好</value></data>
+  <data name="Writing width" xml:space="preserve"><value>编辑区宽度</value></data>
+  <data name="Automatic" xml:space="preserve"><value>自动</value></data>
+  <data name="Line height" xml:space="preserve"><value>行高</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>显示行号</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>自动换行</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>恢复默认设置</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>为正文添加标题后，大纲会显示在这里。</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>标题层级有跳级</value></data>
 </root>

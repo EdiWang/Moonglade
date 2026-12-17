@@ -1,4 +1,4 @@
-import { createPropertiesMixin } from './admin.editpost.properties.mjs';
+import { createPropertiesMixin } from './admin.editpost.properties.mjs?v=2';
 import { estimateWordCount } from './admin.editpost.stats.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
@@ -7,11 +7,12 @@ import { keepAlive } from './admin.editor.module.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
-import { createEditorMixin } from './admin.editpost.editor.mjs?v=5';
+import { createEditorMixin } from './admin.editpost.editor.mjs?v=6';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
 import { createFormMixin } from './admin.editpost.form.mjs?v=6';
-import { createLivePreview } from './admin.editpost.live.mjs';
+import { createWritingMixin } from './admin.editpost.writing.mjs';
+import { createLivePreview } from './admin.editpost.live.mjs?v=2';
 import { createSavingMixin } from './admin.editpost.saving.mjs?v=6';
 
 Alpine.data('postEditor', () => ({
@@ -23,6 +24,7 @@ Alpine.data('postEditor', () => ({
     languages: [],
     ...createSavingMixin(),
     ...createLivePreview(),
+    ...createWritingMixin(),
     lastSavedSnapshot: '',
 
     formData: {
@@ -94,6 +96,7 @@ Alpine.data('postEditor', () => ({
             this.setupAutoSave();
             this.setupWordCount();
             this.setupProperties();
+            this.setupWriting();
             this.setupLivePreview();
             keepAlive();
         });

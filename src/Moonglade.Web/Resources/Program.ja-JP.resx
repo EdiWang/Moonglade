@@ -3023,4 +3023,16 @@
   <data name="Unsupported image" xml:space="preserve"><value>未対応の画像形式です</value></data>
   <data name="Upload failed" xml:space="preserve"><value>アップロードに失敗しました</value></data>
   <data name="Dismiss" xml:space="preserve"><value>閉じる</value></data>
+  <data name="Outline" xml:space="preserve"><value>アウトライン</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>集中モード</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>集中モードを終了</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>執筆設定</value></data>
+  <data name="Writing width" xml:space="preserve"><value>編集幅</value></data>
+  <data name="Automatic" xml:space="preserve"><value>自動</value></data>
+  <data name="Line height" xml:space="preserve"><value>行の高さ</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>行番号</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>行の折り返し</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>初期設定に戻す</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>見出しを追加するとアウトラインが表示されます。</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>見出しレベルが飛んでいます</value></data>
 </root>

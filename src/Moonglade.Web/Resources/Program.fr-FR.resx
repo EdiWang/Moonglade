@@ -3072,4 +3072,16 @@
   <data name="Unsupported image" xml:space="preserve"><value>Format d’image non pris en charge</value></data>
   <data name="Upload failed" xml:space="preserve"><value>Échec du téléversement</value></data>
   <data name="Dismiss" xml:space="preserve"><value>Fermer</value></data>
+  <data name="Outline" xml:space="preserve"><value>Plan</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>Mode concentration</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>Quitter le mode concentration</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>Préférences de rédaction</value></data>
+  <data name="Writing width" xml:space="preserve"><value>Largeur du texte</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Automatique</value></data>
+  <data name="Line height" xml:space="preserve"><value>Interligne</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>Numéros de ligne</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>Retour à la ligne</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>Réinitialiser</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>Ajoutez des titres pour afficher le plan.</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>Niveau de titre ignoré</value></data>
 </root>

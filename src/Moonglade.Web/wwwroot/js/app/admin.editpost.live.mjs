@@ -133,20 +133,20 @@ export function createLivePreview() {
             this.rememberView();
         },
 
-        setView(mode) {
+        setView(mode, temporary = false) {
             if (this.viewMode === mode) return;
             this.syncEditorContent();
             if (mode === 'preview') resumeWriting = this.$refs.sourcePane.contains(document.activeElement);
             if (this.viewMode !== 'preview') writer = scrollRatio(this.sourceScroll());
             if (reader && this.viewMode !== 'edit') lastRatio = scrollRatio(reader);
-            if (mode === 'split') {
+            if (!temporary && mode === 'split') {
                 restorePanel = this.propertiesOpen && this.propertiesPinned;
                 this.propertiesOpen = false;
-            } else if (this.viewMode === 'split') {
+            } else if (!temporary && this.viewMode === 'split') {
                 this.propertiesOpen = restorePanel || this.propertiesOpen;
             }
             this.viewMode = mode;
-            this.rememberView();
+            if (!temporary) this.rememberView();
             if (mode === 'edit') {
                 queue.cancel();
                 this.previewBusy = false;
@@ -187,6 +187,7 @@ export function createLivePreview() {
             const article = doc.querySelector('.post-content');
             doc.documentElement.dataset.bsTheme = document.documentElement.dataset.bsTheme || 'light';
             article.replaceChildren(articleContent(html));
+            if (this.viewMode === 'preview') this.refreshOutline();
             resizeImages('img', article);
             renderCodeHighlighter(article);
             renderLaTeX('pre.language-latex code', article);
