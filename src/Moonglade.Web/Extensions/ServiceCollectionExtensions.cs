@@ -5,6 +5,8 @@ using LiteBus.Events;
 using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
 using LiteBus.Outbox;
+using LiteBus.Outbox.Abstractions;
+using LiteBus.Outbox.Dispatch.InProcess;
 using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -17,6 +19,7 @@ using Moonglade.Data.Exporting;
 using Moonglade.Data.PostgreSql;
 using Moonglade.Data.SqlServer;
 using Moonglade.Email;
+using Moonglade.Email.Core;
 using Moonglade.Features.Post;
 using Moonglade.IndexNow.Client;
 using Moonglade.Moderation;
@@ -41,7 +44,8 @@ public static class ServiceCollectionExtensions
         List<CultureInfo> cultures)
     {
         var configureOutboxStorage = services.AddMoongladeDatabase(configuration);
-        services.AddMoongladeLiteBus(configureOutboxStorage);
+        var email = services.AddMoongladeEmail(configuration);
+        services.AddMoongladeLiteBus(configureOutboxStorage, configuration.GetSection("LiteBus:Outbox"), email);
         services.AddSingleton<PostCacheInvalidator>();
         services.AddSingleton<PageCacheInvalidator>();
         services.AddSingleton<WidgetCacheInvalidator>();
@@ -112,7 +116,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddMoongladeLiteBus(
         this IServiceCollection services,
-        Action<EfCoreOutboxStorageModuleBuilder> configureOutboxStorage)
+        Action<EfCoreOutboxStorageModuleBuilder> configureOutboxStorage,
+        IConfigurationSection outboxSettings,
+        EmailCapabilityStatus email)
     {
         var assemblies = new[]
         {
@@ -131,7 +137,34 @@ public static class ServiceCollectionExtensions
         services.AddLiteBus(liteBus =>
         {
             liteBus.AddMessaging(_ => { });
-            liteBus.AddOutbox(outbox => outbox.UseEntityFrameworkCoreStorage(configureOutboxStorage));
+            liteBus.AddOutbox(outbox =>
+            {
+                outbox.UseEntityFrameworkCoreStorage(configureOutboxStorage);
+                outbox.RegisterEmailContracts();
+                outbox.EnableCleanup(cleanup =>
+                {
+                    cleanup.Retention = TimeSpan.FromDays(30);
+                    outboxSettings.GetSection("Cleanup").Bind(cleanup);
+                });
+
+                if (!email.IsAvailable) return;
+
+                outbox.UseInProcessDispatch();
+                var processor = new OutboxProcessorOptions
+                {
+                    Retry = new() { MaxAttempts = 3, InitialDelay = TimeSpan.FromMinutes(1) }
+                };
+                outboxSettings.GetSection("Processor").Bind(processor);
+                outbox.UseProcessorOptions(processor with
+                {
+                    Retry = processor.Retry with { IsPermanentFailure = EmailDeliveryFailureClassifier.IsPermanentFailure }
+                });
+                outbox.EnableOutboxProcessor(host =>
+                {
+                    host.PollInterval = TimeSpan.FromSeconds(30);
+                    outboxSettings.GetSection("Host").Bind(host);
+                });
+            });
 
             foreach (var assembly in assemblies)
             {
@@ -305,7 +338,6 @@ public static class ServiceCollectionExtensions
                 .AddMoongladeAuthentication(configuration)
                 .AddImageStorage(configuration);
 
-        services.AddMoongladeEmail(configuration);
         services.AddIndexNowClient(configuration.GetSection("IndexNow"));
         services.AddScoped<WidgetCollectionGate>();
         services.AddContentModerator();

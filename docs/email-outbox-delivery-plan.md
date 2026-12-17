@@ -4,17 +4,17 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 ## Current state
 
-- **Next action** — Implement B4. B5 requires separate authorization.
-- **Active work and blockers** — B3 accepted. B4 authorized. Development PostgreSQL is upgraded through script 19.
-- **Runtime** — The LiteBus EF Core store is registered without a processor. The existing email queue and worker remain active.
+- **Next action** — Wait for B4 acceptance before committing. B5 requires separate authorization.
+- **Active work and blockers** — B4 verified with no open implementation blockers. Development PostgreSQL is upgraded through script 19.
+- **Runtime** — All four notifications use LiteBus. Native cleanup is enabled. The processor starts only with available SMTP. The legacy code and table are unused and scheduled for removal in B5.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
 | --- | --- | --- | --- | --- | --- |
 | B1 · Integration feasibility | Owner start | Complete | Web build clean, Email 111/111, Web 1003/1003, Setup 85/85 | Commit present | `9fa74bff8` |
 | B1.1 · Native event dispatch and comment isolation | B1 | Complete | LiteBus 8.1.0, Web build clean, solution 2469/2469, isolated dispatch passed | Accepted | `33defe6cd` |
 | B2 · Database storage | B1.1 | Complete | Web build clean, solution 2471/2471, both providers tested | Accepted | `59030b268` |
-| B3 · Typed email events and handlers | B2 | Complete | Web build clean, Email 117/117, solution 2477/2477 | Accepted | — |
-| B4 · Switch delivery | B3 | Pending | Unrun | Pending | — |
+| B3 · Typed email events and handlers | B2 | Complete | Web build clean, Email 117/117, solution 2477/2477 | Accepted | `b668ae217` |
+| B4 · Switch delivery | B3 | Complete | Solution 2482/2482, PostgreSQL, Edge and Mailpit passed | Pending | — |
 | B5 · Remove legacy infrastructure | B4 | Pending | Unrun | Pending | — |
 | B6 · Integrated acceptance | B5 | Pending | Unrun | Pending | — |
 
@@ -41,7 +41,7 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 - **Recipients and sender.** Persist one typed event per recipient with the prepared content and sender display name captured at enqueue. Each address has independent attempts and results. A blank display name blocks new mail including test sends. Renaming or clearing it leaves queued messages deliverable with their saved name. Never persist the settings snapshot or SMTP credentials.
 - **Storage.** Reuse the BlogDbContext model. Implement `IOutboxDbContext`, configure the LiteBus entity after provider conventions, and use the same schema and table names for mapping and leasing. Register a factory for each concrete provider context and preserve one scoped BlogDbContext per request. The store creates an independent instance per operation. Use the existing fresh-install path. SQL Server uses `dbo.LitebusOutboxMessages` and PostgreSQL uses `public.litebus_outbox_messages`. Preserve the column names required by native LiteBus lease SQL.
 - **Processing.** Configure host `PollInterval=00:00:30`, `Retry.MaxAttempts=3` and `Retry.InitialDelay=00:01:00`. Keep native defaults for batch size, lease, heartbeat, concurrency, adaptive polling, exponential backoff, jitter and maximum delay. Classify permanent SMTP errors through the exception wrapped by LiteBus. Retry timing varies around the configured delays.
-- **Cleanup.** Call `EnableCleanup` and bind `OutboxCleanupHostOptions`. Set `Retention=30.00:00:00` explicitly because the library default is null. The default `Interval` is one hour. Only Published rows older than the cutoff qualify, using PublishedAt with CreatedAt as fallback. DeadLetteredAt does not trigger cleanup. Document the final configuration section paths in B4.
+- **Cleanup.** Call `EnableCleanup` and bind `OutboxCleanupHostOptions`. Set `Retention=30.00:00:00` explicitly because the library default is null. The default `Interval` is one hour. Only Published rows older than the cutoff qualify, using PublishedAt with CreatedAt as fallback. DeadLetteredAt does not trigger cleanup. Bind `LiteBus:Outbox:Cleanup`, `LiteBus:Outbox:Host` and `LiteBus:Outbox:Processor` directly to native options.
 
 ## Code and behavior to preserve
 
@@ -66,7 +66,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 - [x] All five direct references and all 29 distinct LiteBus packages resolved across the solution use [8.1.0](https://github.com/litenova/LiteBus/releases/tag/v8.1.0). In a temporary .NET 10 host with scope validation and SQLite, a versioned typed event passed through IOutbox and the official dispatcher to an event handler. Three separate messages retained the captured display name. Success became Published, a synthetic busy mailbox scheduled a retry and a permanent rejection immediately became DeadLettered. The existing classifier recognized the underlying SmtpCommandException inside LiteBusDispatchException. No SMTP server was contacted.
 - [x] In isolated SQLite tests, both IOutboxProcessor.ProcessPendingAsync and OutboxTestHarness.DeliverOneHopAsync produced the same results. A controlled TimeProvider advanced to either side of VisibleAfter without sleeping. No early retry occurred. The third transient failure went to dead letter. After 31 days, the native retention store removed only the successful row and preserved both dead letters.
-- [x] Web build passed. All 2469 solution tests passed (zero skipped), including Web 1006/1006 and Email 111/111, with an unrelated CS8602 in DashboardTests.cs. In `CommentControllerTests.Create_WithRealPersistence_SavesCommentIndependentlyOfEmail`, SQLite rejected the current queue insert. For both review modes the controller returned OK, the comment persisted with the expected approval state, the enqueue error was logged and the queue stayed empty. This tests the current controller and store. Repeat against LiteBus at B4.
+- [x] Web build passed. All 2469 solution tests passed (zero skipped), including Web 1006/1006 and Email 111/111, with an unrelated CS8602 in DashboardTests.cs. In `CommentControllerTests.Create_WithRealPersistence_SavesCommentIndependentlyOfEmail`, SQLite rejected the current queue insert. For both review modes the controller returned OK, the comment persisted with the expected approval state, the enqueue error was logged and the queue stayed empty.
 
 ### B2 · Database storage
 
@@ -77,17 +77,17 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 ### B3 · Typed email events and handlers
 
-- [x] [EmailRequests.cs](../src/Moonglade.Email/EmailRequests.cs) defines four version 1 contracts and one delivery class implementing the four typed event handler interfaces. Each request captures the display name and one address. Replies use the validated Reply.Email as the single address. Reuse the existing message builder, templates and SMTP settings. The live enqueue paths and worker are unchanged.
+- [x] [EmailRequests.cs](../src/Moonglade.Email/EmailRequests.cs) defines four version 1 contracts and one delivery class implementing the four typed event handler interfaces. Each request captures the display name and one address. Replies use the validated Reply.Email as the single address. Reuse the existing message builder, templates and SMTP settings.
 - [x] [EmailRequestTests.cs](../src/Tests/Moonglade.Email.Tests/Outbox/EmailRequestTests.cs) verifies all contracts through SQLite EF storage and the LiteBus 8.1 in-process adapter. Envelopes and stored rows have no tenant or idempotency key, including a 5,000-character comment. Keep the official SQL Server index mapping.
 - [x] The isolated test host disables polling, uses OutboxTestHarness to inspect typed payloads and dead letters, and advances a test clock across VisibleAfter. Tests cover independent recipients, sender snapshots across retries, invalid fields, malformed JSON, cancellation, wrapped SMTP failures, recovery and retry exhaustion. The SMTP substitute records rendered mail without sending it.
-- [x] Web build passed without warnings. Email passed 117/117 and the solution passed 2477/2477 with no skips. The unrelated DashboardTests.cs CS8602 remains. Browser, SMTP and live delivery checks belong to B4 and B6.
+- [x] Web build passed without warnings. Email passed 117/117 and the solution passed 2477/2477 with no skips. The unrelated DashboardTests.cs CS8602 remains.
 
 ### B4 · Switch delivery
 
-- [ ] Wire `RegisterEmailContracts()`, `UseInProcessDispatch()` and `EmailDeliveryFailureClassifier.IsPermanentFailure` into the Web Outbox registration. Switch all four enqueue paths and activate one LiteBus processor in the same batch. Disable legacy worker registration. Enable native cleanup with the approved settings. Remove legacy configuration binding and validation, update appsettings examples and document the breaking configuration change in [operations](operations.md).
-- [ ] Move the SQLite rejection test to the LiteBus table. Exercise the real HTTP endpoint with outbox inserts rejected in both review modes. Confirm normal success, one stored comment with correct approval, no queued mail and a logged error. Verify replies, mentions and test mail separately.
-- [ ] Verify disabled notifications, blank sender names and invalid SMTP startup. Queue mail, rename or clear the sender and restart. Verify existing messages use the captured name, new messages require a valid name and only the new processor delivers mail. Update engineering and operator guidance at cutover.
-- [ ] Verify with a local SMTP sink and the admin browser at 1440 CSS pixels or wider. Run Email and Web tests. Report the cutover state before removing the old schema.
+- [x] Comment, reply, Webmention and test notifications enqueue typed requests directly through `IOutbox`. Web registers the four contracts, in-process dispatch, permanent failure classifier, one processor when SMTP is available and native cleanup. The old worker and its configuration binding are inactive. See [operations](operations.md#upgrading-email-delivery) for the breaking configuration change.
+- [x] HTTP POST to `/api/comment/{postId}` with a SQLite trigger rejecting LiteBus inserts returned 200 in both review modes. Each request stored exactly one comment with correct approval, logged the failure and queued no email. Normal requests persisted the expected typed payload. Email tests cover replies, mentions, test sends, disabled notifications, blank names and owner changes.
+- [x] Edge at 1600 × 1000, isolated PostgreSQL and local Mailpit verified the admin settings and test-send flow. A queued message survived a name change and restart with SMTP port zero, with zero attempts. Restoring SMTP delivered it with the original name. Two subsequent test sends used the updated name. Three messages were published once each and the legacy table stayed empty. A nonnumeric port left the site accessible with a configuration error and test sending disabled. Disabling notifications also disabled test sending.
+- [x] Solution passed 2482/2482 with no skips, including Email 118/118 and Web 1011/1011. The existing DashboardTests.cs CS8602 warning remains. Registration tests cover native defaults, overrides, cleanup and processor availability. Cross-provider delivery and retention checks remain in B6. No database upgrade is needed beyond script 19 for B4.
 
 ### B5 · Remove legacy infrastructure
 

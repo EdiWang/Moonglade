@@ -342,13 +342,13 @@ public partial class SettingsValidationHttpTests
         builder.Services.AddSingleton<ICommandMediator>(store);
         builder.Services.AddSingleton(Mock.Of<IQueryMediator>());
         builder.Services.AddSingleton(Mock.Of<IEventMediator>());
-        builder.Services.AddSingleton(new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator(), new EmailOutboxWorkerOptionsValidator())
+        builder.Services.AddSingleton(new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator())
             .Evaluate(emailAvailable ? new EmailServiceOptions
             {
                 SmtpServer = "smtp.example.test",
                 SmtpUserName = "sender@example.test",
                 SmtpPassword = "synthetic-test-value"
-            } : new EmailServiceOptions(), new EmailOutboxWorkerOptions()));
+            } : new EmailServiceOptions()));
         builder.Services.AddInMemoryCacheAside();
         builder.Services.AddSingleton<PostCacheInvalidator>();
         builder.Services.AddControllers().AddApplicationPart(typeof(SettingsController).Assembly)

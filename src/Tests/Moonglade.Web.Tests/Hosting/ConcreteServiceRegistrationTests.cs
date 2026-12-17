@@ -20,6 +20,54 @@ namespace Moonglade.Web.Tests.Hosting;
 public class ConcreteServiceRegistrationTests
 {
     [Theory]
+    [InlineData(true, 587, false)]
+    [InlineData(true, 587, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(false, 587, false)]
+    public async Task EmailDelivery_UsesNativeOptionsAndRequiresAvailableSmtp(bool enabled, int port, bool customize)
+    {
+        var configuration = new ConfigurationManager
+        {
+            ["ConnectionStrings:DatabaseProvider"] = "PostgreSql",
+            ["ConnectionStrings:MoongladeDatabase"] = "Host=localhost;Database=registration-test",
+            ["ImageStorage:CacheMinutes"] = "60",
+            ["Email:Enabled"] = enabled.ToString(),
+            ["Email:SmtpServer"] = "smtp.example.test",
+            ["Email:SmtpPort"] = port.ToString(),
+            ["Email:SmtpUserName"] = "sender@example.test",
+            ["Email:SmtpPassword"] = "test"
+        };
+        if (customize)
+        {
+            configuration["LiteBus:Outbox:Cleanup:Retention"] = "7.00:00:00";
+            configuration["LiteBus:Outbox:Host:PollInterval"] = "00:00:12";
+            configuration["LiteBus:Outbox:Processor:Retry:MaxAttempts"] = "4";
+        }
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddMoongladeWebServices(configuration, []);
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        var cleanup = provider.GetRequiredService<OutboxCleanupHostOptions>();
+        Assert.True(cleanup.Enabled);
+        Assert.Equal(TimeSpan.FromDays(customize ? 7 : 30), cleanup.Retention);
+        if (!enabled || port == 0)
+        {
+            Assert.Null(provider.GetService<IOutboxProcessorControl>());
+            return;
+        }
+
+        Assert.Single(provider.GetServices<IOutboxProcessorControl>());
+        var host = provider.GetRequiredService<OutboxProcessorHostOptions>();
+        Assert.Equal(TimeSpan.FromSeconds(customize ? 12 : 30), host.PollInterval);
+        var retry = provider.GetRequiredService<OutboxProcessorOptions>().Retry;
+        Assert.Equal(customize ? 4 : 3, retry.MaxAttempts);
+        Assert.Equal(TimeSpan.FromMinutes(1), retry.InitialDelay);
+        Assert.NotNull(retry.IsPermanentFailure);
+    }
+
+    [Theory]
     [InlineData("PostgreSql", "Host=localhost;Database=registration-test")]
     [InlineData("SqlServer", "Server=localhost;Database=registration-test;Integrated Security=true")]
     public async Task WebServices_ResolveConcreteServicesWithTheirOriginalLifetimes(string databaseProvider, string connectionString)

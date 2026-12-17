@@ -1,4 +1,5 @@
 using LiteBus.Events.Abstractions;
+using LiteBus.Outbox.Abstractions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Email.Core;
@@ -16,7 +17,7 @@ public record TestEmailEvent : IEvent
 }
 
 public class TestNotificationHandler(
-    IEmailNotificationQueue queue,
+    IOutbox outbox,
     IBlogConfig blogConfig,
     EmailCapabilityStatus capabilityStatus,
     IOwnerProfileReader ownerProfiles) : IEventHandler<TestEmailEvent>
@@ -24,7 +25,8 @@ public class TestNotificationHandler(
     public async Task HandleAsync(TestEmailEvent notification, CancellationToken ct)
     {
         var settings = notification.Snapshot ?? blogConfig.Capture();
-        if (!capabilityStatus.IsAvailable || !settings.NotificationSettings.EnableEmailSending)
+        var sender = settings.NotificationSettings.EmailDisplayName;
+        if (!capabilityStatus.CanEnqueue(settings.NotificationSettings))
         {
             return;
         }
@@ -32,11 +34,6 @@ public class TestNotificationHandler(
         var owner = notification.Owner ?? await ownerProfiles.ReadProfileAsync(ct);
         if (owner is null) return;
 
-        await queue.EnqueueAsync(new EmailNotification
-        {
-            MessageType = MessageTypes.TestMail,
-            DistributionList = owner.Email,
-            MessageBody = "{}"
-        }, ct);
+        await outbox.EnqueueAsync(new TestEmailRequested(owner.Email, sender), ct);
     }
 }

@@ -264,7 +264,7 @@ public class WidgetCollectionHttpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await CreateAsync(ct, services =>
-            services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(new AuditFault())));
+            services.ConfigureDbContext<ActivityLogTestStore.TestBlogDbContext>(options => options.AddInterceptors(new AuditFault())));
         using var client = await AdminClientAsync(fixture, ct);
         var widget = WidgetCollectionTests.Draft("Saved despite audit failure");
 
@@ -389,7 +389,7 @@ public class WidgetCollectionHttpTests
         var ct = TestContext.Current.CancellationToken;
         var fault = new PersistenceFault();
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(historyCount: 0, ct: ct,
-            configureServices: services => services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(fault)),
+            configureServices: services => services.ConfigureDbContext<ActivityLogTestStore.TestBlogDbContext>(options => options.AddInterceptors(fault)),
             useExceptionHandler: true, additionalControllers: [typeof(WidgetsController)]);
         using var client = await AdminClientAsync(fixture, ct);
         var baseline = await SaveAsync(client, [WidgetCollectionTests.Draft("Original")], ct);

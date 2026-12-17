@@ -1,21 +1,25 @@
 using LiteBus.Commands.Abstractions;
 using LiteBus.Events.Abstractions;
 using LiteBus.Messaging.Abstractions;
+using LiteBus.Outbox.Abstractions;
 using LiteBus.Queries.Abstractions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moonglade.ActivityLog;
 using Moonglade.Configuration;
-using Moonglade.Data;
 using Moonglade.Data.DTO;
 using Moonglade.Data.Entities;
-using Moonglade.Email;
+using Moonglade.Data;
 using Moonglade.Email.Core;
+using Moonglade.Email;
 using Moonglade.Features.Comment;
 using Moonglade.Moderation;
 using Moonglade.Web.Configuration;
@@ -23,6 +27,7 @@ using Moonglade.Web.Controllers;
 using Moonglade.Web.Services;
 using Moonglade.Web.Tests.TestSupport;
 using Moq;
+using System.Net.Http.Json;
 using System.Net;
 using System.Reflection;
 using System.Security.Claims;
@@ -267,33 +272,36 @@ public class CommentControllerTests
         if (rejectEnqueue)
         {
             await db.Database.ExecuteSqlRawAsync(
-                "CREATE TRIGGER reject_mail BEFORE INSERT ON EmailOutboxMessage BEGIN SELECT RAISE(ABORT, 'Mail enqueue rejected'); END;", ct);
+                "CREATE TRIGGER reject_mail BEFORE INSERT ON litebus_outbox_messages BEGIN SELECT RAISE(ABORT, 'Mail enqueue rejected'); END;", ct);
         }
         var logger = new Mock<ILogger<CommentController>>();
-        var guardOptions = new Mock<IOptionsMonitor<CommentSubmissionGuardOptions>>();
-        guardOptions.SetupGet(value => value.CurrentValue).Returns(new CommentSubmissionGuardOptions());
-        var controller = new CommentController(
-            services.GetRequiredService<ICommandMediator>(), services.GetRequiredService<IQueryMediator>(),
-            new MoongladeModeratorService(), store.Config,
-            new CommentSubmissionGuard(guardOptions.Object),
-            services.GetRequiredService<IEventMediator>(), logger.Object)
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        store.ConfigureServices(builder.Services);
+        builder.Services.AddSingleton(logger.Object);
+        builder.Services.AddSingleton<IModeratorService, MoongladeModeratorService>();
+        builder.Services.AddSingleton<CommentSubmissionGuard>();
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy(Moonglade.Auth.BlogAuthSchemas.ContentManagementPolicy, policy => policy.RequireAuthenticatedUser());
+        builder.Services.AddControllers().AddApplicationPart(typeof(CommentController).Assembly);
+        await using var app = builder.Build();
+        app.Use((context, next) =>
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    Connection = { RemoteIpAddress = IPAddress.Parse("192.0.2.40") }
-                }
-            }
-        };
+            context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.40");
+            return next(context);
+        });
+        app.MapControllers();
+        await app.StartAsync(ct);
+        using var client = app.GetTestClient();
         var request = CreateCommentRequest();
         request.Username = "bad reader";
         request.Content = "A bad comment";
         var before = DateTime.UtcNow;
 
-        var response = Assert.IsType<OkObjectResult>(await controller.Create(postId, request));
-
-        Assert.Equal(review, response.Value!.GetType().GetProperty("RequireCommentReview")!.GetValue(response.Value));
+        using var response = await client.PostAsJsonAsync($"/api/comment/{postId}", request, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(review, body.GetProperty("requireCommentReview").GetBoolean());
         var comment = await db.Comment.AsNoTracking().SingleAsync(ct);
         Assert.Equal(postId, comment.PostId);
         Assert.Equal(!review, comment.IsApproved);
@@ -306,7 +314,7 @@ public class CommentControllerTests
         var audit = Assert.Single(await store.ReadLogsAsync(ct));
         Assert.Equal((historical.Id, historical.EventKey, historical.TargetDisplayName, historical.Details),
             (audit.Id, audit.EventKey, audit.TargetDisplayName, audit.Details));
-        var outbox = await db.EmailOutboxMessage.AsNoTracking().ToListAsync(ct);
+        var outbox = await db.OutboxMessages.AsNoTracking().ToListAsync(ct);
         if (rejectEnqueue)
         {
             Assert.Contains(logger.Invocations, call =>
@@ -321,12 +329,14 @@ public class CommentControllerTests
             return;
         }
         var mail = Assert.Single(outbox);
-        Assert.Equal(MessageTypes.NewCommentNotification, mail.MessageType);
-        Assert.Equal("owner@example.com", mail.DistributionList);
-        Assert.Equal(EmailOutboxMessageStatus.Pending, mail.Status);
+        Assert.Equal("moonglade.email.new-comment", mail.ContractName);
+        Assert.Equal(OutboxStatus.Pending, mail.Status);
         Assert.Equal(0, mail.AttemptCount);
-        Assert.Equal(DateTimeKind.Utc, mail.CreatedTimeUtc.Kind);
-        var payload = JsonSerializer.Deserialize<NewCommentPayload>(mail.MessageBody)!;
+        Assert.Equal(TimeSpan.Zero, mail.CreatedAt.Offset);
+        var email = JsonSerializer.Deserialize<NewCommentEmailRequested>(mail.Payload, JsonSerializerOptions.Web)!;
+        Assert.Equal("owner@example.com", email.Recipient);
+        Assert.Equal("Blog", email.SenderDisplayName);
+        var payload = email.Comment;
         Assert.Equal(review ? "bad reader" : "*** reader", payload.Username);
         Assert.Equal("reader@example.com", payload.Email);
         Assert.Equal("192.0.2.40", payload.IpAddress);

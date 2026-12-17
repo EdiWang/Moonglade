@@ -5,15 +5,14 @@ namespace Moonglade.Email.Tests.Configuration;
 public class EmailCapabilityStatusEvaluatorTests
 {
     private readonly EmailCapabilityStatusEvaluator _sut = new(
-        new EmailServiceOptionsValidator(),
-        new EmailOutboxWorkerOptionsValidator());
+        new EmailServiceOptionsValidator());
 
     [Fact]
     public void Evaluate_RepositoryDefaultSmtpSettings_AreNotConfigured()
     {
         var serviceOptions = new EmailServiceOptions();
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(EmailCapabilityState.NotConfigured, status.State);
         Assert.False(status.IsAvailable);
@@ -26,7 +25,7 @@ public class EmailCapabilityStatusEvaluatorTests
         var serviceOptions = CreateValidSmtpOptions();
         serviceOptions.SmtpPassword = "";
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(EmailCapabilityState.NotConfigured, status.State);
         Assert.Empty(status.ValidationErrors);
@@ -38,24 +37,10 @@ public class EmailCapabilityStatusEvaluatorTests
         var serviceOptions = CreateValidSmtpOptions();
         serviceOptions.SmtpPort = 0;
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(EmailCapabilityState.Invalid, status.State);
         Assert.Contains(status.ValidationErrors, error => error.Contains("Email:SmtpPort", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Evaluate_InvalidWorkerSettings_AreInvalid()
-    {
-        var workerOptions = new EmailOutboxWorkerOptions
-        {
-            BatchSize = 0
-        };
-
-        var status = _sut.Evaluate(CreateValidSmtpOptions(), workerOptions);
-
-        Assert.Equal(EmailCapabilityState.Invalid, status.State);
-        Assert.Contains(status.ValidationErrors, error => error.Contains("Email:OutboxWorker:BatchSize", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -65,7 +50,7 @@ public class EmailCapabilityStatusEvaluatorTests
         serviceOptions.SmtpPassword = "";
         serviceOptions.SmtpPort = 0;
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(EmailCapabilityState.Invalid, status.State);
         Assert.Single(status.ValidationErrors);
@@ -78,7 +63,7 @@ public class EmailCapabilityStatusEvaluatorTests
         var serviceOptions = CreateValidSmtpOptions();
         serviceOptions.Enabled = false;
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(EmailCapabilityState.Disabled, status.State);
         Assert.False(status.IsAvailable);
@@ -88,7 +73,7 @@ public class EmailCapabilityStatusEvaluatorTests
     [Fact]
     public void Evaluate_ValidSmtpSettings_AreAvailable()
     {
-        var status = _sut.Evaluate(CreateValidSmtpOptions(), new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(CreateValidSmtpOptions());
 
         Assert.Equal(EmailCapabilityState.Available, status.State);
         Assert.True(status.IsAvailable);
@@ -105,7 +90,7 @@ public class EmailCapabilityStatusEvaluatorTests
         serviceOptions.SmtpUserName = "resend";
         serviceOptions.SmtpSenderAddress = senderAddress;
 
-        var status = _sut.Evaluate(serviceOptions, new EmailOutboxWorkerOptions());
+        var status = _sut.Evaluate(serviceOptions);
 
         Assert.Equal(expectedState, status.State);
     }

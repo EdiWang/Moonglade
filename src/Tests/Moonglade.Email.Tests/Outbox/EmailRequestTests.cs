@@ -13,7 +13,10 @@ using MailKit.Net.Smtp;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Moonglade.Auth;
+using Moonglade.Configuration;
 using Moonglade.Email.Core;
+using Moq;
 
 namespace Moonglade.Email.Tests.Outbox;
 
@@ -79,6 +82,33 @@ public sealed class EmailRequestTests : IAsyncLifetime
         await _scope.DisposeAsync();
         await _provider.DisposeAsync();
         await _connection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task QueuedComment_RetainsOriginalOwnerSenderAndContentAfterProfileChanges()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var profiles = new Mock<IOwnerProfileReader>();
+        var owner = new OwnerProfile(Guid.NewGuid(), "original@example.test");
+        profiles.Setup(reader => reader.ReadProfileAsync(ct)).ReturnsAsync(() => owner);
+        var status = new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator()).Evaluate(
+            new EmailServiceOptions { SmtpServer = "smtp.example.test", SmtpUserName = "sender@example.test", SmtpPassword = "test" });
+        var handler = new CommentNotificationEventHandler(_queue, status, profiles.Object);
+        Task Notify(string name, string title) => handler.HandleAsync(
+            new CommentEvent("Visitor", "reader@example.test", "192.0.2.1", title, "Body", new BlogSettingsSnapshot
+            {
+                NotificationSettings = new NotificationSettings { EnableEmailSending = true, EmailDisplayName = name }
+            }), ct);
+
+        await Notify("Original", "First");
+        owner = owner with { Email = "updated@example.test" };
+        await Notify("Updated", "Second");
+
+        var staged = await _harness.ReadStagedAsync<NewCommentEmailRequested>(cancellationToken: ct);
+        Assert.Equal(2, staged.Count);
+        var requests = staged.Select(row => (row.Message.Recipient, row.Message.SenderDisplayName, row.Message.Comment.PostTitle));
+        Assert.Contains(("original@example.test", "Original", "First"), requests);
+        Assert.Contains(("updated@example.test", "Updated", "Second"), requests);
     }
 
     [Fact]

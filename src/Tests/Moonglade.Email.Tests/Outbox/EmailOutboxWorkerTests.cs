@@ -70,7 +70,7 @@ public class EmailOutboxWorkerTests
                 break;
 
             case EmailCapabilityState.Invalid:
-                workerOptions.PollIntervalSeconds = -2;
+                serviceOptions.SmtpPort = 0;
                 break;
 
             case EmailCapabilityState.Disabled:
@@ -79,9 +79,8 @@ public class EmailOutboxWorkerTests
         }
 
         var evaluator = new EmailCapabilityStatusEvaluator(
-            new EmailServiceOptionsValidator(),
-            new EmailOutboxWorkerOptionsValidator());
-        var status = evaluator.Evaluate(serviceOptions, workerOptions);
+            new EmailServiceOptionsValidator());
+        var status = evaluator.Evaluate(serviceOptions);
         Assert.Equal(state, status.State);
         return status;
     }

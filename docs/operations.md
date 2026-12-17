@@ -56,7 +56,7 @@ Select **Publish changes** to apply the entire draft to visitors. **Discard chan
 | Sitemap switch | On subsequent requests. The disabled sitemap returns HTTP 404. |
 | Watermark and original-image retention | On future uploads. |
 | Notification switches | On future enqueue decisions. Queued email retains its recipient and content. |
-| Notification sender display name | On subsequent delivery attempts, including for queued email. |
+| Notification sender display name | On new notifications only. Queued messages keep their saved name. |
 
 Runtime settings and caches are local to the application process. See [Deployment](../README.md#deployment).
 
@@ -134,7 +134,7 @@ With OIDC and a CSP `form-action` directive, allow the provider's authorization 
 
 ## Email Notifications
 
-Configure SMTP in `Email` and restart. At `/admin/settings/notification`, set the sender display name, enable notifications, and send a test email. A blank display name blocks test sends and pauses queued delivery until a name is saved.
+Configure SMTP in `Email` and restart. At `/admin/settings/notification`, set the sender display name, enable notifications, and send a test email. A blank display name blocks all new notifications, including test sends. Pending messages retain the original recipient and sender display name.
 
 | Option | Purpose |
 | --- | --- |
@@ -143,7 +143,23 @@ Configure SMTP in `Email` and restart. At `/admin/settings/notification`, set th
 | `SmtpUserName`, `SmtpPassword` | SMTP credentials. Supply the password through deployment secrets, for example `Email__SmtpPassword`. |
 | `SmtpSenderAddress` | Bare email address used in the sender headers and SMTP envelope. Blank values use `SmtpUserName`. |
 
-Disabled or invalid SMTP configuration leaves the site online and pending mail in the database outbox. New notifications and test sends are unavailable until valid configuration is applied and the app restarts. Delivery is at least once and may duplicate a notification after interruption.
+Disabled or invalid SMTP configuration leaves the site online and pending mail in the database outbox. New notifications and test sends are unavailable until valid configuration is applied and the app restarts. A successful test request confirms that the message was queued. Check the inbox to confirm delivery.
+
+### Upgrading email delivery
+
+Apply [script 19](../database/README.md#litebus-outbox-storage-19) before starting the new Web host on an existing database. Stop all old instances before switching. The old queue must be empty. Its rows are neither imported nor processed. Remove `Email:OutboxWorker` and any corresponding environment variables. Configure the LiteBus options below and restart the host.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `LiteBus:Outbox:Host:PollInterval` | `00:00:30` | Polling interval. LiteBus can adapt polling when idle. |
+| `LiteBus:Outbox:Processor:Retry:MaxAttempts` | `3` | Total attempts per message, including the first. Permanent errors go directly to dead letter. |
+| `LiteBus:Outbox:Processor:Retry:InitialDelay` | `00:01:00` | Initial retry delay. Exponential backoff and jitter affect the actual wait. |
+| `LiteBus:Outbox:Cleanup:Retention` | `30.00:00:00` | Keep successful deliveries for 30 days. For seven days set `LiteBus__Outbox__Cleanup__Retention=7.00:00:00`. |
+| `LiteBus:Outbox:Cleanup:Interval` | `01:00:00` | How often LiteBus checks for expired successful deliveries. |
+
+LiteBus keeps pending, leased, retryable and dead-lettered messages. Review dead letters manually. Restrict database access because message bodies and addresses remain stored.
+
+Comments are saved before notifications are queued. If enqueueing fails, the comment keeps its normal review status and the application logs the comment ID. The notification can be lost. Once queued, delivery is at least once. An interruption after SMTP acceptance can cause a duplicate.
 
 ## Widget Placement
 
