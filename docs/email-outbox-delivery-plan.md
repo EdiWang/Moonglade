@@ -4,8 +4,8 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 ## Current state
 
-- **Next action** — Run B6 integrated acceptance.
-- **Active work and blockers** — B5 accepted. Development PostgreSQL is upgraded through script 20. B6 authorized.
+- **Next action** — Wait for B6 acceptance before committing the final documentation.
+- **Active work and blockers** — B6 verification complete. Development PostgreSQL is upgraded through script 20. No deployment performed.
 - **Runtime** — All four notifications use LiteBus. Native cleanup is enabled. The processor starts only with available SMTP. Fresh installations create only the LiteBus queue. Existing databases use script 20 after script 19.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
@@ -15,8 +15,8 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 | B2 · Database storage | B1.1 | Complete | Web build clean, solution 2471/2471, both providers tested | Accepted | `59030b268` |
 | B3 · Typed email events and handlers | B2 | Complete | Web build clean, Email 117/117, solution 2477/2477 | Accepted | `b668ae217` |
 | B4 · Switch delivery | B3 | Complete | Solution 2482/2482, PostgreSQL, Edge and Mailpit passed | Accepted | `ef9633f25` |
-| B5 · Remove legacy infrastructure | B4 | Complete | Solution 2448/2448, fresh installs and script 20 verified on both providers | Accepted | — |
-| B6 · Integrated acceptance | B5 | Pending | Unrun | Pending | — |
+| B5 · Remove legacy infrastructure | B4 | Complete | Solution 2448/2448, fresh installs and script 20 verified on both providers | Accepted | `9506f21ae` |
+| B6 · Integrated acceptance | B5 | Complete | .NET 2448/2448, Node 181/181, four isolated Release scenarios passed | Pending | — |
 
 ## How to resume and maintain this file
 
@@ -87,24 +87,41 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 - [x] Comment, reply, Webmention and test notifications enqueue typed requests directly through `IOutbox`. Web registers the four contracts, in-process dispatch, permanent failure classifier, one processor when SMTP is available and native cleanup. Only LiteBus owns polling, retries and cleanup. See [operations](operations.md#upgrading-email-delivery) for the breaking configuration change.
 - [x] HTTP POST to `/api/comment/{postId}` with a SQLite trigger rejecting LiteBus inserts returned 200 in both review modes. Each request stored exactly one comment with correct approval, logged the failure and queued no email. Normal requests persisted the expected typed payload. Email tests cover replies, mentions, test sends, disabled notifications, blank names and owner changes.
 - [x] Edge at 1600 × 1000, isolated PostgreSQL and local Mailpit verified the admin settings and test-send flow. A queued message survived a name change and restart with SMTP port zero, with zero attempts. Restoring SMTP delivered it with the original name. Two subsequent test sends used the updated name. Three messages were published once each and the legacy table stayed empty. A nonnumeric port left the site accessible with a configuration error and test sending disabled. Disabling notifications also disabled test sending.
-- [x] Solution passed 2482/2482 with no skips, including Email 118/118 and Web 1011/1011. The existing DashboardTests.cs CS8602 warning remains. Registration tests cover native defaults, overrides, cleanup and processor availability. Cross-provider delivery and retention checks remain in B6. Script 19 supplies the LiteBus schema.
+- [x] Solution passed 2482/2482 with no skips, including Email 118/118 and Web 1011/1011. The existing DashboardTests.cs CS8602 warning remains. Registration tests cover native defaults, overrides, cleanup and processor availability. Script 19 supplies the LiteBus schema.
 
 ### B5 · Remove legacy infrastructure
 
 - [x] Removed the old queue, worker, processor, options, EF mapping, startup query, manual JSON routing, distribution lists and obsolete tests. Preserved template identifiers, single-address and payload validation and SMTP failure classification. No parallel queue, retry loop, compatibility binding or custom cleanup remains. Removed the direct Email reference to Data and the Email test dependency on EF InMemory.
 - [x] [Script 20](../database/README.md#remove-legacy-email-outbox-20) verified on PostgreSQL 18.7 and SQL Server 2022 using native backups of seeded B4 databases restored into separate targets. Both refused to drop a legacy table containing one row. With empty legacy tables, the first run, plain rerun and rerun after edits preserved the LiteBus message ID, payload, UTC timestamp, updated attempt count, post edits and eleven settings. The B5 Web host started on both upgraded databases.
 - [x] Fresh Web initialization on each provider created only the LiteBus queue with five indexes, one seeded post and eleven settings. Temporary hosts, databases and rehearsal files were removed. Web build passed with zero warnings. Setup 85/85, Email 85/85, Web 1011/1011 and solution 2448/2448 passed with no skips.
-- [x] Compared with B4, production source and project files decreased by 831 lines net and test source and project files by 862. Email retains 18 C# files (740 lines) and Email tests retain nine (1566 lines), including blank lines. B6 covers integrated delivery and cleanup.
-
+- [x] Compared with B4, production source and project files decreased by 831 lines net and test source and project files by 862. Email retains 18 C# files (740 lines) and Email tests retain nine (1566 lines), including blank lines.
 - [x] Development PostgreSQL backup verified by SHA-256 and isolated restore. After a successful rehearsal, the six authorized successful legacy records were matched under lock and removed in the script 20 transaction. Verified 370 posts, 13 settings, zero LiteBus messages and five LiteBus indexes.
 
 ### B6 · Integrated acceptance
 
-- [ ] Repeat clean installation and the complete upgrade sequence on both providers, including reruns. Verify all four mail paths with an isolated SMTP service. Never send acceptance mail to real recipients.
-- [ ] On both providers verify that rejecting only the Outbox insert leaves a successful visitor response and exactly one persisted comment. Verify an SMTP outage separately after successful enqueue.
-- [ ] Exercise temporary outage and recovery, permanent rejection, malformed payloads, exhausted attempts, invalid startup settings, shutdown during delivery, restart and competing processors. Verify lease recovery without promising exactly-once SMTP.
-- [ ] Test native cleanup with the 30-day default and a configured override. Verify that only expired successful deliveries are removed. Older dead letters, pending, leased and retryable mail must survive both runs.
-- [ ] Reconcile [engineering guidance](agent-reference.md), operations, database instructions and [test documentation](../src/Tests/README.md). Report measured changes in production and test code, files, dependencies and deployment requirements. Record remaining risks and unverified scenarios before final acceptance.
+- [x] Tested `9506f21ae` on 2026-12-17. The .NET 10 Release Web build passed without warnings. Published Web DLL SHA-256 was `F2F32B5D7F3647FB3FA9E6E7D875993DCE73ECD9E2CF1CD5669B508C7640B74C`. Neither publish directory contained private development settings. All 2448 .NET tests and 181 Node tests passed with no skips. The test build retains the existing DashboardTests.cs CS8602 warning.
+- [x] Used Production mode on loopback HTTPS, separate image roots and synthetic identities. Edge ran at 1600 × 1000 CSS pixels in English (US) with light color preference. The SMTP sink was local. The Webmention check published a synthetic verified `MentionEvent` using the Web service registrations and Release assemblies. It covered owner lookup, enqueue, rendering and delivery. No public source fetch, live SMTP provider or production deployment was tested.
+
+| Database | Path | Installation, upgrade and recovery | Browser and local SMTP |
+| --- | --- | --- | --- |
+| PostgreSQL 18.7 | Fresh | Passed EF creation, seeding, owner setup, readiness and restart | Passed all four notifications |
+| PostgreSQL 18.7 | Upgrade | Passed native restore, old host recovery, scripts 19 and 20 twice, readiness and restart | Passed all four notifications |
+| SQL Server 2022 | Fresh | Passed EF creation, seeding, owner setup, readiness and restart | Passed all four notifications |
+| SQL Server 2022 | Upgrade | Passed native restore, old host recovery, scripts 19 and 20 twice, readiness and restart | Passed all four notifications |
+
+- [x] The pre-19 application `33defe6cd` initialized both source databases. Separate native restores verified old-host access and the upgrade path. Owner sessions survived the upgrade. Each restarted site retained one owner, one post and eleven settings, served CSS and displayed the public comment and reply. Anonymous access to notification settings redirected. A test email, visitor comment and Webmention each reached the owner. The reply reached the visitor. Each successful round had four Published messages with one attempt each.
+- [x] On both upgraded providers a temporary trigger rejected only the LiteBus insert. In each review mode an anonymous browser POST returned 200, exactly one matching comment persisted with correct approval, the queue was unchanged and the error was logged. Removed the triggers.
+- [x] On both fresh providers invalid SMTP configuration kept the host ready, disabled test sends and left pending mail at zero attempts. An unavailable SMTP endpoint produced one failed attempt. Restoring SMTP delivered the message on attempt two. SMTP 550 and malformed JSON went to dead letter on attempt one. Repeated SMTP 450 went to dead letter on attempt three.
+- [x] On both upgraded providers the test stopped the process during SMTP DATA before acceptance. Two restarted instances reclaimed the expired lease and delivered the interrupted message on attempt two. Six additional messages each published once. The sink received seven messages in each run. A crash after SMTP acceptance can still cause duplicates.
+- [x] With SMTP disabled on both upgraded providers, default cleanup removed a 31-day-old publication. Seven-day retention also removed a 12-day-old publication. A two-day-old publication and 40-day-old pending, leased, retryable and dead-lettered rows survived both runs. Tests accelerated polling to one second and cleanup to two seconds. Fault tests used a two-second retry delay without jitter. Contention tests used a ten-second lease and two-second heartbeat. Application defaults are unchanged. All B6 temporary hosts, databases and files were removed.
+
+### Maintenance and deployment
+
+Compared with `0add69e3e`, counting C# lines including blanks, the Email project went from 32 files and 1445 lines to 18 files and 740 lines. Email tests went from 13 files and 2209 lines to nine files and 1566 lines. The B1 queue-specific baseline of 15 files and 778 lines is replaced by one 83-line typed contract and handler file. Four queue test files totaling 733 lines are replaced by one 305-line contract suite.
+
+Shared files also changed. The four enqueue handlers lost 15 lines net, Email registration lost six, Web registration gained 37, and provider contexts and registration gained 24. Across all production C# and project files the Outbox batches added 232 lines and removed 929. Test files added 654 and removed 1176. These totals exclude the unrelated editor commit `284b0338d` and exclude SQL, JSON and documentation.
+
+LiteBus 8.1.0 provides the queue, EF storage and in-process dispatch. Durable messaging and hosting test utilities stay in tests. No new deployed service is needed. Apply [scripts 19 and 20](../database/README.md#litebus-outbox-storage-19) in order on existing installations and follow the [configuration and recovery guidance](operations.md#upgrading-email-delivery). Comments survive failed enqueueing, but the notification can be lost. Monitor failures and review dead letters manually.
 
 ## Verification entry points
 
