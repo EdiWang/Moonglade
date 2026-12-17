@@ -48,7 +48,7 @@ public class ProviderNamingModelTests
         Assert.Equal("message_id", Assert.Single(outbox.FindPrimaryKey()!.Properties).GetColumnName());
         Assert.Equal(provider == "PostgreSql" ? "jsonb" : "nvarchar(max)",
             outbox.FindProperty("TraceContext")!.GetColumnType());
-        Assert.Equal(24, db.Model.GetEntityTypes().Count());
+        Assert.Equal(23, db.Model.GetEntityTypes().Count());
         if (provider == "PostgreSql")
         {
             foreach (var entity in db.Model.GetEntityTypes())

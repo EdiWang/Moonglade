@@ -21,7 +21,6 @@
 	<ItemGroup>
 		<ProjectReference Include="..\Moonglade.Auth\Moonglade.Auth.csproj" />
 		<ProjectReference Include="..\Moonglade.Configuration\Moonglade.Configuration.csproj" />
-		<ProjectReference Include="..\Moonglade.Data\Moonglade.Data.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<None Update="mailConfiguration.xml">

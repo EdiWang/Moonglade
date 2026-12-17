@@ -113,4 +113,12 @@ Verify that `public.litebus_outbox_messages` or `dbo.LitebusOutboxMessages` has 
 
 SQL Server may warn that the LiteBus 8.1.0 unique index on `tenant_id` and `idempotency_key` has a theoretical maximum of 1,800 bytes. Keep the official mapping. The filtered index excludes messages with a null idempotency key, including Moonglade email. Future producers supplying a key must keep the combined indexed value within 1,700 bytes. Message content does not contribute to this limit.
 
-The existing email queue stays active. Script 19 does not move or delete mail. The preceding application can run with the additional table. For rollback before the delivery switch, stop the hosts and restart the preceding version with the table intact.
+Script 19 does not move or delete mail. Keep the hosts stopped and continue with script 20 when upgrading to the release without the legacy queue.
+
+## Remove Legacy Email Outbox (20)
+
+After script 19, stop all application instances and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 20](PostgreSql/20.remove-legacy-email-outbox.sql) or [SQL Server script 20](SqlServer/20.remove-legacy-email-outbox.sql) before starting the new Web host. Fresh installations use EF Core and need neither script.
+
+The script requires the LiteBus table and takes an exclusive lock on the old table while checking for rows. It drops only an empty `public.email_outbox_message` or `dbo.EmailOutboxMessage`, including its own indexes. If any row remains, even a sent message, the transaction fails. Roll back or close a failed PostgreSQL session. Review the remaining mail before retrying. There is no automatic migration or purge.
+
+Verify that the old table is gone and that the LiteBus table retains its messages, timestamps and five indexes including the primary key. A rerun with no old table makes no changes. For rollback, stop all instances and restore the pre-upgrade backup before restarting an application that expects the old table. Account for any writes since the backup before restoring.

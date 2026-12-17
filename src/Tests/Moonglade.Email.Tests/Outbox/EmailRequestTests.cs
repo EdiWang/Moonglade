@@ -217,12 +217,14 @@ public sealed class EmailRequestTests : IAsyncLifetime
     {
         var ct = TestContext.Current.CancellationToken;
         await _queue.EnqueueAsync(new TestEmailRequested("a@example.com;b@example.com", "Sender"), ct);
+        await _queue.EnqueueAsync(new TestEmailRequested(null, "Sender"), ct);
+        await _queue.EnqueueAsync(new TestEmailRequested(new string('a', 309) + "@example.com", "Sender"), ct);
         await _queue.EnqueueAsync(new TestEmailRequested("test@example.com", " "), ct);
         await _queue.EnqueueAsync(new NewCommentEmailRequested("test@example.com", "Sender", new NewCommentPayload()), ct);
         await _queue.EnqueueAsync(new CommentReplyEmailRequested("Sender", null), ct);
         await _harness.DeliverOneHopAsync(cancellationToken: ct);
         Assert.Empty(_smtp.Attempts);
-        Assert.Equal(2, (await _harness.ReadDeadLettersAsync<TestEmailRequested>(cancellationToken: ct)).Count);
+        Assert.Equal(4, (await _harness.ReadDeadLettersAsync<TestEmailRequested>(cancellationToken: ct)).Count);
         Assert.Single(await _harness.ReadDeadLettersAsync<NewCommentEmailRequested>(cancellationToken: ct));
         Assert.Single(await _harness.ReadDeadLettersAsync<CommentReplyEmailRequested>(cancellationToken: ct));
     }

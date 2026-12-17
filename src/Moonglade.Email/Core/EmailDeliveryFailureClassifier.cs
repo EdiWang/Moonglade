@@ -13,47 +13,21 @@ public static class EmailDeliveryFailureClassifier
         for (var error = exception; error != null; error = error.InnerException)
         {
             if (error is ValidationException or JsonException) return true;
-            if (TryClassify(error, out var kind)) return kind == EmailDeliveryFailureKind.Permanent;
+            if (error is SmtpCommandException smtp)
+            {
+                return smtp.StatusCode is not (
+                    SmtpStatusCode.ServiceNotAvailable or
+                    SmtpStatusCode.MailboxBusy or
+                    SmtpStatusCode.ErrorInProcessing or
+                    SmtpStatusCode.ExceededStorageAllocation or
+                    SmtpStatusCode.InsufficientStorage or
+                    SmtpStatusCode.TransactionFailed);
+            }
+
+            if (error is SmtpProtocolException or ServiceNotConnectedException or
+                ServiceNotAuthenticatedException or TimeoutException) return false;
         }
 
         return false;
-    }
-
-    public static bool TryClassify(Exception exception, out EmailDeliveryFailureKind kind)
-    {
-        switch (exception)
-        {
-            case SmtpCommandException smtpCommandException:
-                kind = ClassifySmtpCommandException(smtpCommandException);
-                return true;
-
-            case SmtpProtocolException:
-            case ServiceNotConnectedException:
-            case ServiceNotAuthenticatedException:
-                kind = EmailDeliveryFailureKind.Transient;
-                return true;
-
-            case TimeoutException:
-                kind = EmailDeliveryFailureKind.Transient;
-                return true;
-
-            default:
-                kind = EmailDeliveryFailureKind.Transient;
-                return false;
-        }
-    }
-
-    private static EmailDeliveryFailureKind ClassifySmtpCommandException(SmtpCommandException exception)
-    {
-        return exception.StatusCode switch
-        {
-            SmtpStatusCode.ServiceNotAvailable or
-            SmtpStatusCode.MailboxBusy or
-            SmtpStatusCode.ErrorInProcessing or
-            SmtpStatusCode.ExceededStorageAllocation or
-            SmtpStatusCode.InsufficientStorage or
-            SmtpStatusCode.TransactionFailed => EmailDeliveryFailureKind.Transient,
-            _ => EmailDeliveryFailureKind.Permanent
-        };
     }
 }

@@ -50,12 +50,14 @@ public sealed class EmailDeliveryHandler(
         SendAsync(request.Recipient, request.SenderDisplayName,
             (to, _) => builder.BuildPingNotification(to, Validate(request.Mention)), ct);
 
+    private static readonly EmailAddressAttribute EmailAddress = new();
+
     private Task SendAsync(string recipient, string senderDisplayName,
         Func<string[], EmailSettings, CommonMailMessage> build, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(senderDisplayName) || senderDisplayName.Length > 64 ||
-            EmailNotificationContract.ValidateRecipients([recipient]).Length != 0)
+            string.IsNullOrWhiteSpace(recipient) || recipient.Length > 320 || !EmailAddress.IsValid(recipient))
         {
             throw new ValidationException("Invalid email recipient or sender display name.");
         }

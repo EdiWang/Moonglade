@@ -4,9 +4,9 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 
 ## Current state
 
-- **Next action** — Wait for B4 acceptance before committing. B5 requires separate authorization.
-- **Active work and blockers** — B4 verified with no open implementation blockers. Development PostgreSQL is upgraded through script 19.
-- **Runtime** — All four notifications use LiteBus. Native cleanup is enabled. The processor starts only with available SMTP. The legacy code and table are unused and scheduled for removal in B5.
+- **Next action** — Run B6 integrated acceptance.
+- **Active work and blockers** — B5 accepted. Development PostgreSQL is upgraded through script 20. B6 authorized.
+- **Runtime** — All four notifications use LiteBus. Native cleanup is enabled. The processor starts only with available SMTP. Fresh installations create only the LiteBus queue. Existing databases use script 20 after script 19.
 
 | Batch | Depends on | Work | Verification evidence | Owner acceptance | Local commit |
 | --- | --- | --- | --- | --- | --- |
@@ -14,8 +14,8 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 | B1.1 · Native event dispatch and comment isolation | B1 | Complete | LiteBus 8.1.0, Web build clean, solution 2469/2469, isolated dispatch passed | Accepted | `33defe6cd` |
 | B2 · Database storage | B1.1 | Complete | Web build clean, solution 2471/2471, both providers tested | Accepted | `59030b268` |
 | B3 · Typed email events and handlers | B2 | Complete | Web build clean, Email 117/117, solution 2477/2477 | Accepted | `b668ae217` |
-| B4 · Switch delivery | B3 | Complete | Solution 2482/2482, PostgreSQL, Edge and Mailpit passed | Pending | — |
-| B5 · Remove legacy infrastructure | B4 | Pending | Unrun | Pending | — |
+| B4 · Switch delivery | B3 | Complete | Solution 2482/2482, PostgreSQL, Edge and Mailpit passed | Accepted | `ef9633f25` |
+| B5 · Remove legacy infrastructure | B4 | Complete | Solution 2448/2448, fresh installs and script 20 verified on both providers | Accepted | — |
 | B6 · Integrated acceptance | B5 | Pending | Unrun | Pending | — |
 
 ## How to resume and maintain this file
@@ -31,7 +31,7 @@ Replace Moonglade's database queue and worker with LiteBus Outbox to reduce the 
 - Use LiteBus 8.1.0 Outbox and its EF Core storage for PostgreSQL and SQL Server. Run inside the Web host. No external broker or separate worker service.
 - **Use native LiteBus configuration exclusively for Outbox.** Remove `Email:OutboxWorker`, its binding, validator and examples when switching. No aliases, translation layer or duplicate options model. Keep SMTP configuration and blog notification preferences. Document the actual native settings, defaults and upgrade steps.
 - **Enable native LiteBus cleanup.** Retain successful deliveries for **30 days by default**, configurable through the native retention option. Keep dead letters for manual handling indefinitely. Protect pending, leased and retryable messages regardless of age. Do not add a cleanup worker or dead-letter purge.
-- The legacy Outbox is assumed empty at cutover. Breaking changes to the Outbox schema, message format and configuration are allowed. No data copy, replay, dual writes, compatibility reader or runtime switch. Preserve all unrelated data and all new LiteBus messages on upgrade reruns.
+- Script 20 requires an empty legacy Outbox at cutover. Breaking changes to the Outbox schema, message format and configuration are allowed. No data copy, replay, dual writes, compatibility reader or runtime switch. Preserve all unrelated data and all new LiteBus messages on upgrade reruns.
 - **Comment submission takes priority over notification delivery.** Commit the comment first. Attempt notification preparation and `IOutbox.EnqueueAsync` in a separate unit of work after commit. Keep failures inside the notification error boundary, log the comment ID and return the normal success response with the correct moderation state. A failed enqueue or crash in this window can lose the notification. Never enlist email in the comment transaction, use `ITransactionalOutbox` for email or install an email staging interceptor. Preserve post-commit timing for replies and mentions. After enqueue, delivery is at least once and interruption after SMTP acceptance can cause a duplicate.
 - No new management UI, unrelated background jobs or general-purpose messaging abstraction.
 
@@ -70,7 +70,7 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 ### B2 · Database storage
 
-- [x] Both provider factories share the request context within a scope and create independent instances for the LiteBus store. The startup empty-database check includes both queues. Web build passed. All 2471 tests passed, including Setup and Web registration tests. The existing DashboardTests.cs CS8602 warning remains.
+- [x] Both provider factories share the request context within a scope and create independent instances for the LiteBus store. The startup empty-database check includes LiteBus messages. Web build passed. All 2471 tests passed, including Setup and Web registration tests. The existing DashboardTests.cs CS8602 warning remains.
 - [x] [Script 19](../database/README.md#litebus-outbox-storage-19) verified on disposable PostgreSQL 18.7 and SQL Server 2022 databases. The final SQL Server naming check used a restored seeded fixture with the new table removed. Fresh StartUpInitializer runs seeded one post and eleven settings on each provider. Upgraded and fresh columns and indexes matched. Reruns preserved the blog, settings and new messages. Missing indexes were recreated and invalid tables rejected.
 - [x] On both fresh and upgraded databases, exactly one of two competing claims succeeded. A further claim failed before expiry. After expiry a second owner reclaimed the message and persisted Published with UTC timestamps and two attempts. No email worker, SMTP server or browser was needed for these storage checks.
 - [x] Development PostgreSQL was backed up and restored in isolation. Script 19 ran twice on the restore and once on the confirmed development database. Verified 25 columns, five indexes including the primary key, zero new messages and unchanged posts, settings and legacy queue contents.
@@ -84,16 +84,19 @@ Start with [Web registration](../src/Moonglade.Web/Extensions/ServiceCollectionE
 
 ### B4 · Switch delivery
 
-- [x] Comment, reply, Webmention and test notifications enqueue typed requests directly through `IOutbox`. Web registers the four contracts, in-process dispatch, permanent failure classifier, one processor when SMTP is available and native cleanup. The old worker and its configuration binding are inactive. See [operations](operations.md#upgrading-email-delivery) for the breaking configuration change.
+- [x] Comment, reply, Webmention and test notifications enqueue typed requests directly through `IOutbox`. Web registers the four contracts, in-process dispatch, permanent failure classifier, one processor when SMTP is available and native cleanup. Only LiteBus owns polling, retries and cleanup. See [operations](operations.md#upgrading-email-delivery) for the breaking configuration change.
 - [x] HTTP POST to `/api/comment/{postId}` with a SQLite trigger rejecting LiteBus inserts returned 200 in both review modes. Each request stored exactly one comment with correct approval, logged the failure and queued no email. Normal requests persisted the expected typed payload. Email tests cover replies, mentions, test sends, disabled notifications, blank names and owner changes.
 - [x] Edge at 1600 × 1000, isolated PostgreSQL and local Mailpit verified the admin settings and test-send flow. A queued message survived a name change and restart with SMTP port zero, with zero attempts. Restoring SMTP delivered it with the original name. Two subsequent test sends used the updated name. Three messages were published once each and the legacy table stayed empty. A nonnumeric port left the site accessible with a configuration error and test sending disabled. Disabling notifications also disabled test sending.
-- [x] Solution passed 2482/2482 with no skips, including Email 118/118 and Web 1011/1011. The existing DashboardTests.cs CS8602 warning remains. Registration tests cover native defaults, overrides, cleanup and processor availability. Cross-provider delivery and retention checks remain in B6. No database upgrade is needed beyond script 19 for B4.
+- [x] Solution passed 2482/2482 with no skips, including Email 118/118 and Web 1011/1011. The existing DashboardTests.cs CS8602 warning remains. Registration tests cover native defaults, overrides, cleanup and processor availability. Cross-provider delivery and retention checks remain in B6. Script 19 supplies the LiteBus schema.
 
 ### B5 · Remove legacy infrastructure
 
-- [ ] Remove DbEmailNotificationQueue, EmailOutboxWorker, EmailOutboxMessageProcessor, IEmailNotificationQueue, EmailNotification, obsolete store and processor interfaces, claim/failure/message records, legacy options, EF entity, status, mapping and DbSet. Remove obsolete list parsing, type routing, manual payload serialization and unused test fixtures. Retain business validation and template identifiers.
-- [ ] Add the next paired idempotent scripts to drop only the empty legacy Outbox structure. Update the upgrade order. Verify fresh databases contain only the new Outbox and both upgrade paths preserve new messages and unrelated data on reruns.
-- [ ] Verify the build and affected tests. Measure the remaining code and confirm there is no parallel state machine, compatibility configuration or custom cleanup loop.
+- [x] Removed the old queue, worker, processor, options, EF mapping, startup query, manual JSON routing, distribution lists and obsolete tests. Preserved template identifiers, single-address and payload validation and SMTP failure classification. No parallel queue, retry loop, compatibility binding or custom cleanup remains. Removed the direct Email reference to Data and the Email test dependency on EF InMemory.
+- [x] [Script 20](../database/README.md#remove-legacy-email-outbox-20) verified on PostgreSQL 18.7 and SQL Server 2022 using native backups of seeded B4 databases restored into separate targets. Both refused to drop a legacy table containing one row. With empty legacy tables, the first run, plain rerun and rerun after edits preserved the LiteBus message ID, payload, UTC timestamp, updated attempt count, post edits and eleven settings. The B5 Web host started on both upgraded databases.
+- [x] Fresh Web initialization on each provider created only the LiteBus queue with five indexes, one seeded post and eleven settings. Temporary hosts, databases and rehearsal files were removed. Web build passed with zero warnings. Setup 85/85, Email 85/85, Web 1011/1011 and solution 2448/2448 passed with no skips.
+- [x] Compared with B4, production source and project files decreased by 831 lines net and test source and project files by 862. Email retains 18 C# files (740 lines) and Email tests retain nine (1566 lines), including blank lines. B6 covers integrated delivery and cleanup.
+
+- [x] Development PostgreSQL backup verified by SHA-256 and isolated restore. After a successful rehearsal, the six authorized successful legacy records were matched under lock and removed in the script 20 transaction. Verified 370 posts, 13 settings, zero LiteBus messages and five LiteBus indexes.
 
 ### B6 · Integrated acceptance
 
