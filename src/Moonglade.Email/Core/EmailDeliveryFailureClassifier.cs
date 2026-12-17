@@ -1,10 +1,24 @@
 using MailKit;
 using MailKit.Net.Smtp;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Moonglade.Email.Core;
 
 public static class EmailDeliveryFailureClassifier
 {
+    public static bool IsPermanentFailure(Exception exception)
+    {
+        // In-process dispatch wraps the original handler or deserialization failure.
+        for (var error = exception; error != null; error = error.InnerException)
+        {
+            if (error is ValidationException or JsonException) return true;
+            if (TryClassify(error, out var kind)) return kind == EmailDeliveryFailureKind.Permanent;
+        }
+
+        return false;
+    }
+
     public static bool TryClassify(Exception exception, out EmailDeliveryFailureKind kind)
     {
         switch (exception)

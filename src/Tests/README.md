@@ -87,6 +87,10 @@ Activity clear-all confirmation behavior remains in the JavaScript suite: shared
 
 The repository suite covers current application behavior and EF Core mappings. See [Migration Verification](../../docs/agent-reference.md#migration-verification) for temporary SQL migration checks.
 
+### Email Outbox contracts
+
+Run `dotnet test --project src/Tests/Moonglade.Email.Tests/Moonglade.Email.Tests.csproj` for the four durable email contracts. `Outbox/EmailRequestTests.cs` uses an isolated SQLite database, LiteBus in-process dispatch and the real email templates. Only the SMTP sender is replaced for delivery. The test host disables background polling and advances a test clock across the persisted retry time. Keep LiteBus testing packages in test projects. These tests do not exercise a real SMTP server or provider-specific leasing SQL.
+
 ## Run Tests
 
 Run commands from the repository root. For a focused change, select the owning project:
