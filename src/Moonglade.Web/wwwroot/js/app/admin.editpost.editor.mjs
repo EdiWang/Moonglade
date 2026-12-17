@@ -1,34 +1,47 @@
 import { codeSampleLanguages } from './admin.editor.module.mjs';
+import { toUtcDatePath } from './utils.module.mjs';
+
+export async function searchPublishedLinks(query, signal) {
+    const response = await fetch('/api/post/quick-open?publishedOnly=true&search=' + encodeURIComponent(query), { signal });
+    if (!response.ok) throw new Error('Post search failed.');
+    const posts = await response.json();
+    return posts.flatMap(post => {
+        const path = toUtcDatePath(post.pubDateUtc);
+        return path && post.slug ? [{ text: post.title, url: `/Post/${path}/${post.slug}` }] : [];
+    });
+}
 
 const richHtmlEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.rich-html.js';
-const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js';
-const htmlEditorImageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
+const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js?v=1.1.0';
+const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 const csrfFieldName = 'CSRF-TOKEN-MOONGLADE-FORM';
 
 function getCsrfToken() {
     return document.querySelector(`input[name="${csrfFieldName}"]`)?.value ?? '';
 }
 
-async function uploadPostImage(file) {
+function sendImage(formData, progress) {
+    return new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open('POST', '/image');
+        request.responseType = 'json';
+        request.setRequestHeader('Accept', 'application/json');
+        request.setRequestHeader('XSRF-TOKEN', getCsrfToken());
+        request.upload.onprogress = event => {
+            if (event.lengthComputable) progress?.(100 * event.loaded / event.total);
+        };
+        const fail = () => reject(new Error(request.response?.detail || `Image upload failed with status ${request.status}.`));
+        request.onerror = request.onabort = request.ontimeout = fail;
+        request.onload = () => request.status >= 200 && request.status < 300 ? resolve(request.response) : fail();
+        request.send(formData);
+    });
+}
+
+async function uploadPostImage(file, progress) {
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch('/image', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-            'Accept': 'application/json',
-            'XSRF-TOKEN': getCsrfToken()
-        },
-        body: formData
-    });
-
-    if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `Image upload failed with status ${response.status}.`);
-    }
-
-    const result = await response.json();
+    const result = await sendImage(formData, progress);
     const url = result?.location || result?.filename;
 
     if (!url) {
@@ -67,10 +80,10 @@ export function createEditorMixin() {
                 !this.pendingUploads && !this.composingBody;
         },
 
-        async uploadEditorImage(file) {
+        async uploadEditorImage(file, progress) {
             this.pendingUploads++;
             try {
-                return await uploadPostImage(file);
+                return await uploadPostImage(file, progress);
             } finally {
                 this.pendingUploads--;
             }
@@ -102,7 +115,7 @@ export function createEditorMixin() {
                     element: document.getElementById('html-content-editor'),
                     spellcheck: true,
                     uploadImage: file => this.uploadEditorImage(file),
-                    allowedImageExtensions: htmlEditorImageExtensions,
+                    allowedImageExtensions: imageExtensions,
                     codesample_languages: codeSampleLanguages
                 })
                 : module.createMoongladeCodeEditor({
@@ -111,8 +124,16 @@ export function createEditorMixin() {
                     element: document.getElementById('markdown-content-editor'),
                     lineWrapping: true,
                     tabSize: 2,
+                    markdownTools: {
+                        labels: JSON.parse(document.getElementById('localizedStrings').dataset.markdownLabels),
+                        languages: codeSampleLanguages.filter(language => language.value !== 'plaintext'),
+                        searchLinks: searchPublishedLinks
+                    },
                     markdownImageUpload: {
-                        upload: async file => ({ url: (await this.uploadEditorImage(file)).src })
+                        allowedImageExtensions: imageExtensions,
+                        upload: async (file, progress) => ({ url: (await this.uploadEditorImage(file, progress)).src }),
+                        getAltText: file => file.name,
+                        onError: () => { /* The toolbar presents failed files with a retry action. */ }
                     }
                 });
             const read = () => html ? editor.getHTML() : editor.getValue();

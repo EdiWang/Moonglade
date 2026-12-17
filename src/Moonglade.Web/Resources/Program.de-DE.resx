@@ -3000,4 +3000,27 @@
   <data name="Editor width" xml:space="preserve"><value>Editorbreite</value></data>
   <data name="Sync scrolling" xml:space="preserve"><value>Synchron scrollen</value></data>
   <data name="Preview could not be updated." xml:space="preserve"><value>Vorschau konnte nicht aktualisiert werden.</value></data>
+  <data name="Heading" xml:space="preserve"><value>Überschrift</value></data>
+  <data name="Bold" xml:space="preserve"><value>Fett</value></data>
+  <data name="Italic" xml:space="preserve"><value>Kursiv</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>Durchgestrichen</value></data>
+  <data name="Quote" xml:space="preserve"><value>Zitat</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>Aufzählung</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>Nummerierte Liste</value></data>
+  <data name="Inline code" xml:space="preserve"><value>Inline-Code</value></data>
+  <data name="Code block" xml:space="preserve"><value>Codeblock</value></data>
+  <data name="Published post" xml:space="preserve"><value>Veröffentlichter Beitrag</value></data>
+  <data name="Table" xml:space="preserve"><value>Tabelle</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>Trennlinie</value></data>
+  <data name="Insert" xml:space="preserve"><value>Einfügen</value></data>
+  <data name="Plain text" xml:space="preserve"><value>Nur Text</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>Alternativtext</value></data>
+  <data name="Apply" xml:space="preserve"><value>Übernehmen</value></data>
+  <data name="No results" xml:space="preserve"><value>Keine Ergebnisse</value></data>
+  <data name="Search failed" xml:space="preserve"><value>Suche fehlgeschlagen</value></data>
+  <data name="Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>Ungültige URL</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>Nicht unterstütztes Bildformat</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>Upload fehlgeschlagen</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Schließen</value></data>
 </root>

@@ -5,6 +5,14 @@
     ViewBag.Title = SharedLocalizer["Edit Post"];
     ViewBag.XData = "postEditor";
     ViewBag.HideAdminSidebar = true;
+    var markdownLabels = new[]
+    {
+        "Heading", "Bold", "Italic", "Strikethrough", "Quote", "Bulleted list",
+        "Numbered list", "Inline code", "Code block", "Link", "Published post", "Image",
+        "Table", "Horizontal rule", "Insert", "Cancel", "Language", "Plain text",
+        "Alternative text", "Apply", "Search", "No results", "Search failed", "Text",
+        "Invalid URL", "Unsupported image", "Upload failed", "Retry", "Dismiss"
+    }.ToDictionary(key => key, key => SharedLocalizer[key].Value);
     var isOwner = User.IsInRole(BlogAuthSchemas.AdministratorRole);
 }
 
@@ -132,6 +140,7 @@
 </template>
 
 <div id="localizedStrings" style="display:none"
+     data-markdown-labels="@System.Text.Json.JsonSerializer.Serialize(markdownLabels)"
      data-editor-load-failed="@SharedLocalizer["Could not load the editor."]"
      data-word-count="@SharedLocalizer["{0} words"]"
      data-read-time="@SharedLocalizer["About {0} min read"]"

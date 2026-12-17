@@ -3000,4 +3000,27 @@
   <data name="Editor width" xml:space="preserve"><value>编辑区宽度</value></data>
   <data name="Sync scrolling" xml:space="preserve"><value>同步滚动</value></data>
   <data name="Preview could not be updated." xml:space="preserve"><value>无法更新预览。</value></data>
+  <data name="Heading" xml:space="preserve"><value>标题级别</value></data>
+  <data name="Bold" xml:space="preserve"><value>加粗</value></data>
+  <data name="Italic" xml:space="preserve"><value>斜体</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>删除线</value></data>
+  <data name="Quote" xml:space="preserve"><value>引用</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>无序列表</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>有序列表</value></data>
+  <data name="Inline code" xml:space="preserve"><value>行内代码</value></data>
+  <data name="Code block" xml:space="preserve"><value>代码块</value></data>
+  <data name="Published post" xml:space="preserve"><value>已发布文章</value></data>
+  <data name="Table" xml:space="preserve"><value>表格</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>分隔线</value></data>
+  <data name="Insert" xml:space="preserve"><value>插入</value></data>
+  <data name="Plain text" xml:space="preserve"><value>纯文本</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>替代文本</value></data>
+  <data name="Apply" xml:space="preserve"><value>应用</value></data>
+  <data name="No results" xml:space="preserve"><value>无结果</value></data>
+  <data name="Search failed" xml:space="preserve"><value>搜索失败</value></data>
+  <data name="Text" xml:space="preserve"><value>文本</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>网址无效</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>不支持此图片格式</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>上传失败</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>忽略</value></data>
 </root>

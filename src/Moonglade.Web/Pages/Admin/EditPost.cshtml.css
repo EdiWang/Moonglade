@@ -133,6 +133,16 @@
     height: 100%;
 }
 
+/* Keep the Markdown toolbar on one row at the standard 1440px split. */
+.post-editor-body[data-view="split"] #markdown-content-editor ::deep .mg-code-editor-toolbar {
+    gap: .25rem;
+}
+
+.post-editor-body[data-view="split"] #markdown-content-editor ::deep .mg-code-editor-toolbar-button {
+    min-width: 1.875rem;
+    padding-inline: .3rem;
+}
+
 .post-editor-html-wrapper ::deep .ProseMirror {
     white-space: pre-wrap;
 }

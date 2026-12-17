@@ -3,9 +3,19 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { previewPostUrl } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.properties.mjs';
 import { estimateWordCount } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.stats.mjs';
-import { createEditorMixin, sourceForEditorValue } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.editor.mjs';
+import { createEditorMixin, searchPublishedLinks, sourceForEditorValue } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.editor.mjs';
 import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
 import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
+
+test('published post lookup forwards cancellation and builds UTC site paths', async t => {
+    const signal = new AbortController().signal;
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        assert.equal(url, '/api/post/quick-open?publishedOnly=true&search=cloud%20%26%20tools');
+        assert.equal(options.signal, signal);
+        return Response.json([{ title: 'Cloud', slug: 'cloud', pubDateUtc: '2026-03-01T23:00:00Z' }]);
+    });
+    assert.deepEqual(await searchPublishedLinks('cloud & tools', signal), [{ text: 'Cloud', url: '/Post/2026/3/1/cloud' }]);
+});
 
 test('failed publish keeps pending options for retry and dismissal restores saved options', t => {
     const modal = { show() {}, hide() {} };

@@ -45,8 +45,9 @@ public class PostController(
 
     [HttpGet("quick-open")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct) =>
-        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search), ct));
+    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct,
+        [FromQuery] bool publishedOnly = false) =>
+        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search, publishedOnly), ct));
 
     [HttpPost("{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

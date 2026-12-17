@@ -10,6 +10,14 @@ Publishing, scheduling and updating a published or scheduled post require a titl
 
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
 
+## Markdown tools
+
+Use **H** for headings 1 through 6. The list and quote buttons act on whole lines. Select text and press Ctrl+B, Ctrl+I or Ctrl+K for bold, italic or a link. On macOS use Command instead of Ctrl. The toolbar also inserts strikethrough, inline code, fenced blocks with a language, a table, a divider and a Mermaid diagram.
+
+Choose **Published post** to search titles and slugs. The link uses the selected text or the post title and points to the site-relative article path. Changing the linked post's address later can break the link.
+
+Use **Image**, paste a screenshot or drop image files into the editor. Uploads start immediately. Each batch shows progress, and **Retry** sends only failed files. Images use the filename as alternative text. Put the caret inside an inserted image and choose **Image** to edit the description, or edit the Markdown directly. Uploading stores files independently of saving the draft.
+
 ## Preview before saving
 
 Choose **Edit** to write, **Split** to see the rendered body beside the source, or **Preview** to read the body at full width. All three views share the title. In Split, the preview updates about 400 ms after you stop typing. If an update fails, choose **Retry** to refresh it without losing your edits.

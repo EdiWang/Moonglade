@@ -16,6 +16,27 @@ public class PostQueryTests
         return new BlogDbContext(options);
     }
 
+    [Fact]
+    public async Task QuickOpen_PublishedFilterAppliesBeforeResultLimit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var target = CreatePost(Guid.NewGuid(), "cloud-guide", PostStatus.Published, DateTime.UtcNow);
+        target.LastModifiedUtc = DateTime.UtcNow.AddDays(-10);
+        db.Post.AddRange(target, CreatePost(Guid.NewGuid(), "cloud-guide-old", PostStatus.Published, DateTime.UtcNow, true),
+            CreatePost(Guid.NewGuid(), "cloud", PostStatus.Published, DateTime.UtcNow));
+        for (var i = 0; i < 13; i++)
+            db.Post.Add(CreatePost(Guid.NewGuid(), $"cloud-guide-{i}", PostStatus.Draft, null));
+        await db.SaveChangesAsync(ct);
+
+        var handler = new QuickOpenPostsQueryHandler(db);
+        var links = await handler.HandleAsync(new("Cloud guide", PublishedOnly: true), ct);
+        Assert.Equal(target.Id, Assert.Single(links).Id);
+        var all = await handler.HandleAsync(new("Cloud guide"), ct);
+        Assert.Equal(12, all.Count);
+        Assert.All(all, item => Assert.Equal(PostStatus.Draft, item.Status));
+    }
+
     [Theory]
     [InlineData("markdown", "# Hello世界 [Cloud](https://example.com) `skip me`\n\n```cs\nvar code = 123;\n```", 4)]
     [InlineData("html", "<p>It's <em>one</em>中文 &amp; two</p><pre><code>skip this</code></pre>", 5)]

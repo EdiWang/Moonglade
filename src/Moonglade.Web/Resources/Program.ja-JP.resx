@@ -3000,4 +3000,27 @@
   <data name="Editor width" xml:space="preserve"><value>編集領域の幅</value></data>
   <data name="Sync scrolling" xml:space="preserve"><value>スクロール同期</value></data>
   <data name="Preview could not be updated." xml:space="preserve"><value>プレビューを更新できませんでした。</value></data>
+  <data name="Heading" xml:space="preserve"><value>見出し</value></data>
+  <data name="Bold" xml:space="preserve"><value>太字</value></data>
+  <data name="Italic" xml:space="preserve"><value>斜体</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>取り消し線</value></data>
+  <data name="Quote" xml:space="preserve"><value>引用</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>箇条書き</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>番号付きリスト</value></data>
+  <data name="Inline code" xml:space="preserve"><value>インラインコード</value></data>
+  <data name="Code block" xml:space="preserve"><value>コードブロック</value></data>
+  <data name="Published post" xml:space="preserve"><value>公開済みの記事</value></data>
+  <data name="Table" xml:space="preserve"><value>表</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>水平線</value></data>
+  <data name="Insert" xml:space="preserve"><value>挿入</value></data>
+  <data name="Plain text" xml:space="preserve"><value>プレーンテキスト</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>代替テキスト</value></data>
+  <data name="Apply" xml:space="preserve"><value>適用</value></data>
+  <data name="No results" xml:space="preserve"><value>結果なし</value></data>
+  <data name="Search failed" xml:space="preserve"><value>検索に失敗しました</value></data>
+  <data name="Text" xml:space="preserve"><value>テキスト</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>無効な URL</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>未対応の画像形式です</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>アップロードに失敗しました</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>閉じる</value></data>
 </root>

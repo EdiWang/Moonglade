@@ -70,6 +70,9 @@ public class PostControllerTests
 
         var matches = await client.GetFromJsonAsync<QuickOpenPost[]>("/api/post/quick-open?search=cloud%20STORAGE", ct);
         Assert.Equal([PostStatus.Draft, PostStatus.Draft, PostStatus.Published], matches!.Select(m => m.Status).Order());
+        var links = await client.GetFromJsonAsync<QuickOpenPost[]>(
+            "/api/post/quick-open?publishedOnly=true&search=cloud%20STORAGE", ct);
+        Assert.Equal(post.Id, Assert.Single(links!).Id);
         var timed = Assert.Single(matches!, m => m.Id == scheduled.Id);
         Assert.Equal(PostStatus.Draft, timed.Status);
         Assert.Equal(scheduled.ScheduledPublishTimeUtc, timed.ScheduledPublishTimeUtc);

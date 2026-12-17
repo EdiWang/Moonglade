@@ -132,6 +132,9 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
+- The Markdown post editor opts into `markdownTools` in `Moonglade.Editor.StaticAssets` 1.1.0. Keep CodeMirror commands, selection handling and upload retry in that package. Web provides localized labels, languages, progress through `POST /image` and published links via `GET /api/post/quick-open?publishedOnly=true`. Filter before the result limit and use the UTC publication date for links.
+- For local testing, pack the sibling editor and pass its package directory to restore on the command line only. Keep the normal PackageReference. Before release, restore the published version from NuGet.org with a clean package cache so the same-version local package cannot mask a missing release.
+
 - Send the last read or acknowledged `LastModifiedUtc` with every editor update. The handler compares versions at microsecond precision and EF checks concurrency during the write. A conflict pauses saving. Keep the current input available and require explicit confirmation to discard it.
 - Only new posts and unscheduled drafts participate in auto save and browser recovery. Scope local copies to the site, account, post and editing window. Expire them on editor startup after seven days. Save acknowledgements apply to the submitted snapshot, preserving later input.
 - Ordinary draft saves require a title or body. Keep an omitted slug, abstract, title or body empty in storage. Localize untitled labels in the UI and limit body excerpts to the draft list. Use the stored schedule and status to enforce complete publication fields on all other writes, including quick publication and scheduling.

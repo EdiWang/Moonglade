@@ -3049,4 +3049,27 @@
   <data name="Editor width" xml:space="preserve"><value>Largeur de l’éditeur</value></data>
   <data name="Sync scrolling" xml:space="preserve"><value>Défilement synchronisé</value></data>
   <data name="Preview could not be updated." xml:space="preserve"><value>Impossible d’actualiser l’aperçu.</value></data>
+  <data name="Heading" xml:space="preserve"><value>Titre de section</value></data>
+  <data name="Bold" xml:space="preserve"><value>Gras</value></data>
+  <data name="Italic" xml:space="preserve"><value>Italique</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>Barré</value></data>
+  <data name="Quote" xml:space="preserve"><value>Citation</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>Liste à puces</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>Liste numérotée</value></data>
+  <data name="Inline code" xml:space="preserve"><value>Code en ligne</value></data>
+  <data name="Code block" xml:space="preserve"><value>Bloc de code</value></data>
+  <data name="Published post" xml:space="preserve"><value>Article publié</value></data>
+  <data name="Table" xml:space="preserve"><value>Tableau</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>Ligne horizontale</value></data>
+  <data name="Insert" xml:space="preserve"><value>Insérer</value></data>
+  <data name="Plain text" xml:space="preserve"><value>Texte brut</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>Texte alternatif</value></data>
+  <data name="Apply" xml:space="preserve"><value>Appliquer</value></data>
+  <data name="No results" xml:space="preserve"><value>Aucun résultat</value></data>
+  <data name="Search failed" xml:space="preserve"><value>Échec de la recherche</value></data>
+  <data name="Text" xml:space="preserve"><value>Texte</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>URL non valide</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>Format d’image non pris en charge</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>Échec du téléversement</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Fermer</value></data>
 </root>
