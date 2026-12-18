@@ -95,7 +95,7 @@ export function createLivePreview() {
             }, true);
             frame.addEventListener('load', () => {
                 const doc = frame.contentDocument;
-                if (!doc.querySelector('.post-content')) return;
+                if (this.viewMode === 'edit' || !doc.querySelector('.post-content')) return;
                 reader = doc.scrollingElement;
                 doc.addEventListener('pointerdown', () => {
                     if (this.propertiesOpen && (!this.propertiesPinned || this.viewMode === 'split')) this.closeProperties(false);
@@ -149,6 +149,9 @@ export function createLivePreview() {
             if (!temporary) this.rememberView();
             if (mode === 'edit') {
                 queue.cancel();
+                observer?.disconnect();
+                observer = reader = displayedSource = displayedFormat = undefined;
+                frame.removeAttribute('srcdoc');
                 this.previewBusy = false;
             }
             this.$nextTick(() => {
@@ -183,7 +186,9 @@ export function createLivePreview() {
 
         displayPreview(html, source, format) {
             const doc = frame.contentDocument;
-            const ratio = this.viewMode === 'split' && this.linked ? scrollRatio(this.sourceScroll()) : scrollRatio(reader);
+            const ratio = this.viewMode === 'split' && this.linked
+                ? scrollRatio(this.sourceScroll())
+                : displayedSource === undefined ? lastRatio : scrollRatio(reader);
             const article = doc.querySelector('.post-content');
             doc.documentElement.dataset.bsTheme = document.documentElement.dataset.bsTheme || 'light';
             article.replaceChildren(articleContent(html));

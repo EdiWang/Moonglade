@@ -13,8 +13,8 @@ import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { hasPostBody } from './admin.editpost.checks.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=5';
 import { createFormMixin } from './admin.editpost.form.mjs?v=8';
-import { createWritingMixin } from './admin.editpost.writing.mjs';
-import { createLivePreview } from './admin.editpost.live.mjs?v=2';
+import { createWritingMixin } from './admin.editpost.writing.mjs?v=2';
+import { createLivePreview } from './admin.editpost.live.mjs?v=3';
 import { createSavingMixin } from './admin.editpost.saving.mjs?v=8';
 
 Alpine.data('postEditor', () => ({

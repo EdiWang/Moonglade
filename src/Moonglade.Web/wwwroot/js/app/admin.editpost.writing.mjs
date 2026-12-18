@@ -106,6 +106,7 @@ export function createWritingMixin() {
         },
 
         refreshOutline() {
+            if (this.viewMode !== 'preview') previewNodes = [];
             if (!this.outlineVisible()) return;
             if (this.viewMode === 'preview') {
                 previewNodes = Array.from(frame.contentDocument.querySelectorAll('.post-content :is(' + selectors + ')'))

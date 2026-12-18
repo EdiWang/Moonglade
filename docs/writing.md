@@ -46,6 +46,8 @@ Use **Image**, paste a screenshot or drop image files into the editor. Uploads s
 
 Choose **Edit** to write, **Split** to see the rendered body beside the source, or **Preview** to read the body at full width. All three views share the title. In Split, the preview updates about 400 ms after you stop typing. If an update fails, choose **Retry** to refresh it without losing your edits.
 
+Returning to **Edit** releases the rendered preview. Reopening it renders the current text again and restores the relative reading position. In **Split** with **Sync scrolling** enabled, the preview follows the editor position.
+
 Drag the divider or focus it and press the left or right arrow key. **Sync scrolling** links the panes by percentage in both directions. Turn it off to read a different section while writing. The browser remembers your view, divider position and sync preference. Split temporarily hides a pinned settings panel. Open settings as an overlay while writing, then leave Split to restore the pinned panel.
 
 Choose **Website preview** to open a snapshot of the editor in a new tab. You can preview a new post, a draft, a scheduled post or unpublished changes to a live article. The title, slug and abstract can be empty. The snapshot includes the current body and selected tags and categories.

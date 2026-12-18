@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewQueue, scrollRatio } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.live.mjs';
+import { createLivePreview, previewQueue, scrollRatio } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.live.mjs';
+
+test('leaving split releases the rendered document and reopening requests a new preview', () => {
+    const frame = {
+        addEventListener() {},
+        hasAttribute() { return this.srcdoc !== undefined; },
+        removeAttribute(name) { delete this[name]; }
+    };
+    const editor = {
+        ...createLivePreview(),
+        $refs: {
+            liveFrame: frame, livePane: {}, liveDocument: { innerHTML: '<article></article>' },
+            sourcePane: { addEventListener() {}, querySelector() {}, scrollHeight: 500, clientHeight: 100, scrollTop: 200 }
+        },
+        formData: { contentType: 'markdown' },
+        syncEditorContent() {}, $watch() {}, $nextTick(callback) { callback(); }
+    };
+    editor.setupLivePreview();
+    editor.setView('split');
+    assert.ok(frame.srcdoc);
+    editor.setView('edit');
+    assert.equal(frame.srcdoc, undefined);
+    assert.equal(editor.sourceScroll().scrollTop, 200);
+    editor.setView('split');
+    assert.ok(frame.srcdoc);
+    editor.destroy();
+});
 
 test('live preview coalesces typing and rejects older responses even if abort is ignored', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
