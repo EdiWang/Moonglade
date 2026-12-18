@@ -18,6 +18,14 @@ Choose **Publish Now** or **Schedule Publish** and review **Include in feed and 
 
 To change a scheduled post, choose **Publish** and then **Reschedule** or **Publish Now**. Both submit the current editor content. To remove a schedule, first save any changes with **Update**, then choose **Publish**, **Cancel schedule** and confirm. The editor reloads the ordinary draft.
 
+## Update a published post
+
+Select **Published** to open the live article. **Website preview** shows your current edits in a separate tab. Readers continue to see the saved version until you confirm an update.
+
+Choose **Update** or press Ctrl+S (Command+S on macOS) to compare the current input with the last version loaded or saved in this editor. The panel lists changed fields and shows removed (−) and added (+) lines of Markdown or HTML source. Expand the unchanged lines for more context. **Cancel** returns to editing. **Discard changes** asks before loading the latest server version, including changes made by another editor.
+
+Changing the title never rewrites a published post’s slug. To change the permalink, unlock the slug in **Post settings**, edit it and confirm the old and proposed addresses in the update panel. Existing links can break. The server can append a suffix if the proposed address is taken. **Confirm update** preserves the original publication time and makes the changes visible immediately. If another writer saved first, the editor pauses saving and keeps your input available to copy or save as a new draft.
+
 ## Outline and focus mode
 
 Choose **Outline** to navigate Markdown or rich HTML headings. The outline ignores code samples. The arrows fold branches in the outline only. A warning marks a skipped level, treating the post title as H1. Select a heading to move to that section. In Preview the outline follows the rendered body. In Split it opens temporarily over the editor and closes after a jump.

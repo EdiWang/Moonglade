@@ -31,9 +31,11 @@
             <span x-show="!postId">@SharedLocalizer["New Post"]</span>
             <span x-show="postId && isDraftPost()"><i class="bi-file-earmark-text me-1"></i>@SharedLocalizer["Draft"]</span>
             <span x-show="isScheduledPost()" x-html="scheduleInfoHtml"></span>
-            <span x-show="formData.postStatus === 'Published'" class="text-success-emphasis">
-                <i class="bi-check-circle me-1"></i>@SharedLocalizer["Published"]
-            </span>
+            <a x-show="formData.postStatus === 'Published'" class="text-success-emphasis text-decoration-none"
+               data-base="@Url.Content("~/Post/")" :href="publicUrl($el.dataset.base)" target="_blank" rel="noopener"
+               title="@SharedLocalizer["View live post"]" aria-label="@SharedLocalizer["View live post"]">
+                <i class="bi-check-circle me-1"></i>@SharedLocalizer["Published"] <i class="bi-box-arrow-up-right"></i>
+            </a>
         </div>
         <div class="writing-tools d-flex gap-2 align-items-center" x-cloak x-show.important="editorReady">
             <button type="button" class="btn btn-sm btn-outline-secondary" x-show="!focusMode"
@@ -83,7 +85,7 @@
                         <label>@SharedLocalizer["Line numbers"]<input type="checkbox" class="form-check-input" x-model="writing.numbers" /></label>
                         <label>@SharedLocalizer["Wrap lines"]<input type="checkbox" class="form-check-input" x-model="writing.wrap" /></label>
                     </div>
-                    <button type="button" class="btn btn-sm btn-link p-0" x-on:click="resetWriting">@SharedLocalizer["Reset preferences"]</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="resetWriting">@SharedLocalizer["Reset preferences"]</button>
                 </div>
             </div>
         </div>
@@ -110,7 +112,7 @@
             <button type="submit" form="post-edit-form"
                     class="btn" :class="isDraftPost() ? 'btn-outline-accent' : 'btn-accent'"
                     id="btn-save"
-                    x-bind:disabled="conflict || isSaving || !editorReady || switchingFormat">
+                    x-bind:disabled="conflict || isSaving || !editorReady || switchingFormat || pendingUploads > 0">
                 <span x-show="isDraftPost()" x-cloak>@SharedLocalizer["Save"]</span>
                 <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
             </button>
@@ -212,15 +214,13 @@
      data-saved-at="@SharedLocalizer["Saved at {0}"]"
      data-unsaved-changes="@SharedLocalizer["You have unsaved changes, are you sure to leave this page?"]"
      data-modify-slug="@SharedLocalizer["Modify Slug"]"
-     data-modify-slug-warning="@SharedLocalizer["This post was published for a period of time, changing slug will result in breaking SEO, would you like to continue?"]"
+     data-modify-slug-warning="@SharedLocalizer["Changing the slug may break existing links. Unlock it for editing?"]"
      data-unpublish-title="@SharedLocalizer["Unpublish Post"]"
      data-unpublish-warning="@SharedLocalizer["Unpublishing this post will remove it from the public site and turn it into a draft. This will have impact on SEO. Please confirm."]"
      data-post-unpublished="@SharedLocalizer["Post unpublished"]"
      data-confirm="@SharedLocalizer["Confirm"]"
      data-modify="@SharedLocalizer["Modify"]"
      data-update-scheduled="@SharedLocalizer["Update scheduled post"]"
-     data-update-published="@SharedLocalizer["Update published post"]"
-     data-update-warning="@SharedLocalizer["Readers will see these changes immediately."]"
      data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"></div>
 
 <dialog id="draft-recovery" aria-labelledby="recovery-title" class="rounded border bg-body text-body shadow p-4">
@@ -230,7 +230,7 @@
         <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-accent" value="restore">@SharedLocalizer["Restore"]</button>
             <button class="btn btn-outline-secondary" value="skip">@SharedLocalizer["Later"]</button>
-            <button class="btn btn-link text-danger ms-auto" value="discard">@SharedLocalizer["Discard local copy"]</button>
+            <button class="btn btn-outline-danger ms-auto" value="discard">@SharedLocalizer["Discard local copy"]</button>
         </div>
     </form>
 </dialog>
@@ -330,7 +330,7 @@
                     </div>
                     <div x-show="previewError" role="alert" class="px-3 py-1 bg-warning-subtle small">
                         @SharedLocalizer["Preview could not be updated."]
-                        <button type="button" class="btn btn-link btn-sm" x-on:click="refreshPreview(true)">@SharedLocalizer["Retry"]</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" x-on:click="refreshPreview(true)">@SharedLocalizer["Retry"]</button>
                     </div>
                     <iframe class="live-frame" x-ref="liveFrame" title="@SharedLocalizer["Live preview"]"
                             sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
@@ -359,17 +359,25 @@
                 <i class="bi-exclamation-circle"></i>
                 <span x-show="!uncertainCreation">@SharedLocalizer["Save failed"]</span>
                 <span x-show="uncertainCreation">@SharedLocalizer["Save not confirmed. Check drafts before retrying."]</span>
-                <button class="btn btn-link btn-sm p-0" :disabled="offline" x-on:click="retrySave">@SharedLocalizer["Retry"]</button>
+                <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="offline" x-on:click="retrySave">@SharedLocalizer["Retry"]</button>
             </span>
             <template x-if="!isSaving && !saveFailed && !conflict">
                 <span>
                     <span x-show="waiting">@SharedLocalizer["Auto save is waiting for required fields."]</span>
-                    <span x-show="!waiting && isFormDirty"><i class="bi-circle-fill"></i> @SharedLocalizer["Unsaved changes"]</span>
+                    <span x-show="!waiting && isFormDirty">
+                        <i class="bi-circle-fill"></i>
+                        <span x-show="formData.postStatus !== 'Published'">@SharedLocalizer["Unsaved changes"]</span>
+                        <span x-show="formData.postStatus === 'Published'">@SharedLocalizer["Readers still see the saved version."]</span>
+                    </span>
                     <span x-show="!isFormDirty && !postId">@SharedLocalizer["Not saved yet"]</span>
                     <span x-show="!isFormDirty && postId"><i class="bi-check2"></i> <span x-text="savedAt ? getString('savedAt').replace('{0}', savedAt) : ''"></span></span>
                 </span>
             </template>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="reloadLatest"
+                x-show="formData.postStatus === 'Published' && isFormDirty && !conflict" :disabled="isSaving || offline || pendingUploads > 0">
+            @SharedLocalizer["Discard changes"]
+        </button>
         <div x-show="isDraftPost() && !conflict" class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" role="switch" id="auto-save-toggle"
                    :checked="autoEnabled" x-on:change="toggleAutoSave($event.target.checked)" aria-describedby="auto-save-status">
@@ -378,4 +386,5 @@
     </footer>
 
     <partial name="_PublishPanel" />
+    <partial name="_UpdatePanel" />
 </div>

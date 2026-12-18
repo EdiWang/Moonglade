@@ -170,6 +170,7 @@ export function createSavingMixin() {
             this.backup();
             if (err.status === 409) {
                 this.conflict = true;
+                this.$refs?.updatePanel?.close();
                 if (this.$refs?.publishPanel?.open) this.closePublishPanel();
                 return;
             }

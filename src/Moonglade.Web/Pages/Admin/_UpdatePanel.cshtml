@@ -1,0 +1,85 @@
+<dialog id="update-panel" x-ref="updatePanel" aria-labelledby="update-heading" class="bg-body text-body border-0 p-0 shadow"
+        x-on:cancel="if (isSaving) $event.preventDefault()" x-on:close="clearReview"
+        data-title="@SharedLocalizer["Title"]" data-abstract="@SharedLocalizer["Abstract"]"
+        data-selected-cat-ids="@SharedLocalizer["Categories"]" data-tags="@SharedLocalizer["Tags"]"
+        data-author="@SharedLocalizer["Author"]" data-language-code="@SharedLocalizer["Language"]"
+        data-keywords="@SharedLocalizer["Keywords"]" data-enable-comment="@SharedLocalizer["Enable Comment"]"
+        data-featured="@SharedLocalizer["Featured"]" data-is-outdated="@SharedLocalizer["Mark as outdated"]"
+        data-contains-ai-assisted-content="@SharedLocalizer["Contains AI-assisted content"]"
+        data-feed-included="@SharedLocalizer["Include in feed and sitemap"]"
+        data-yes="@SharedLocalizer["Yes"]" data-no="@SharedLocalizer["No"]">
+    <header class="border-bottom px-4 py-3">
+        <div class="d-flex align-items-center gap-3">
+            <h2 id="update-heading" class="h5 mb-0 me-auto">@SharedLocalizer["Update published post"]</h2>
+            <button type="button" class="btn-close" aria-label="@SharedLocalizer["Close"]" :disabled="isSaving" x-on:click="$refs.updatePanel.close()"></button>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+            <a class="btn btn-sm btn-outline-secondary" data-base="@Url.Content("~/Post/")" :href="publicUrl($el.dataset.base)" target="_blank" rel="noopener">
+                <i class="bi-box-arrow-up-right me-1"></i>@SharedLocalizer["View live post"]
+            </a>
+            <button type="submit" form="post-preview-form" class="btn btn-sm btn-outline-secondary">
+                <i class="bi-eye me-1"></i>@SharedLocalizer["Website preview"]
+            </button>
+        </div>
+    </header>
+    <div class="overflow-auto px-4 py-3" x-ref="updateBody">
+        <div class="small text-body-secondary mb-2">
+            <i class="bi-clock me-1"></i>@SharedLocalizer["Publication time unchanged"] · <span x-text="formatDateString(publishedUtc)"></span>
+        </div>
+        <div class="small text-body-secondary" x-show="!linkChanged">
+            <i class="bi-link-45deg me-1"></i>@SharedLocalizer["Permalink unchanged"]
+        </div>
+        <div x-show="linkChanged" class="alert alert-warning text-break small mb-0">
+            <strong><i class="bi-exclamation-triangle me-1"></i>@SharedLocalizer["Existing links may stop working."]</strong>
+            <div class="mt-2">@SharedLocalizer["Current URL"]</div>
+            <div dir="ltr" class="fw-semibold" data-base="@Url.Content("~/Post/")" x-text="publicUrl($el.dataset.base)"></div>
+            <div class="mt-2">@SharedLocalizer["URL preview"]</div>
+            <div dir="ltr" class="fw-semibold" data-base="@Url.Content("~/Post/")" x-text="urlPreview($el.dataset.base)"></div>
+            <div class="form-check mt-3">
+                <input class="form-check-input" id="confirm-link" type="checkbox" x-model="linkConfirmed" :disabled="isSaving">
+                <label class="form-check-label" for="confirm-link">@SharedLocalizer["I confirm the permalink change."]</label>
+            </div>
+        </div>
+        <p class="mt-4" x-show="!hasChanges()">@SharedLocalizer["No changes to update."]</p>
+        <template x-for="field in changes" :key="field.key">
+            <section class="border-top mt-3 pt-3">
+                <h3 class="fs-6" x-text="$refs.updatePanel.dataset[field.key]"></h3>
+                <div class="diff removed" x-text="field.before"></div>
+                <div class="diff added" x-text="field.after"></div>
+            </section>
+        </template>
+        <section class="border-top mt-3 pt-3" x-show="sourceChanges.length">
+            <h3 class="fs-6">@SharedLocalizer["Content"] <small class="text-body-secondary" x-text="formData.contentType === 'html' ? 'HTML' : 'Markdown'"></small></h3>
+            <div class="source-diff border rounded overflow-hidden">
+                <template x-for="(group, index) in sourceChanges" :key="index">
+                    <div>
+                        <template x-if="group.kind !== 'fold'">
+                            <div class="diff" :class="group.kind" x-text="group.text"></div>
+                        </template>
+                        <template x-if="group.kind === 'fold'">
+                            <details>
+                                <summary class="small text-body-secondary bg-body-tertiary px-2 py-1">
+                                    @SharedLocalizer["Unchanged lines"] · <span x-text="group.count"></span>
+                                </summary>
+                                <div class="diff context" x-text="group.text"></div>
+                            </details>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </section>
+    </div>
+    <div class="border-top px-4 py-3">
+        <div role="alert" class="text-danger mb-2 text-break" x-show="updateError" x-text="updateError"></div>
+        <div class="small mb-3 text-body-secondary" x-show="hasChanges()">@SharedLocalizer["Readers will see these changes immediately."]</div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-danger me-auto" x-show="hasChanges()" :disabled="isSaving || offline"
+                    x-on:click="reloadLatest">@SharedLocalizer["Discard changes"]</button>
+            <button type="button" class="btn btn-outline-secondary ms-auto" :disabled="isSaving" x-on:click="$refs.updatePanel.close()">@SharedLocalizer["Cancel"]</button>
+            <button type="button" id="confirm-update" class="btn btn-accent" x-on:click="submitUpdate"
+                    :disabled="isSaving || offline || conflict || !hasChanges() || (linkChanged && !linkConfirmed)">
+                <i x-show="isSaving" class="spinner-border spinner-border-sm"></i>@SharedLocalizer["Confirm update"]
+            </button>
+        </div>
+    </div>
+</dialog>

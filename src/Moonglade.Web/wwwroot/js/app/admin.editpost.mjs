@@ -6,15 +6,16 @@ import { success, error } from './toastService.mjs';
 import { keepAlive } from './admin.editor.module.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
-import { createSlugMixin } from './admin.editpost.slug.mjs';
+import { createReviewMixin } from './admin.editpost.review.mjs';
+import { createSlugMixin } from './admin.editpost.slug.mjs?v=2';
 import { createEditorMixin } from './admin.editpost.editor.mjs?v=6';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { hasPostBody } from './admin.editpost.checks.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=5';
-import { createFormMixin } from './admin.editpost.form.mjs?v=7';
+import { createFormMixin } from './admin.editpost.form.mjs?v=8';
 import { createWritingMixin } from './admin.editpost.writing.mjs';
 import { createLivePreview } from './admin.editpost.live.mjs?v=2';
-import { createSavingMixin } from './admin.editpost.saving.mjs?v=7';
+import { createSavingMixin } from './admin.editpost.saving.mjs?v=8';
 
 Alpine.data('postEditor', () => ({
     postId: null,
@@ -53,6 +54,7 @@ Alpine.data('postEditor', () => ({
 
     ...createPropertiesMixin(),
     ...createSlugMixin(),
+    ...createReviewMixin(),
     ...createEditorMixin(),
     tagInput: createTagInput(),
     categoryInput: createTagInput(true),
@@ -174,8 +176,9 @@ Alpine.data('postEditor', () => ({
                 contentType: data.contentType || 'html'
             };
 
-            // Determine warnSlugModification: post published > 3 days ago
-            if (data.publishDate) {
+            // Keep the existing age rule for previously published drafts.
+            if (data.postStatus === 'Published') this.warnSlugModification = true;
+            else if (data.publishDate) {
                 const pubDate = parseUtcDate(data.publishDate);
                 if (pubDate) {
                     const daysSincePublish = (Date.now() - pubDate.getTime()) / (1000 * 60 * 60 * 24);
@@ -241,11 +244,9 @@ Alpine.data('postEditor', () => ({
     },
 
     confirmUpdate() {
-        const scheduled = this.isScheduledPost();
-        const title = this.getString(scheduled ? 'updateScheduled' : 'updatePublished');
-        const message = scheduled
-            ? this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString())
-            : this.getString('updateWarning');
+        if (this.formData.postStatus === 'Published') return this.reviewUpdate();
+        const title = this.getString('updateScheduled');
+        const message = this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString());
         showConfirmModal({
             title,
             body: escapeHtml(message),
@@ -331,11 +332,17 @@ Alpine.data('postEditor', () => ({
             this.syncEditorContent();
             this.isFormDirty = this.hasUnsavedChanges();
 
+            if (this.formData.postStatus === 'Published') {
+                this.warnSlugModification = true;
+                this.slugUnlocked = false;
+                this.$refs?.updatePanel?.close();
+            }
             ok = true;
             if (!automatic) success(this.getString('postSaved'));
         } catch (err) {
             this.failedSave(action, err);
             if (action === 'publish') this.publishError = err.message || String(err);
+            else if (this.$refs?.updatePanel?.open) this.updateError = err.message || String(err);
             else if (!automatic && err.status !== 409) error(err.message || String(err));
         } finally {
             this.finishSave(ok);

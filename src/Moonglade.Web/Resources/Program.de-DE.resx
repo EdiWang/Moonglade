@@ -3050,4 +3050,15 @@
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>Speichern Sie die Änderungen, bevor Sie die Planung aufheben.</value></data>
   <data name="Required changes" xml:space="preserve"><value>Erforderliche Änderungen</value></data>
   <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>Slug aus Kleinbuchstaben, Ziffern und Bindestrichen eingeben</value></data>
+  <data name="View live post" xml:space="preserve"><value>Online-Beitrag ansehen</value></data>
+  <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>Eine Änderung des Slugs kann bestehende Links ungültig machen. Bearbeitung freigeben?</value></data>
+  <data name="Readers still see the saved version." xml:space="preserve"><value>Leser sehen weiterhin die gespeicherte Version.</value></data>
+  <data name="Publication time unchanged" xml:space="preserve"><value>Veröffentlichungszeit bleibt gleich</value></data>
+  <data name="Permalink unchanged" xml:space="preserve"><value>Permalink bleibt gleich</value></data>
+  <data name="Existing links may stop working." xml:space="preserve"><value>Bisherige Links funktionieren möglicherweise nicht mehr.</value></data>
+  <data name="Current URL" xml:space="preserve"><value>Aktuelle URL</value></data>
+  <data name="I confirm the permalink change." xml:space="preserve"><value>Ich bestätige die Änderung des Permalinks.</value></data>
+  <data name="No changes to update." xml:space="preserve"><value>Keine Änderungen vorhanden.</value></data>
+  <data name="Unchanged lines" xml:space="preserve"><value>Unveränderte Zeilen</value></data>
+  <data name="Confirm update" xml:space="preserve"><value>Aktualisierung bestätigen</value></data>
 </root>

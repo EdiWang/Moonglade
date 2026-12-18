@@ -69,7 +69,7 @@
                     <div x-show="scheduleState === 'loading'" class="spinner-border spinner-border-sm"></div>
                     <div x-show="scheduleState === 'failed'">
                         @SharedLocalizer["Could not load scheduled posts."]
-                        <button type="button" class="btn btn-link btn-sm p-0" x-on:click="loadSchedule">@SharedLocalizer["Retry"]</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" x-on:click="loadSchedule">@SharedLocalizer["Retry"]</button>
                     </div>
                     <div x-show="scheduleState === 'ready' && !sameDay().length">@SharedLocalizer["No other posts scheduled"]</div>
                     <template x-for="item in sameDay()" :key="item.id">

@@ -3050,4 +3050,15 @@
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>請先更新文章，再取消定時發佈。</value></data>
   <data name="Required changes" xml:space="preserve"><value>發佈前必須修正</value></data>
   <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>填寫 Slug，僅可使用小寫英文字母、數字和連字號</value></data>
+  <data name="View live post" xml:space="preserve"><value>查看線上文章</value></data>
+  <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>修改 Slug 可能導致現有連結失效。確定解鎖並編輯嗎？</value></data>
+  <data name="Readers still see the saved version." xml:space="preserve"><value>修改尚未上線，讀者仍看到原文。</value></data>
+  <data name="Publication time unchanged" xml:space="preserve"><value>發佈時間不變</value></data>
+  <data name="Permalink unchanged" xml:space="preserve"><value>固定連結不變</value></data>
+  <data name="Existing links may stop working." xml:space="preserve"><value>原有連結可能失效。</value></data>
+  <data name="Current URL" xml:space="preserve"><value>目前網址</value></data>
+  <data name="I confirm the permalink change." xml:space="preserve"><value>我確認變更固定連結。</value></data>
+  <data name="No changes to update." xml:space="preserve"><value>沒有需要更新的修改。</value></data>
+  <data name="Unchanged lines" xml:space="preserve"><value>未修改行數</value></data>
+  <data name="Confirm update" xml:space="preserve"><value>確認更新</value></data>
 </root>
