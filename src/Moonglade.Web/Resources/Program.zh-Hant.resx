@@ -3035,4 +3035,19 @@
   <data name="Reset preferences" xml:space="preserve"><value>還原預設值</value></data>
   <data name="Add headings to see the outline." xml:space="preserve"><value>為內文加入標題後，大綱會顯示在這裏。</value></data>
   <data name="Skipped heading level" xml:space="preserve"><value>標題層級有跳級</value></data>
+  <data name="Publish time" xml:space="preserve"><value>發佈時間</value></data>
+  <data name="Check tag names and length" xml:space="preserve"><value>檢查標籤名稱和長度</value></data>
+  <data name="Cancel this schedule and return the post to drafts?" xml:space="preserve"><value>取消定時發佈，將文章轉為一般草稿？</value></data>
+  <data name="Required fields complete" xml:space="preserve"><value>必填項目已完成</value></data>
+  <data name="Enter a title" xml:space="preserve"><value>填寫標題</value></data>
+  <data name="Publish checks" xml:space="preserve"><value>發佈前檢查</value></data>
+  <data name="Choose a category" xml:space="preserve"><value>選擇分類</value></data>
+  <data name="Optional suggestions" xml:space="preserve"><value>可選建議</value></data>
+  <data name="Keywords" xml:space="preserve"><value>關鍵字</value></data>
+  <data name="No other posts scheduled" xml:space="preserve"><value>當天沒有其他定時文章</value></data>
+  <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>請選擇未來的時間，避開夏令時間切換時跳過或重複的時段。</value></data>
+  <data name="Add an abstract" xml:space="preserve"><value>填寫摘要</value></data>
+  <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>請先更新文章，再取消定時發佈。</value></data>
+  <data name="Required changes" xml:space="preserve"><value>發佈前必須修正</value></data>
+  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>填寫 Slug，僅可使用小寫英文字母、數字和連字號</value></data>
 </root>

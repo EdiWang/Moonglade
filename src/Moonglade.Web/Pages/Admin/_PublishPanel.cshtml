@@ -1,0 +1,114 @@
+<dialog id="publish-panel" x-ref="publishPanel" aria-labelledby="publish-heading" class="bg-body text-body border-0 p-0 shadow"
+        x-on:cancel.prevent="if (!isSaving) closePublishPanel()"
+        data-title="@SharedLocalizer["Enter a title"]"
+        data-body="@SharedLocalizer["Please enter content."]"
+        data-abstract="@SharedLocalizer["Add an abstract"]"
+        data-slug="@SharedLocalizer["Enter a slug using lowercase letters, digits and hyphens"]"
+        data-author="@SharedLocalizer["Author"] · 64"
+        data-keywords="@SharedLocalizer["Keywords"] · 256"
+        data-language="@SharedLocalizer["Language"]"
+        data-tags="@SharedLocalizer["Check tag names and length"]"
+        data-categories="@SharedLocalizer["Choose a category"]"
+        data-no-tags="@SharedLocalizer["Add tags"]">
+    <header class="d-flex align-items-center gap-3 border-bottom px-4 py-3">
+        <h2 id="publish-heading" class="h5 mb-0 me-auto">@SharedLocalizer["Publish"]</h2>
+        <button type="submit" form="post-preview-form" class="btn btn-sm btn-outline-secondary">
+            <i class="bi-box-arrow-up-right me-1"></i>@SharedLocalizer["Website preview"]
+        </button>
+        <button type="button" class="btn-close" aria-label="@SharedLocalizer["Close"]" :disabled="isSaving" x-on:click="closePublishPanel()"></button>
+    </header>
+    <div class="overflow-auto px-4" x-ref="publishBody">
+        <section class="py-3 border-bottom">
+            <h3 class="fs-6">@SharedLocalizer["Publish checks"]</h3>
+            <div x-show="issues().errors.length" class="text-danger-emphasis">
+                <strong>@SharedLocalizer["Required changes"]</strong>
+                <template x-for="key in issues().errors" :key="key">
+                    <button type="button" class="issue btn text-danger-emphasis" x-on:click="focusIssue(key)">
+                        <i class="bi-exclamation-circle"></i><span x-text="$refs.publishPanel.dataset[key]"></span><i class="bi-chevron-right ms-auto"></i>
+                    </button>
+                </template>
+            </div>
+            <div x-show="!issues().errors.length" class="text-success-emphasis">
+                <i class="bi-check-circle me-1"></i>@SharedLocalizer["Required fields complete"]
+            </div>
+            <div class="mt-3" x-show="issues().suggestions.length">
+                <strong class="text-body-secondary">@SharedLocalizer["Optional suggestions"]</strong>
+                <template x-for="key in issues().suggestions" :key="key">
+                    <button type="button" class="issue btn text-body" x-on:click="focusIssue(key)">
+                        <i class="bi-plus-circle"></i><span x-text="$refs.publishPanel.dataset[key]"></span><i class="bi-chevron-right ms-auto"></i>
+                    </button>
+                </template>
+            </div>
+        </section>
+        <fieldset class="py-3" :disabled="isSaving || confirmingCancel">
+            <legend class="fs-6 fw-semibold">@SharedLocalizer["Publish time"]</legend>
+            <div class="btn-group w-100 mb-3">
+                <button type="button" class="btn btn-outline-secondary" :aria-pressed="!enableSchedule"
+                        :class="{active: !enableSchedule}" x-on:click="selectTiming(false)">@SharedLocalizer["Publish Now"]</button>
+                <button type="button" class="btn btn-outline-secondary" :aria-pressed="enableSchedule"
+                        :class="{active: enableSchedule}" x-on:click="selectTiming(true)">@SharedLocalizer["Schedule Publish"]</button>
+            </div>
+            <div x-show="enableSchedule">
+                <label for="publishTime" class="form-label">@SharedLocalizer["New publish time"]</label>
+                <input id="publishTime" type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
+                       :aria-invalid="timeInvalid()" aria-describedby="time-error" :disabled="!enableSchedule" required />
+                <div id="time-error" class="text-danger small mt-1" x-show="timeInvalid()">@SharedLocalizer["Choose a future time that occurs exactly once in your time zone."]</div>
+                <div class="d-flex flex-wrap gap-2 my-2">
+                    <template x-for="hours in [1, 3, 24]">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjustTime(hours)">+<span x-text="hours"></span> @SharedLocalizer["h"]</button>
+                    </template>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjustTime('tomorrow')">@SharedLocalizer["Tomorrow"]</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="adjustTime('week')">@SharedLocalizer["Next week"]</button>
+                </div>
+            </div>
+            <div class="rounded bg-body-tertiary p-3">
+                <div class="fw-semibold" x-text="publishSummary()"></div>
+                <div class="small text-body-secondary"><i class="bi-globe me-1"></i><span x-text="formData.clientTimeZoneId"></span></div>
+                <div x-show="enableSchedule && !timeInvalid()" class="border-top pt-2 mt-2 small">
+                    <strong>@SharedLocalizer["Also scheduled on this date"]</strong>
+                    <div x-show="scheduleState === 'loading'" class="spinner-border spinner-border-sm"></div>
+                    <div x-show="scheduleState === 'failed'">
+                        @SharedLocalizer["Could not load scheduled posts."]
+                        <button type="button" class="btn btn-link btn-sm p-0" x-on:click="loadSchedule">@SharedLocalizer["Retry"]</button>
+                    </div>
+                    <div x-show="scheduleState === 'ready' && !sameDay().length">@SharedLocalizer["No other posts scheduled"]</div>
+                    <template x-for="item in sameDay()" :key="item.id">
+                        <div class="text-break mt-1" x-text="item.label"></div>
+                    </template>
+                </div>
+            </div>
+            <div class="form-check form-switch mt-3">
+                <input type="checkbox" class="form-check-input" x-model="publishFeedIncluded" id="publishFeedIncluded">
+                <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
+            </div>
+        </fieldset>
+        <section class="border-top py-3" x-show="isScheduledPost()">
+            <div class="mb-2" x-html="scheduleInfoHtml"></div>
+            <div x-show="isFormDirty || pendingUploads" class="small text-body-secondary mb-2">@SharedLocalizer["Save changes before cancelling the schedule."]</div>
+            <button class="btn btn-sm btn-outline-danger" type="button" :disabled="isSaving || offline || isFormDirty || pendingUploads > 0"
+                    x-show="!confirmingCancel" x-on:click="confirmingCancel = true">@SharedLocalizer["Cancel schedule"]</button>
+            <div x-show="confirmingCancel" role="alert">
+                <p>@SharedLocalizer["Cancel this schedule and return the post to drafts?"]</p>
+                <button type="button" class="btn btn-sm btn-danger" x-on:click="cancelSchedule" :disabled="isSaving || offline || isFormDirty || pendingUploads > 0">@SharedLocalizer["Cancel schedule"]</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="confirmingCancel = false" :disabled="isSaving">@SharedLocalizer["Back"]</button>
+            </div>
+        </section>
+    </div>
+    <div class="border-top px-4 py-3">
+        <div class="text-danger text-break mb-2" role="alert" x-show="publishError" x-text="publishError"></div>
+        <div x-show="saveFailed && uncertainCreation" class="text-danger mb-2">@SharedLocalizer["Save not confirmed. Check drafts before retrying."]</div>
+        <div x-show="offline" class="text-warning-emphasis mb-2"><i class="bi-cloud-slash"></i> @SharedLocalizer["Offline"]</div>
+        <div class="d-flex gap-2 justify-content-end">
+            <div x-show="isSaving || pendingUploads" class="spinner-border spinner-border-sm align-self-center me-auto" role="status">
+                <span class="visually-hidden">@SharedLocalizer["Loading..."]</span>
+            </div>
+            <button type="button" class="btn btn-outline-secondary" x-on:click="closePublishPanel(true)" :disabled="isSaving">@SharedLocalizer["Cancel"]</button>
+            <button type="button" id="confirm-publish" class="btn btn-accent" x-on:click="submitPublish"
+                    :disabled="isSaving || confirmingCancel || pendingUploads || conflict || offline || issues().errors.length > 0 || timeInvalid()">
+                <span x-show="!enableSchedule">@SharedLocalizer["Publish Now"]</span>
+                <span x-show="enableSchedule && isDraftPost()">@SharedLocalizer["Schedule Publish"]</span>
+                <span x-show="enableSchedule && !isDraftPost()">@SharedLocalizer["Reschedule"]</span>
+            </button>
+        </div>
+    </div>
+</dialog>

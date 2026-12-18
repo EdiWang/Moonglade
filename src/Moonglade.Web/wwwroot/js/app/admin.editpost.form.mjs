@@ -31,7 +31,7 @@ export function createFormMixin() {
             window.addEventListener('keydown', (event) => {
                 if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
                     event.preventDefault();
-                    if (event.repeat || event.isComposing || document.querySelector('.modal.show')) return;
+                    if (event.repeat || event.isComposing || document.querySelector('.modal.show, #publish-panel[open]')) return;
                     this.handleSubmit();
                 }
             });

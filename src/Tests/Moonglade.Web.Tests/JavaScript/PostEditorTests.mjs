@@ -5,7 +5,8 @@ import { previewPostUrl } from '../../../Moonglade.Web/wwwroot/js/app/admin.edit
 import { estimateWordCount } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.stats.mjs';
 import { createEditorMixin, searchPublishedLinks, sourceForEditorValue } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.editor.mjs';
 import { createFormMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.form.mjs';
-import { createScheduleMixin } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
+import { publishIssues } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.checks.mjs';
+import { createScheduleMixin, validPublishTime } from '../../../Moonglade.Web/wwwroot/js/app/admin.editpost.schedule.mjs';
 
 test('published post lookup forwards cancellation and builds UTC site paths', async t => {
     const signal = new AbortController().signal;
@@ -17,41 +18,95 @@ test('published post lookup forwards cancellation and builds UTC site paths', as
     assert.deepEqual(await searchPublishedLinks('cloud & tools', signal), [{ text: 'Cloud', url: '/Post/2026/3/1/cloud' }]);
 });
 
-test('failed publish keeps pending options for retry and dismissal restores saved options', t => {
-    const modal = { show() {}, hide() {} };
-    let valid = false;
-    const dialog = { querySelector: () => ({ reportValidity: () => valid }) };
-    globalThis.document = { getElementById: () => dialog };
-    globalThis.bootstrap = { Modal: { getInstance: () => modal, getOrCreateInstance: () => modal } };
-    t.after(() => {
-        delete globalThis.document;
-        delete globalThis.bootstrap;
-    });
+const ready = {
+    title: 'Example', slug: 'example', editorContent: 'Hello', contentType: 'markdown',
+    author: '', keywords: '', languageCode: 'en-US', abstract: 'Summary'
+};
 
-    for (const saved of ['', '2030-02-01T11:00']) {
-        const calls = [];
-        const editor = {
-            ...createScheduleMixin(),
-            formData: { postStatus: 'Draft', scheduledPublishLocalTime: saved, feedIncluded: true },
-            savePost(action) { calls.push(action); }
-        };
-        const options = () => [editor.enableSchedule, editor.publishTime, editor.publishFeedIncluded];
-        editor.openPublishModal();
-        editor.enableSchedule = true;
-        editor.publishTime = '2030-03-01T09:00';
-        editor.publishFeedIncluded = false;
-        valid = false;
-        editor.submitPublish();
-        assert.deepEqual(calls, []);
-        valid = true;
-        editor.submitPublish();
-        editor.submitPublish();
-        assert.deepEqual(calls, ['publish']);
-        editor.openPublishModal();
-        assert.deepEqual(options(), [true, '2030-03-01T09:00', false]);
-        editor.openPublishModal();
-        assert.deepEqual(options(), [!!saved, saved, true]);
-    }
+test('publish checks collect every blocking field and keep optional items separate', () => {
+    assert.deepEqual(publishIssues(ready, [], []), { errors: [], suggestions: ['categories', 'noTags'] });
+    const invalid = {
+        ...ready, title: ' ', abstract: '', slug: 'UPPER', editorContent: '<p>&nbsp;<br></p>', contentType: 'html',
+        author: 'x'.repeat(65), keywords: 'x'.repeat(257), languageCode: ''
+    };
+    assert.deepEqual(publishIssues(invalid, ['x'.repeat(33)], [1]), {
+        errors: ['title', 'body', 'abstract', 'slug', 'author', 'keywords', 'language', 'tags'], suggestions: []
+    });
+    assert.deepEqual(publishIssues({ ...ready, contentType: 'html', editorContent: '<img src="/x">' },
+        ['C#', '开发'], [1]), { errors: [], suggestions: [] });
+});
+
+test('publish time must be a real, unambiguous future local minute', () => {
+    const now = new Date('2030-01-01T10:00');
+    for (const time of ['', '2030-01-01T10:00', '2030-02-30T10:00', '2029-12-31T13:45'])
+        assert.equal(validPublishTime(time, now), false);
+    assert.equal(validPublishTime('2030-01-01T10:01', now), true);
+});
+
+test('scheduling rejects both skipped and repeated wall times at daylight saving transitions', t => {
+    const zone = process.env.TZ;
+    t.after(() => {
+        if (zone === undefined) delete process.env.TZ;
+        else process.env.TZ = zone;
+    });
+    process.env.TZ = 'America/New_York';
+    const now = new Date('2030-01-01T00:00');
+    assert.equal(validPublishTime('2030-03-10T02:30', now), false);
+    assert.equal(validPublishTime('2030-11-03T01:30', now), false);
+    assert.equal(validPublishTime('2030-11-03T02:30', now), true);
+});
+
+test('failed publish and field navigation preserve choices until explicit cancel', async t => {
+    globalThis.document = { getElementById: () => ({ dataset: { locale: 'en-US' } }) };
+    t.after(() => { delete globalThis.document; });
+    const calls = [];
+    const editor = {
+        ...createScheduleMixin(async () => ({ posts: [] })),
+        formData: { ...ready, feedIncluded: true },
+        tagInput: { values: [], commit() {} }, categoryInput: { values: [], commit() {} },
+        $refs: { publishPanel: { showModal() {}, close() {} }, publishBody: {} },
+        syncEditorContent() {}, hasUnsavedChanges: () => false, getString: key => key,
+        savePost(action) { calls.push(action); this.publishError = 'failed'; }
+    };
+    t.after(() => editor.closePublishPanel());
+    const options = () => [editor.enableSchedule, editor.publishTime, editor.publishFeedIncluded];
+    editor.openPublishPanel();
+    editor.selectTiming(true);
+    editor.publishTime = '2001-01-01T09:00';
+    await editor.submitPublish();
+    assert.deepEqual(calls, []);
+    editor.adjustTime(3);
+    const selected = editor.publishTime;
+    editor.publishFeedIncluded = false;
+    await editor.submitPublish();
+    assert.deepEqual(calls, ['publish']);
+    editor.closePublishPanel();
+    editor.openPublishPanel();
+    assert.deepEqual(options(), [true, selected, false]);
+    editor.closePublishPanel(true);
+    editor.openPublishPanel();
+    assert.deepEqual(options(), [false, '', true]);
+});
+
+test('cancel requires confirmation and a clean editor, sends both versions and stops on conflict', async () => {
+    const calls = [];
+    const editor = {
+        ...createScheduleMixin(async (...args) => { calls.push(args); throw { status: 409 }; }),
+        formData: { scheduledPublishTimeUtc: '2030-02-01T11:00:00Z', lastModifiedUtc: 'version' },
+        postId: 'p', syncEditorContent() {}, hasUnsavedChanges() { return this.dirty; },
+        $refs: { publishPanel: { close() {} } }
+    };
+    await editor.cancelSchedule();
+    editor.confirmingCancel = true;
+    editor.dirty = true;
+    await editor.cancelSchedule();
+    assert.equal(calls.length, 0);
+    editor.dirty = false;
+    await editor.cancelSchedule();
+    assert.equal(editor.conflict, true);
+    assert.deepEqual(calls, [['/api/schedule/p/cancel', 'PUT', {
+        expectedScheduleUtc: '2030-02-01T11:00:00Z', expectedModifiedUtc: 'version'
+    }, { includeStatus: true }]]);
 });
 
 test('editor keeps current status separate from save schedule and publish actions', async t => {

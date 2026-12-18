@@ -143,6 +143,8 @@ public class CreatePostCommandTests
         Assert.False(result.IsFirstPublication);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(post.LastModifiedUtc, result.LastModifiedUtc);
+        Assert.Equal(0, Assert.IsType<DateTime>(result.LastModifiedUtc).Ticks % TimeSpan.TicksPerMicrosecond);
         Assert.Equal(PostStatus.Draft, post.PostStatus);
         Assert.Null(post.PubDateUtc);
         Assert.Null(post.RouteLink);

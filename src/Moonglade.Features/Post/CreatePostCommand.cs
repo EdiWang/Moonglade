@@ -16,7 +16,7 @@ public class CreatePostCommandHandler(
 {
     public async Task<PostCommandResult> HandleAsync(CreatePostCommand request, CancellationToken ct)
     {
-        var utcNow = DateTime.UtcNow;
+        var utcNow = PostEntityHelper.EditorTimestamp(DateTime.UtcNow);
         var post = new PostEntity
         {
             CommentEnabled = request.Payload.EnableComment,

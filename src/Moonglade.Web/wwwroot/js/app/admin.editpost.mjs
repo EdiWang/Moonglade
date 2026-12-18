@@ -9,11 +9,12 @@ import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs';
 import { createEditorMixin } from './admin.editpost.editor.mjs?v=6';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
-import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
-import { createFormMixin } from './admin.editpost.form.mjs?v=6';
+import { hasPostBody } from './admin.editpost.checks.mjs';
+import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=5';
+import { createFormMixin } from './admin.editpost.form.mjs?v=7';
 import { createWritingMixin } from './admin.editpost.writing.mjs';
 import { createLivePreview } from './admin.editpost.live.mjs?v=2';
-import { createSavingMixin } from './admin.editpost.saving.mjs?v=6';
+import { createSavingMixin } from './admin.editpost.saving.mjs?v=7';
 
 Alpine.data('postEditor', () => ({
     postId: null,
@@ -55,7 +56,7 @@ Alpine.data('postEditor', () => ({
     ...createEditorMixin(),
     tagInput: createTagInput(),
     categoryInput: createTagInput(true),
-    ...createScheduleMixin(),
+    ...createScheduleMixin(fetch2),
     ...createFormMixin(),
 
     async init() {
@@ -89,7 +90,6 @@ Alpine.data('postEditor', () => ({
                 this.reportEditorError();
                 return;
             }
-            this.updateMinScheduleDate();
             this.initScheduleState();
             this.setupKeyboardShortcuts();
             this.setupDirtyFormWarning();
@@ -235,11 +235,7 @@ Alpine.data('postEditor', () => ({
             for (const field of fields) field.setCustomValidity('');
         }
 
-        const { title, editorContent, contentType } = this.formData;
-        const body = contentType === 'html'
-            ? editorContent.replace(/<\/?(?:p|br|div|span|strong|em|h[1-6]|ul|ol|li|blockquote|pre|code)\b[^>]*>|&nbsp;|&#160;|[\u200B\uFEFF]/gi, '')
-            : editorContent;
-        if (body.trim() || (draft && title.trim())) return true;
+        if (hasPostBody(this.formData) || (draft && this.formData.title.trim())) return true;
         if (reportInvalid) error(this.getString(draft ? 'emptyDraft' : 'pleaseEnterContent'));
         return false;
     },
@@ -307,7 +303,7 @@ Alpine.data('postEditor', () => ({
                 this.formData.postStatus = 'Draft';
                 this.formData.scheduledPublishTimeUtc = this.formData.scheduledPublishLocalTime = null;
                 this.formData.publishDate = null;
-                this.warnSlugModification = this.enableSchedule = this.retryPublish = false;
+                this.warnSlugModification = this.enableSchedule = this.publishPending = false;
                 this.scheduleInfoHtml = '';
             }
             if (!this.postId || copy) {
@@ -321,7 +317,7 @@ Alpine.data('postEditor', () => ({
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
             if (action === 'publish') {
-                this.retryPublish = false;
+                if (this.publishPending) this.closePublishPanel(true);
                 this.formData.postStatus = payload.action === 'Publish' ? 'Published' : 'Draft';
                 this.formData.scheduledPublishTimeUtc = null;
                 this.formData.scheduledPublishLocalTime = payload.scheduledPublishLocalTime;
@@ -339,7 +335,8 @@ Alpine.data('postEditor', () => ({
             if (!automatic) success(this.getString('postSaved'));
         } catch (err) {
             this.failedSave(action, err);
-            if (!automatic && err.status !== 409) error(err.message || String(err));
+            if (action === 'publish') this.publishError = err.message || String(err);
+            else if (!automatic && err.status !== 409) error(err.message || String(err));
         } finally {
             this.finishSave(ok);
         }

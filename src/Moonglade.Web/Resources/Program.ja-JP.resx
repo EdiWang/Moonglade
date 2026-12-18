@@ -3035,4 +3035,19 @@
   <data name="Reset preferences" xml:space="preserve"><value>初期設定に戻す</value></data>
   <data name="Add headings to see the outline." xml:space="preserve"><value>見出しを追加するとアウトラインが表示されます。</value></data>
   <data name="Skipped heading level" xml:space="preserve"><value>見出しレベルが飛んでいます</value></data>
+  <data name="Publish time" xml:space="preserve"><value>公開日時</value></data>
+  <data name="Check tag names and length" xml:space="preserve"><value>タグ名と長さを確認してください</value></data>
+  <data name="Cancel this schedule and return the post to drafts?" xml:space="preserve"><value>公開予約を取り消して下書きに戻しますか？</value></data>
+  <data name="Required fields complete" xml:space="preserve"><value>必須項目は入力済みです</value></data>
+  <data name="Enter a title" xml:space="preserve"><value>タイトルを入力</value></data>
+  <data name="Publish checks" xml:space="preserve"><value>公開前の確認</value></data>
+  <data name="Choose a category" xml:space="preserve"><value>カテゴリーを選択</value></data>
+  <data name="Optional suggestions" xml:space="preserve"><value>任意の提案</value></data>
+  <data name="Keywords" xml:space="preserve"><value>キーワード</value></data>
+  <data name="No other posts scheduled" xml:space="preserve"><value>この日に他の公開予約はありません</value></data>
+  <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>今後の日時を指定し、夏時間の切り替えで存在しない時間や重複する時間は避けてください。</value></data>
+  <data name="Add an abstract" xml:space="preserve"><value>概要を入力</value></data>
+  <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>予約を取り消す前に変更を保存してください。</value></data>
+  <data name="Required changes" xml:space="preserve"><value>修正が必要な項目</value></data>
+  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>スラッグを半角英小文字、数字、ハイフンで入力</value></data>
 </root>

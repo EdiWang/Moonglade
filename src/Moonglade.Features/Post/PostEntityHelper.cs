@@ -8,6 +8,17 @@ public sealed class InvalidPostTagsException : Exception;
 
 internal static class PostEntityHelper
 {
+    // The editor can immediately reuse the returned version for an exact schedule check.
+    // Both supported providers round-trip whole microseconds.
+    public static DateTime EditorTimestamp(DateTime now, DateTime? previous = null)
+    {
+        const long unit = TimeSpan.TicksPerMicrosecond;
+        var timestamp = now.AddTicks(-(now.Ticks % unit));
+        if (previous is { } last && timestamp <= last)
+            return new DateTime(last.Ticks - last.Ticks % unit + unit, DateTimeKind.Utc);
+        return timestamp;
+    }
+
     public static async Task PublishNowAsync(BlogDbContext db, PostEntity post, DateTime now,
         IEventMediator events, ILogger logger, CancellationToken ct)
     {

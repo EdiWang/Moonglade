@@ -3035,4 +3035,19 @@
   <data name="Reset preferences" xml:space="preserve"><value>Zurücksetzen</value></data>
   <data name="Add headings to see the outline." xml:space="preserve"><value>Fügen Sie Überschriften hinzu, um die Gliederung zu sehen.</value></data>
   <data name="Skipped heading level" xml:space="preserve"><value>Überschriftenebene übersprungen</value></data>
+  <data name="Publish time" xml:space="preserve"><value>Veröffentlichungszeit</value></data>
+  <data name="Check tag names and length" xml:space="preserve"><value>Tag-Namen und Länge prüfen</value></data>
+  <data name="Cancel this schedule and return the post to drafts?" xml:space="preserve"><value>Planung aufheben und den Beitrag als Entwurf behalten?</value></data>
+  <data name="Required fields complete" xml:space="preserve"><value>Alle Pflichtfelder ausgefüllt</value></data>
+  <data name="Enter a title" xml:space="preserve"><value>Titel eingeben</value></data>
+  <data name="Publish checks" xml:space="preserve"><value>Prüfung vor Veröffentlichung</value></data>
+  <data name="Choose a category" xml:space="preserve"><value>Kategorie auswählen</value></data>
+  <data name="Optional suggestions" xml:space="preserve"><value>Optionale Vorschläge</value></data>
+  <data name="Keywords" xml:space="preserve"><value>Schlüsselwörter</value></data>
+  <data name="No other posts scheduled" xml:space="preserve"><value>Keine weiteren Beiträge für diesen Tag geplant</value></data>
+  <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>Wählen Sie eine zukünftige Uhrzeit, die bei der Zeitumstellung weder entfällt noch doppelt vorkommt.</value></data>
+  <data name="Add an abstract" xml:space="preserve"><value>Zusammenfassung eingeben</value></data>
+  <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>Speichern Sie die Änderungen, bevor Sie die Planung aufheben.</value></data>
+  <data name="Required changes" xml:space="preserve"><value>Erforderliche Änderungen</value></data>
+  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>Slug aus Kleinbuchstaben, Ziffern und Bindestrichen eingeben</value></data>
 </root>

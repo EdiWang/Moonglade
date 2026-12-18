@@ -170,6 +170,7 @@ export function createSavingMixin() {
             this.backup();
             if (err.status === 409) {
                 this.conflict = true;
+                if (this.$refs?.publishPanel?.open) this.closePublishPanel();
                 return;
             }
             this.saveFailed = true;
@@ -186,7 +187,7 @@ export function createSavingMixin() {
             if (this.offline || this.isSaving || (this.conflict && this.failedAction !== 'copy')) return;
             clearTimeout(retryTimer);
             this.saveFailed = false;
-            if (this.failedAction === 'publish') return this.openPublishModal();
+            if (this.failedAction === 'publish') return this.openPublishPanel();
             if (this.failedAction === 'copy') return this.savePost('copy');
             if (this.failedAction === 'autoSave' && this.autoEnabled) return this.savePost('autoSave');
             this.handleSubmit();

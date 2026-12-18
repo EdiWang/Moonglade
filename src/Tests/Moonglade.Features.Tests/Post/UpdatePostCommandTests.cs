@@ -178,6 +178,8 @@ public class UpdatePostCommandTests
         Assert.Equal(previous, result.PreviousModifiedUtc);
         Assert.IsType<PostChangedEvent>(Assert.Single(events.Invocations).Arguments[0]);
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
+        Assert.Equal(post.LastModifiedUtc, result.LastModifiedUtc);
+        Assert.Equal(0, Assert.IsType<DateTime>(result.LastModifiedUtc).Ticks % TimeSpan.TicksPerMicrosecond);
         Assert.Equal(originalPubDate, post.PubDateUtc);
         Assert.Equal(PostStatus.Published, post.PostStatus);
         Assert.Equal(originalPubDate, result.PubDateUtc);

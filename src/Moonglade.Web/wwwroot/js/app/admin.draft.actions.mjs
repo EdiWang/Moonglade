@@ -3,16 +3,13 @@ import { getLocalizedString, toLocalDateTimeInputValue } from './utils.module.mj
 import { success, error } from './toastService.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { adjustSchedule, sameDayPosts } from './admin.draft.calendar.mjs';
+import { writeSchedule } from './admin.schedule.mjs';
 
 function writeDraft(post, action, changes) {
     const expectedModifiedUtc = post.lastModifiedUtc ?? null;
     const options = { includeStatus: true };
     if (post.scheduled || action === 'schedule') {
-        return fetch2(`/api/schedule/${post.id}/${action}`, 'PUT', {
-            expectedScheduleUtc: post.scheduledPublishTimeUtc ?? null,
-            expectedModifiedUtc,
-            ...changes
-        }, options);
+        return writeSchedule(fetch2, post, action, changes);
     }
     if (action === 'recycle') {
         return fetch2(`/api/post/drafts/${post.id}/recycle`, 'PUT', { expectedModifiedUtc }, options);

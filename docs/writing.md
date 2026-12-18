@@ -10,6 +10,14 @@ Publishing, scheduling and updating a published or scheduled post require a titl
 
 The editor estimates reading time locally at 225 words per minute. It counts Han characters and kana individually and skips common code blocks. Complex formatting can produce a different estimate from the saved draft list.
 
+## Publish or schedule
+
+Choose **Publish** to review all required changes. Select an issue to jump to its field. Categories and tags are optional. **Website preview** opens a snapshot in a new tab. Closing the panel with **Close** or Escape keeps your choices while this editor stays open. **Cancel** discards pending choices without changing the saved schedule.
+
+Choose **Publish Now** or **Schedule Publish** and review **Include in feed and sitemap** before confirming. For a schedule, check the local date, UTC offset, time remaining and other posts that day. Shortcuts use the existing future schedule or the current time as their starting point. Choose another time if a clock change skips or repeats your selection. If a request fails, review the error and retry with your choices intact.
+
+To change a scheduled post, choose **Publish** and then **Reschedule** or **Publish Now**. Both submit the current editor content. To remove a schedule, first save any changes with **Update**, then choose **Publish**, **Cancel schedule** and confirm. The editor reloads the ordinary draft.
+
 ## Outline and focus mode
 
 Choose **Outline** to navigate Markdown or rich HTML headings. The outline ignores code samples. The arrows fold branches in the outline only. A warning marks a skipped level, treating the post title as H1. Select a heading to move to that section. In Preview the outline follows the rendered body. In Split it opens temporarily over the editor and closes after a jump.
