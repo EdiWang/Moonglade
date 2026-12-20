@@ -28,7 +28,7 @@ BEGIN TRY
             [last_error] nvarchar(max) NULL,
             [correlation_id] nvarchar(max) NULL,
             [causation_id] nvarchar(max) NULL,
-            [tenant_id] nvarchar(450) NULL,
+            [tenant_id] nvarchar(256) NULL,
             [idempotency_key] nvarchar(450) NULL,
             [trace_context] nvarchar(max) NULL,
             [published_at] datetimeoffset NULL,

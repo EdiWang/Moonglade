@@ -111,7 +111,7 @@ After script 18, stop all hosts and workers, back up the database and rehearse o
 
 Verify that `public.litebus_outbox_messages` or `dbo.LitebusOutboxMessages` has 25 columns, a primary key on `message_id` and four secondary indexes. The SQL Server table uses PascalCase. Its columns retain the names used directly by LiteBus lease SQL. Rerunning the script creates missing indexes and preserves existing messages. Stop and inspect any unexpected pre-existing table or index definition. The scripts do not convert an incompatible table. Close a failed PostgreSQL session or roll back before retrying.
 
-SQL Server may warn that the LiteBus 8.1.0 unique index on `tenant_id` and `idempotency_key` has a theoretical maximum of 1,800 bytes. Keep the official mapping. The filtered index excludes messages with a null idempotency key, including Moonglade email. Future producers supplying a key must keep the combined indexed value within 1,700 bytes. Message content does not contribute to this limit.
+SQL Server script 19 creates new tables with the LiteBus 8.3 column widths. Existing tables keep their original widths until script 21.
 
 Script 19 does not move or delete mail. Keep the hosts stopped and continue with script 20 when upgrading to the release without the legacy queue.
 
@@ -122,3 +122,17 @@ After script 19, stop all application instances and workers, back up the databas
 The script requires the LiteBus table and takes an exclusive lock on the old table while checking for rows. It drops only an empty `public.email_outbox_message` or `dbo.EmailOutboxMessage`, including its own indexes. If any row remains, even a sent message, the transaction fails. Roll back or close a failed PostgreSQL session. Review the remaining mail before retrying. There is no automatic migration or purge.
 
 Verify that the old table is gone and that the LiteBus table retains its messages, timestamps and five indexes including the primary key. A rerun with no old table makes no changes. For rollback, stop all instances and restore the pre-upgrade backup before restarting an application that expects the old table. Account for any writes since the backup before restoring.
+
+## LiteBus Outbox Key (21)
+
+After script 20, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [SQL Server script 21](SqlServer/21.litebus-outbox-key.sql) or [PostgreSQL script 21](PostgreSql/21.litebus-outbox-key.sql) before starting Moonglade with LiteBus 8.3. Fresh installations skip this step.
+
+SQL Server narrows `tenant_id` from `nvarchar(450)` to `nvarchar(256)` and keeps `idempotency_key` at `nvarchar(450)`. The filtered unique index now allows at most 1,412 bytes per key, below the 1,700-byte limit reported in [LiteBus #178](https://github.com/litenova/LiteBus/issues/178). The script locks the table during the change and rolls back if any tenant ID exceeds 512 bytes, including trailing spaces. Review affected messages with the query below and resolve oversized IDs with the producer before retrying. Truncation can merge distinct tenants.
+
+```sql
+SELECT message_id, DATALENGTH(tenant_id) AS tenant_bytes
+FROM dbo.LitebusOutboxMessages
+WHERE DATALENGTH(tenant_id) > 512;
+```
+
+PostgreSQL only verifies that both columns remain nullable `text`. On both providers, verify that messages and timestamps are unchanged and the unique index still covers both columns where `idempotency_key IS NOT NULL`. A rerun leaves the target schema and data unchanged. For rollback, restore the backup and matching application together.

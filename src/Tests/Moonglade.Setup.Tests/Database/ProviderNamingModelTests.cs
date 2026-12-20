@@ -48,6 +48,19 @@ public class ProviderNamingModelTests
         Assert.Equal("message_id", Assert.Single(outbox.FindPrimaryKey()!.Properties).GetColumnName());
         Assert.Equal(provider == "PostgreSql" ? "jsonb" : "nvarchar(max)",
             outbox.FindProperty("TraceContext")!.GetColumnType());
+        var uniqueKey = Assert.Single(outbox.GetIndexes(), index => index.IsUnique);
+        Assert.Equal("idempotency_key IS NOT NULL", uniqueKey.GetFilter());
+        Assert.Collection(uniqueKey.Properties,
+            tenant =>
+            {
+                Assert.Equal("tenant_id", tenant.GetColumnName());
+                Assert.Equal(provider == "PostgreSql" ? "text" : "nvarchar(256)", tenant.GetColumnType());
+            },
+            key =>
+            {
+                Assert.Equal("idempotency_key", key.GetColumnName());
+                Assert.Equal(provider == "PostgreSql" ? "text" : "nvarchar(450)", key.GetColumnType());
+            });
         Assert.Equal(23, db.Model.GetEntityTypes().Count());
         if (provider == "PostgreSql")
         {

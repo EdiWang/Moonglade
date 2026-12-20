@@ -13,10 +13,10 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="LiteBus.Extensions.Microsoft.DependencyInjection" Version="8.2.0" />
-		<PackageReference Include="LiteBus.Outbox.Dispatch.InProcess" Version="8.2.0" />
-		<PackageReference Include="LiteBus.Testing.DurableMessaging" Version="8.2.0" />
-		<PackageReference Include="LiteBus.Testing.Hosting" Version="8.2.0" />
+		<PackageReference Include="LiteBus.Extensions.Microsoft.DependencyInjection" Version="8.3.0" />
+		<PackageReference Include="LiteBus.Outbox.Dispatch.InProcess" Version="8.3.0" />
+		<PackageReference Include="LiteBus.Testing.DurableMessaging" Version="8.3.0" />
+		<PackageReference Include="LiteBus.Testing.Hosting" Version="8.3.0" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
 		<PackageReference Include="Moq" Version="4.21.0" />

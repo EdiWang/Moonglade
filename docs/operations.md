@@ -147,7 +147,7 @@ Disabled or invalid SMTP configuration leaves the site online and pending mail i
 
 ### Upgrading email delivery
 
-Stop all instances and back up the existing database. Apply [script 19](../database/README.md#litebus-outbox-storage-19) followed by [script 20](../database/README.md#remove-legacy-email-outbox-20) before starting the new Web host. Script 20 removes the empty legacy queue and stops if it contains any rows. No old messages are imported. Remove `Email:OutboxWorker` and any corresponding environment variables. Configure the LiteBus options below and restart the host.
+Stop all instances and back up the existing database. Apply [script 19](../database/README.md#litebus-outbox-storage-19), [script 20](../database/README.md#remove-legacy-email-outbox-20) and [script 21](../database/README.md#litebus-outbox-key-21) in order as applicable before starting the new Web host. Script 20 removes the empty legacy queue and stops if it contains any rows. No old messages are imported. Remove `Email:OutboxWorker` and any corresponding environment variables. Configure the LiteBus options below and restart the host.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
