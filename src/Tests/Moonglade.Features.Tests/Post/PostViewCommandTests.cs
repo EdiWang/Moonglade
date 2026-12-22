@@ -20,7 +20,7 @@ public class PostViewCommandTests
         await using var anchor = new BlogDbContext(options);
         await anchor.Database.OpenConnectionAsync(ct);
         await anchor.Database.EnsureCreatedAsync(ct);
-        var postId = Guid.NewGuid();
+        var postId = await SeedPostAsync(anchor, PostStatus.Published, false, ct);
         var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var firstRequestOptions = new DbContextOptionsBuilder<BlogDbContext>(options)
@@ -80,7 +80,7 @@ public class PostViewCommandTests
         await using var anchor = new BlogDbContext(options);
         await anchor.Database.OpenConnectionAsync(ct);
         await anchor.Database.EnsureCreatedAsync(ct);
-        var postId = Guid.NewGuid();
+        var postId = await SeedPostAsync(anchor, PostStatus.Published, false, ct);
         await RequestHandler(anchor).HandleAsync(new AddRequestCountCommand(postId), ct);
         anchor.ChangeTracker.Clear();
 
@@ -101,6 +101,34 @@ public class PostViewCommandTests
         Assert.Equal(2, (await anchor.PostViewDaily.SingleAsync(ct)).ViewCount);
     }
 
+    [Theory]
+    [InlineData(PostStatus.Draft, false)]
+    [InlineData(PostStatus.Published, true)]
+    public async Task ViewCount_HiddenPostLeavesTotalAndDailyCountsUnchanged(PostStatus status, bool deleted)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new BlogDbContext(CreateOptions());
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var postId = await SeedPostAsync(db, status, deleted, ct);
+        await SeedPostAsync(db, PostStatus.Published, false, ct);
+        await RequestHandler(db).HandleAsync(new AddRequestCountCommand(postId), ct);
+        var command = new AddViewCountCommand(postId);
+
+        Assert.Equal(0, await ViewHandler(db).HandleAsync(command, ct));
+        Assert.Empty(await db.PostViewDaily.ToListAsync(ct));
+        var counter = await db.PostView.SingleAsync(ct);
+        Assert.Equal(0, counter.ViewCount);
+
+        counter.ViewCount = 7;
+        db.PostViewDaily.Add(new PostViewDailyEntity { PostId = postId, ViewDateUtc = TodayUtc, ViewCount = 2 });
+        await db.SaveChangesAsync(ct);
+
+        Assert.Equal(0, await ViewHandler(db).HandleAsync(command, ct));
+        Assert.Equal(7, (await db.PostView.AsNoTracking().SingleAsync(ct)).ViewCount);
+        Assert.Equal(2, (await db.PostViewDaily.AsNoTracking().SingleAsync(ct)).ViewCount);
+    }
+
     [Fact]
     public async Task ViewCount_WithoutRequestRowReturnsZero()
     {
@@ -110,8 +138,29 @@ public class PostViewCommandTests
         await db.Database.OpenConnectionAsync(ct);
         await db.Database.EnsureCreatedAsync(ct);
 
-        Assert.Equal(0, await ViewHandler(db).HandleAsync(new AddViewCountCommand(Guid.NewGuid()), ct));
+        var postId = await SeedPostAsync(db, PostStatus.Published, false, ct);
+        Assert.Equal(0, await ViewHandler(db).HandleAsync(new AddViewCountCommand(postId), ct));
         Assert.Empty(await db.PostViewDaily.ToListAsync(ct));
+    }
+
+    private static async Task<Guid> SeedPostAsync(BlogDbContext db, PostStatus status, bool deleted, CancellationToken ct)
+    {
+        var post = new PostEntity
+        {
+            Id = Guid.NewGuid(),
+            Title = "Test post",
+            Slug = $"test-post-{Guid.NewGuid():N}",
+            Author = "Author",
+            PostContent = "Content",
+            ContentType = "html",
+            CreateTimeUtc = Now.UtcDateTime,
+            PubDateUtc = status == PostStatus.Published ? Now.UtcDateTime : null,
+            PostStatus = status,
+            IsDeleted = deleted
+        };
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        return post.Id;
     }
 
     private static AddRequestCountCommandHandler RequestHandler(BlogDbContext db, TimeProvider? clock = null) =>

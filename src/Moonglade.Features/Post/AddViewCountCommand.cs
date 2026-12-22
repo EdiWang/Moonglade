@@ -17,7 +17,9 @@ public class AddViewCountCommandHandler(
 
         try
         {
-            var counter = await db.PostView.FindAsync([request.PostId], ct);
+            var published = db.Post.FilterByStatus(PostStatus.Published);
+            var counter = await db.PostView.SingleOrDefaultAsync(
+                v => v.PostId == request.PostId && published.Any(p => p.Id == v.PostId), ct);
             if (counter is null) return 0;
 
             var todayUtc = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
