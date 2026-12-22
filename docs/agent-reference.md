@@ -209,4 +209,5 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Activity logs and tags
 
+- Public tag pages, search options, and widget rankings include only tags linked to published, non-deleted posts and count only those posts. Only the authorized Tags controller requests `IncludeAll` for management lists and counts.
 - Keep Activity Logs keyboard-accessible and render detail values as plain text. Ignore stale detail responses after selection changes. In Tags, show all linked posts, including drafts and recycled posts, and save staged unlinks together with the name.

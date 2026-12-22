@@ -25,14 +25,14 @@ public class TagsController(
     [HttpGet("list")]
     public async Task<IActionResult> List()
     {
-        var list = await queryMediator.QueryAsync(new ListTagsQuery());
+        var list = await queryMediator.QueryAsync(new ListTagsQuery(IncludeAll: true));
         return Ok(list);
     }
 
     [HttpGet("list/count")]
     public async Task<IActionResult> TagCountList()
     {
-        var list = await queryMediator.QueryAsync(new GetTagCountListQuery());
+        var list = await queryMediator.QueryAsync(new GetTagCountListQuery(IncludeAll: true));
         return Ok(list);
     }
 
