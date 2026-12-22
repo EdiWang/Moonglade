@@ -153,14 +153,37 @@ public class StyleSheetHandlerTests
     }
 
     [Fact]
+    public async Task HandleContentCss_WhenConditionalLookupMisses_ReturnsNotFound()
+    {
+        var id = Guid.NewGuid();
+        var context = CreateContext(query: $"?id={id}&editorPageId={Guid.NewGuid()}");
+        context.Request.Path = "/content.css";
+        context.Request.Headers.IfNoneMatch = "*";
+        _mockQueryMediator
+            .Setup(x => x.QueryAsync<StyleSheetEntity>(It.IsAny<GetStyleSheetQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StyleSheetEntity)null!);
+
+        await StyleSheetHandler.HandleContentCssAsync(context, _mockQueryMediator.Object, _options, _mockLogger.Object);
+
+        _mockQueryMediator.Verify(x => x.QueryAsync<StyleSheetEntity>(
+            It.Is<GetStyleSheetQuery>(q => q.Id == id && q.EditorPageId == null),
+            It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
+        Assert.Equal("Stylesheet not found", await ReadBodyAsync(context));
+    }
+
+    [Fact]
     public async Task HandleContentCss_WhenValidId_ReturnsStyleSheet()
     {
-        var context = CreateContext(query: $"?id={Guid.NewGuid()}");
+        var id = Guid.NewGuid();
+        var context = CreateContext(query: $"?id={id}");
+        context.Request.Path = "/content.css";
         var cssCode = ".page { font-size: 16px; }";
         var lastModified = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         _mockQueryMediator
-            .Setup(x => x.QueryAsync<StyleSheetEntity>(It.IsAny<GetStyleSheetQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.QueryAsync<StyleSheetEntity>(It.Is<GetStyleSheetQuery>(q => q.Id == id && q.EditorPageId == null),
+                It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StyleSheetEntity { CssContent = cssCode, LastModifiedTimeUtc = lastModified });
 
         await StyleSheetHandler.HandleContentCssAsync(context, _mockQueryMediator.Object, _options, _mockLogger.Object);
@@ -169,6 +192,8 @@ public class StyleSheetHandlerTests
         Assert.Equal("text/css; charset=utf-8", context.Response.ContentType);
         Assert.Equal(cssCode, await ReadBodyAsync(context));
         Assert.Equal(lastModified.ToString("R"), context.Response.Headers.LastModified.ToString());
+        Assert.Equal("no-cache", context.Response.Headers.CacheControl.ToString());
+        Assert.Equal(StyleSheetHandler.GenerateETag(cssCode), context.Response.Headers.ETag.ToString());
     }
 
     [Fact]
@@ -186,6 +211,9 @@ public class StyleSheetHandlerTests
         await StyleSheetHandler.HandleContentCssAsync(context, _mockQueryMediator.Object, _options, _mockLogger.Object);
 
         Assert.Equal(StatusCodes.Status304NotModified, context.Response.StatusCode);
+        Assert.Equal("no-cache", context.Response.Headers.CacheControl.ToString());
+        Assert.Equal(expectedETag, context.Response.Headers.ETag.ToString());
+        Assert.Empty(await ReadBodyAsync(context));
     }
 
     [Fact]
@@ -203,6 +231,9 @@ public class StyleSheetHandlerTests
         await StyleSheetHandler.HandleContentCssAsync(context, _mockQueryMediator.Object, _options, _mockLogger.Object);
 
         Assert.Equal(StatusCodes.Status304NotModified, context.Response.StatusCode);
+        Assert.Equal("no-cache", context.Response.Headers.CacheControl.ToString());
+        Assert.Equal(StyleSheetHandler.GenerateETag(cssCode), context.Response.Headers.ETag.ToString());
+        Assert.Empty(await ReadBodyAsync(context));
     }
 
     #endregion

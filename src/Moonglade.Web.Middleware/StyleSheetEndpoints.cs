@@ -64,7 +64,7 @@ public class StyleSheetHandler
                 return;
             }
 
-            await WriteStyleSheetAsync(context, css.CssContent, css.LastModifiedTimeUtc, options);
+            await WriteStyleSheetAsync(context, css.CssContent, css.LastModifiedTimeUtc, options, revalidate: true);
         }
         catch (OperationCanceledException)
         {
@@ -76,7 +76,8 @@ public class StyleSheetHandler
         HttpContext context,
         string cssCode,
         DateTime? lastModified,
-        StyleSheetOptions options)
+        StyleSheetOptions options,
+        bool revalidate = false)
     {
         var cssLength = Encoding.UTF8.GetByteCount(cssCode);
 
@@ -90,7 +91,7 @@ public class StyleSheetHandler
 
         var etag = GenerateETag(cssCode);
 
-        SetCachingHeaders(context, etag, lastModified, options);
+        SetCachingHeaders(context, etag, lastModified, options, revalidate);
 
         if (IsNotModified(context, etag, lastModified))
         {
@@ -111,13 +112,19 @@ public class StyleSheetHandler
         await context.Response.WriteAsync("Stylesheet not found", context.RequestAborted);
     }
 
-    private static void SetCachingHeaders(HttpContext context, string etag, DateTime? lastModified, StyleSheetOptions options)
+    private static void SetCachingHeaders(HttpContext context, string etag, DateTime? lastModified, StyleSheetOptions options, bool revalidate)
     {
         context.Response.Headers.ETag = etag;
 
         if (lastModified.HasValue)
         {
             context.Response.Headers.LastModified = lastModified.Value.ToString("R");
+        }
+
+        if (revalidate)
+        {
+            context.Response.Headers.CacheControl = "no-cache";
+            return;
         }
 
         context.Response.Headers.CacheControl = $"public, max-age={options.CacheMaxAge}";

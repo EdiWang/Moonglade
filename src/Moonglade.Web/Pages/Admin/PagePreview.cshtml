@@ -26,7 +26,7 @@
     {
         <style>@Html.Raw(PreviewCss.Replace("</", "<\\/"))</style>
     }
-    else if (!string.IsNullOrWhiteSpace(BlogPage.CssId))
+    else if (BlogPage.IsPublished && !string.IsNullOrWhiteSpace(BlogPage.CssId))
     {
         <link href="~/content.css?id=@BlogPage.CssId" rel="stylesheet" />
     }
@@ -61,6 +61,13 @@
         if (pageId == Guid.Empty) return NotFound();
         var page = await QueryMediator.QueryAsync(new GetPageByIdQuery(pageId), HttpContext.RequestAborted);
         if (page is null || page.IsDeleted) return NotFound();
+
+        if (!page.IsPublished && Guid.TryParse(page.CssId, out var cssId))
+        {
+            var styleSheet = await QueryMediator.QueryAsync(
+                new GetStyleSheetQuery(cssId, EditorPageId: page.Id), HttpContext.RequestAborted);
+            PreviewCss = styleSheet?.CssContent;
+        }
 
         BlogPage = page;
         return Page();

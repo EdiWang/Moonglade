@@ -73,6 +73,79 @@ public class PageQueryTests
         Assert.True(result[0].IsDeleted);
     }
 
+    [Fact]
+    public async Task GetStyleSheetQuery_PublicRequiresPublishedActiveOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateSqliteContext();
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var published = CreatePageEntity(Guid.NewGuid(), "published");
+        var legacy = CreatePageEntity(Guid.NewGuid(), "legacy");
+        var draft = CreatePageEntity(Guid.NewGuid(), "draft", isPublished: false);
+        var recycled = CreatePageEntity(Guid.NewGuid(), "recycled", isDeleted: true);
+        var publishedId = AddStyleSheet(db, published);
+        var legacyId = AddStyleSheet(db, legacy, uppercase: true);
+        var draftId = AddStyleSheet(db, draft);
+        var recycledId = AddStyleSheet(db, recycled);
+        var orphanId = AddStyleSheet(db, CreatePageEntity(Guid.NewGuid(), "orphan"));
+        var missing = CreatePageEntity(Guid.NewGuid(), "missing");
+        missing.CssId = Guid.NewGuid().ToString();
+        db.BlogPage.AddRange(published, legacy, draft, recycled, missing);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var handler = new GetStyleSheetQueryHandler(db);
+        Assert.Equal(".published {}", (await handler.HandleAsync(new GetStyleSheetQuery(publishedId), ct))?.CssContent);
+        Assert.Equal(".legacy {}", (await handler.HandleAsync(new GetStyleSheetQuery(legacyId), ct))?.CssContent);
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(draftId), ct));
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(recycledId), ct));
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(orphanId), ct));
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(Guid.Parse(missing.CssId)), ct));
+    }
+
+    [Fact]
+    public async Task GetStyleSheetQuery_EditorRequiresMatchingActiveOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateSqliteContext();
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.EnsureCreatedAsync(ct);
+        var published = CreatePageEntity(Guid.NewGuid(), "published");
+        var draft = CreatePageEntity(Guid.NewGuid(), "draft", isPublished: false);
+        var recycled = CreatePageEntity(Guid.NewGuid(), "recycled", isDeleted: true);
+        var publishedId = AddStyleSheet(db, published);
+        var draftId = AddStyleSheet(db, draft, uppercase: true);
+        var recycledId = AddStyleSheet(db, recycled);
+        db.BlogPage.AddRange(published, draft, recycled);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var handler = new GetStyleSheetQueryHandler(db);
+        Assert.Equal(".draft {}", (await handler.HandleAsync(new GetStyleSheetQuery(draftId, draft.Id), ct))?.CssContent);
+        Assert.Equal(".published {}", (await handler.HandleAsync(new GetStyleSheetQuery(publishedId, published.Id), ct))?.CssContent);
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(draftId, published.Id), ct));
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(publishedId, draft.Id), ct));
+        Assert.Null(await handler.HandleAsync(new GetStyleSheetQuery(recycledId, recycled.Id), ct));
+    }
+
+    private static BlogDbContext CreateSqliteContext() =>
+        new(new DbContextOptionsBuilder<BlogDbContext>().UseSqlite("Data Source=:memory:").Options);
+
+    private static Guid AddStyleSheet(BlogDbContext db, PageEntity page, bool uppercase = false)
+    {
+        var id = uppercase ? Guid.Parse("abcdef01-2345-4678-9abc-def012345678") : Guid.NewGuid();
+        page.CssId = uppercase ? id.ToString().ToUpperInvariant() : id.ToString();
+        db.StyleSheet.Add(new StyleSheetEntity
+        {
+            Id = id,
+            FriendlyName = $"page_{page.Slug}",
+            CssContent = $".{page.Slug} {{}}",
+            LastModifiedTimeUtc = page.CreateTimeUtc
+        });
+        return id;
+    }
+
     private static PageEntity CreatePageEntity(Guid id, string slug, bool isDeleted = false, bool isPublished = true)
     {
         return new PageEntity
