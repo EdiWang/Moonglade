@@ -208,7 +208,9 @@ An uncertain save retains the draft and requires explicit whole-page overwrite c
 
 Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag. Existing installations can keep the old settings JSON; the application ignores `enableFoaf` and `metaKeyword`. Post keywords remain available for site search and export.
 
-Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
+Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. To receive Webmentions, set **SEO → Canonical URL prefix** to the site's public HTTP(S) base URL, including any application path (for example, `https://example.org/blog/`). Do not include credentials, a query, or a fragment. A missing or invalid prefix causes `/webmention` to reject submissions with HTTP 400. The receiver never falls back to the request host. It accepts only targets under that prefix with the same scheme, hostname, and effective port, pointing to a published, non-deleted post.
+
+Incoming Webmentions use the `Webmention:SourceRateLimit` fixed window, which defaults to 10 submissions per source hostname every 10 minutes. The limiter uses separate windows for different quota and duration settings. An exhausted quota returns HTTP 429.
 
 Site verification files are served at the URL root. Set **Canonical URL prefix** in SEO settings to the public HTTP or HTTPS base URL, including any base path. Publication notifications prefer this URL. If it is empty, manual saves and Publish Now use the request origin. Automatic publication has no request origin, so it logs a warning and skips notifications without affecting publication or activity history.
 

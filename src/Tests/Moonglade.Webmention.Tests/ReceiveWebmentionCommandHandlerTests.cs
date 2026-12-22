@@ -8,6 +8,10 @@ namespace Moonglade.Webmention.Tests;
 
 public class ReceiveWebmentionCommandHandlerTests
 {
+    private const string Prefix = "https://myblog.com";
+    private const string PostPath = "/post/2024/1/15/test-post";
+    private const string Target = Prefix + PostPath;
+
     private readonly Mock<ILogger<ReceiveWebmentionCommandHandler>> _mockLogger;
     private readonly Mock<IMentionSourceInspector> _mockSourceInspector;
     private readonly Mock<IWebmentionSourceRateLimiter> _mockSourceRateLimiter;
@@ -25,12 +29,32 @@ public class ReceiveWebmentionCommandHandlerTests
             .ReturnsAsync(true);
     }
 
-    private static BlogDbContext CreateDbContext()
+    private static BlogDbContext CreateDbContext(PostStatus? status = PostStatus.Published, bool deleted = false)
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        return new BlogDbContext(options);
+        var db = new BlogDbContext(options);
+        if (status is null) return db;
+
+        db.Post.Add(new PostEntity
+        {
+            Id = Guid.NewGuid(),
+            Title = "Test Post Title",
+            RouteLink = "2024/1/15/test-post",
+            PostStatus = status.Value,
+            IsDeleted = deleted,
+            Slug = "test-post",
+            ContentAbstract = "abstract",
+            PostContent = "content",
+            CommentEnabled = true,
+            CreateTimeUtc = DateTime.UtcNow,
+            ContentLanguageCode = "en-us",
+            IsFeedIncluded = true,
+            PubDateUtc = DateTime.UtcNow
+        });
+        db.SaveChanges();
+        return db;
     }
 
     private ReceiveWebmentionCommandHandler CreateHandler(BlogDbContext db)
@@ -49,7 +73,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("invalid-url", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("invalid-url", Target, "192.168.1.1", Prefix);
 
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
@@ -57,16 +81,47 @@ public class ReceiveWebmentionCommandHandlerTests
         _mockSourceInspector.Verify(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
-    [Fact]
-    public async Task HandleAsync_InvalidTargetUrl_ReturnsInvalidWebmentionRequest()
+    [Theory]
+    [InlineData(null, Target)]
+    [InlineData("", Target)]
+    [InlineData("   ", Target)]
+    [InlineData("myblog.com", Target)]
+    [InlineData("https://myblog.com/a b", Prefix + "/a%20b" + PostPath)]
+    [InlineData("ftp://myblog.com", Target)]
+    [InlineData("ftp://myblog.com", "ftp://myblog.com" + PostPath)]
+    [InlineData("https://user@myblog.com", Target)]
+    [InlineData(Prefix + "?query", Target)]
+    [InlineData(Prefix + "#fragment", Target)]
+    [InlineData(Prefix, "invalid-url")]
+    [InlineData(Prefix, "ftp://myblog.com" + PostPath)]
+    [InlineData(Prefix, "http://myblog.com:443" + PostPath)]
+    [InlineData(Prefix, "https://myblog.com.example" + PostPath)]
+    [InlineData("https://bücher.example", "https://bucher.example" + PostPath)]
+    [InlineData(Prefix, Prefix + ":444" + PostPath)]
+    [InlineData(Prefix, "https://user@myblog.com" + PostPath)]
+    [InlineData(Prefix, Prefix + "/post")]
+    [InlineData(Prefix, Prefix + "/post/2024/2/30/test-post")]
+    [InlineData(Prefix, Prefix + "/post/1899/12/31/test-post")]
+    [InlineData(Prefix, Prefix + "/post/2024/1/15/-slug")]
+    [InlineData(Prefix, Prefix + "/post/2024/1/15/bad_slug")]
+    [InlineData(Prefix, Prefix + "/post/2024/1/15/")]
+    [InlineData(Prefix, Target + "/extra")]
+    [InlineData(Prefix, Prefix + "/other" + PostPath)]
+    [InlineData(Prefix + "/blog", Target)]
+    [InlineData(Prefix + "/blog", Prefix + "/blogger" + PostPath)]
+    [InlineData(Prefix + "/blog", Prefix + "/Blog" + PostPath)]
+    public async Task HandleAsync_InvalidTargetUrl_ReturnsInvalidWebmentionRequest(string? prefix, string target)
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "invalid-url", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", target, "192.168.1.1", prefix);
 
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
         Assert.Equal(WebmentionStatus.InvalidWebmentionRequest, result.Status);
+        Assert.False(await db.Mention.AnyAsync(TestContext.Current.CancellationToken));
+        _mockUrlSafetyValidator.VerifyNoOtherCalls();
+        _mockSourceRateLimiter.VerifyNoOtherCalls();
         _mockSourceInspector.Verify(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
@@ -75,7 +130,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("http://localhost/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("http://localhost/source", Target, "192.168.1.1", Prefix);
         _mockUrlSafetyValidator
             .Setup(x => x.IsPublicHttpUrlAsync(It.Is<Uri>(uri => uri.Host == "localhost"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -91,7 +146,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://internal.example/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://internal.example/source", Target, "192.168.1.1", Prefix);
         _mockUrlSafetyValidator
             .Setup(x => x.IsPublicHttpUrlAsync(It.Is<Uri>(uri => uri.Host == "internal.example"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -108,7 +163,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("http://10.0.0.1/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("http://10.0.0.1/source", Target, "192.168.1.1", Prefix);
         _mockUrlSafetyValidator
             .Setup(x => x.IsPublicHttpUrlAsync(It.Is<Uri>(uri => uri.Host == "10.0.0.1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -124,7 +179,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("http://172.16.0.1/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("http://172.16.0.1/source", Target, "192.168.1.1", Prefix);
         _mockUrlSafetyValidator
             .Setup(x => x.IsPublicHttpUrlAsync(It.Is<Uri>(uri => uri.Host == "172.16.0.1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -140,7 +195,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("http://192.168.1.100/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("http://192.168.1.100/source", Target, "192.168.1.1", Prefix);
         _mockUrlSafetyValidator
             .Setup(x => x.IsPublicHttpUrlAsync(It.Is<Uri>(uri => uri.Host == "192.168.1.100"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -156,7 +211,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("ftp://example.com/source", "https://example.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("ftp://example.com/source", Target, "192.168.1.1", Prefix);
 
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
@@ -169,7 +224,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
         _mockSourceInspector.Setup(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync((MentionRequest)null!);
@@ -177,7 +232,7 @@ public class ReceiveWebmentionCommandHandlerTests
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
         Assert.Equal(WebmentionStatus.InvalidWebmentionRequest, result.Status);
-        _mockSourceInspector.Verify(x => x.ExamineSourceAsync("https://example.com/source", "https://myblog.com/post"), Times.Once);
+        _mockSourceInspector.Verify(x => x.ExamineSourceAsync("https://example.com/source", Target), Times.Once);
     }
 
     [Fact]
@@ -185,7 +240,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
         _mockSourceRateLimiter.Setup(x => x.TryAcquire(It.IsAny<Uri>())).Returns(false);
 
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
@@ -200,12 +255,12 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post",
+            TargetUrl = Target,
             Title = "Test Title",
             ContainsHtml = false,
             SourceHasTarget = false
@@ -224,12 +279,12 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post",
+            TargetUrl = Target,
             Title = "Test Title",
             ContainsHtml = true,
             SourceHasTarget = true
@@ -243,54 +298,47 @@ public class ReceiveWebmentionCommandHandlerTests
         Assert.Equal(WebmentionStatus.SpamDetectedFakeNotFound, result.Status);
     }
 
-    [Fact]
-    public async Task HandleAsync_TargetPostNotFound_ReturnsErrorTargetUriNotExist()
+    [Theory]
+    [InlineData(1, WebmentionStatus.ErrorTargetUriNotExist)]
+    [InlineData(127, WebmentionStatus.ErrorTargetUriNotExist)]
+    [InlineData(128, WebmentionStatus.ErrorTargetUriNotExist)]
+    [InlineData(129, WebmentionStatus.InvalidWebmentionRequest)]
+    [InlineData(130, WebmentionStatus.InvalidWebmentionRequest)]
+    public async Task HandleAsync_PostRouteBoundaries_DistinguishesMissingFromInvalid(int length, WebmentionStatus expected)
     {
         using var db = CreateDbContext();
+        var target = $"{Prefix}/post/1900/1/1/{new string('a', length)}";
+        var command = new ReceiveWebmentionCommand("https://example.com/source", target, "192.168.1.1", Prefix);
+
+        var result = await CreateHandler(db).HandleAsync(command, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, result.Status);
+        Assert.False(await db.Mention.AnyAsync(TestContext.Current.CancellationToken));
+        _mockSourceInspector.Verify(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(PostStatus.Draft, false)]
+    [InlineData(PostStatus.Published, true)]
+    public async Task HandleAsync_TargetPostNotFound_ReturnsErrorTargetUriNotExist(PostStatus? status, bool deleted)
+    {
+        using var db = CreateDbContext(status, deleted);
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post/2024/1/15/test-post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
-        var mentionRequest = new MentionRequest
-        {
-            SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
-            Title = "Test Title",
-            ContainsHtml = false,
-            SourceHasTarget = true
-        };
-
-        _mockSourceInspector.Setup(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .ReturnsAsync(mentionRequest);
-
-        // No post seeded — so FindTargetPostAsync will return Guid.Empty
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
         Assert.Equal(WebmentionStatus.ErrorTargetUriNotExist, result.Status);
+        Assert.False(await db.Mention.AnyAsync(TestContext.Current.CancellationToken));
+        _mockSourceInspector.Verify(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task HandleAsync_DuplicateMention_ReturnsErrorWebmentionAlreadyRegistered()
     {
         using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-
-        // Seed a published post with matching route link
-        db.Post.Add(new PostEntity
-        {
-            Id = postId,
-            Title = "Test Post Title",
-            RouteLink = "2024/1/15/test-post",
-            PostStatus = PostStatus.Published,
-            IsDeleted = false,
-            Slug = "test-post",
-            ContentAbstract = "abstract",
-            PostContent = "content",
-            CommentEnabled = true,
-            CreateTimeUtc = DateTime.UtcNow,
-            ContentLanguageCode = "en-us",
-            IsFeedIncluded = true,
-            PubDateUtc = DateTime.UtcNow
-        });
+        var postId = db.Post.Local.Single().Id;
 
         // Seed existing duplicate mention
         db.Mention.Add(new MentionEntity
@@ -307,12 +355,12 @@ public class ReceiveWebmentionCommandHandlerTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post/2024/1/15/test-post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
+            TargetUrl = Target,
             Title = "Test Title",
             ContainsHtml = false,
             SourceHasTarget = true
@@ -326,43 +374,29 @@ public class ReceiveWebmentionCommandHandlerTests
         Assert.Equal(WebmentionStatus.ErrorWebmentionAlreadyRegistered, result.Status);
     }
 
-    [Fact]
-    public async Task HandleAsync_ValidWebmention_CreatesAndReturnsSuccess()
+    [Theory]
+    [InlineData(Prefix, Target)]
+    [InlineData("https://MYBLOG.com:443/blog", Prefix + "/blog/post/2024/01/15/Test-Post/?ref=source#reply")]
+    [InlineData("https://bücher.example/blog", "https://xn--bcher-kva.example/blog" + PostPath)]
+    [InlineData("http://myblog.com:8080/blog/", "http://myblog.com:8080/blog" + PostPath)]
+    public async Task HandleAsync_ValidWebmention_CreatesAndReturnsSuccess(string prefix, string target)
     {
         using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-
-        db.Post.Add(new PostEntity
-        {
-            Id = postId,
-            Title = "Test Post Title",
-            RouteLink = "2024/1/15/test-post",
-            PostStatus = PostStatus.Published,
-            IsDeleted = false,
-            Slug = "test-post",
-            ContentAbstract = "abstract",
-            PostContent = "content",
-            CommentEnabled = true,
-            CreateTimeUtc = DateTime.UtcNow,
-            ContentLanguageCode = "en-us",
-            IsFeedIncluded = true,
-            PubDateUtc = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var postId = db.Post.Local.Single().Id;
 
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post/2024/1/15/test-post", "203.0.113.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", target, "203.0.113.1", prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
+            TargetUrl = target,
             Title = "Source Page Title",
             ContainsHtml = false,
             SourceHasTarget = true
         };
 
-        _mockSourceInspector.Setup(x => x.ExamineSourceAsync("https://example.com/source", "https://myblog.com/post/2024/1/15/test-post"))
+        _mockSourceInspector.Setup(x => x.ExamineSourceAsync("https://example.com/source", target))
             .ReturnsAsync(mentionRequest);
 
         var result = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
@@ -378,7 +412,9 @@ public class ReceiveWebmentionCommandHandlerTests
         Assert.NotEqual(Guid.Empty, result.MentionEntity.Id);
 
         // Verify it was persisted
-        Assert.Equal(1, await db.Mention.CountAsync(TestContext.Current.CancellationToken));
+        var saved = await db.Mention.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(postId, saved.TargetPostId);
+        Assert.Equal(result.MentionEntity.Id, saved.Id);
     }
 
     [Fact]
@@ -386,7 +422,7 @@ public class ReceiveWebmentionCommandHandlerTests
     {
         using var db = CreateDbContext();
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post", "192.168.1.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "192.168.1.1", Prefix);
 
         _mockSourceInspector.Setup(x => x.ExamineSourceAsync(It.IsAny<string>(), It.IsAny<string>()))
             .ThrowsAsync(new Exception("Test exception"));
@@ -402,33 +438,13 @@ public class ReceiveWebmentionCommandHandlerTests
     public async Task HandleAsync_ValidHttpAndHttpsSchemes_ProcessesCorrectly(string sourceUrl)
     {
         using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-
-        db.Post.Add(new PostEntity
-        {
-            Id = postId,
-            Title = "Test Post Title",
-            RouteLink = "2024/1/15/test-post",
-            PostStatus = PostStatus.Published,
-            IsDeleted = false,
-            Slug = "test-post",
-            ContentAbstract = "abstract",
-            PostContent = "content",
-            CommentEnabled = true,
-            CreateTimeUtc = DateTime.UtcNow,
-            ContentLanguageCode = "en-us",
-            IsFeedIncluded = true,
-            PubDateUtc = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand(sourceUrl, "https://myblog.com/post/2024/1/15/test-post", "203.0.113.1");
+        var command = new ReceiveWebmentionCommand(sourceUrl, Target, "203.0.113.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = sourceUrl,
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
+            TargetUrl = Target,
             Title = "Source Page Title",
             ContainsHtml = false,
             SourceHasTarget = true
@@ -447,34 +463,15 @@ public class ReceiveWebmentionCommandHandlerTests
     public async Task HandleAsync_ValidWebmention_SetsCorrectPingTime()
     {
         using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
         var beforeTest = DateTime.UtcNow.AddSeconds(-1);
 
-        db.Post.Add(new PostEntity
-        {
-            Id = postId,
-            Title = "Test Post Title",
-            RouteLink = "2024/1/15/test-post",
-            PostStatus = PostStatus.Published,
-            IsDeleted = false,
-            Slug = "test-post",
-            ContentAbstract = "abstract",
-            PostContent = "content",
-            CommentEnabled = true,
-            CreateTimeUtc = DateTime.UtcNow,
-            ContentLanguageCode = "en-us",
-            IsFeedIncluded = true,
-            PubDateUtc = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand("https://example.com/source", "https://myblog.com/post/2024/1/15/test-post", "203.0.113.1");
+        var command = new ReceiveWebmentionCommand("https://example.com/source", Target, "203.0.113.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = "https://example.com/source",
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
+            TargetUrl = Target,
             Title = "Source Page Title",
             ContainsHtml = false,
             SourceHasTarget = true
@@ -501,33 +498,13 @@ public class ReceiveWebmentionCommandHandlerTests
     public async Task HandleAsync_PublicIpAddresses_ProcessesCorrectly(string sourceUrl)
     {
         using var db = CreateDbContext();
-        var postId = Guid.NewGuid();
-
-        db.Post.Add(new PostEntity
-        {
-            Id = postId,
-            Title = "Test Post Title",
-            RouteLink = "2024/1/15/test-post",
-            PostStatus = PostStatus.Published,
-            IsDeleted = false,
-            Slug = "test-post",
-            ContentAbstract = "abstract",
-            PostContent = "content",
-            CommentEnabled = true,
-            CreateTimeUtc = DateTime.UtcNow,
-            ContentLanguageCode = "en-us",
-            IsFeedIncluded = true,
-            PubDateUtc = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
         var handler = CreateHandler(db);
-        var command = new ReceiveWebmentionCommand(sourceUrl, "https://myblog.com/post/2024/1/15/test-post", "203.0.113.1");
+        var command = new ReceiveWebmentionCommand(sourceUrl, Target, "203.0.113.1", Prefix);
 
         var mentionRequest = new MentionRequest
         {
             SourceUrl = sourceUrl,
-            TargetUrl = "https://myblog.com/post/2024/1/15/test-post",
+            TargetUrl = Target,
             Title = "Source Page Title",
             ContainsHtml = false,
             SourceHasTarget = true

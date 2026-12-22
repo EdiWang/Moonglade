@@ -4,10 +4,12 @@ using Microsoft.Extensions.Logging;
 using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Utils;
+using System.Globalization;
 
 namespace Moonglade.Webmention;
 
-public record ReceiveWebmentionCommand(string Source, string Target, string RemoteIp) : ICommand<WebmentionResponse>;
+public record ReceiveWebmentionCommand(string Source, string Target, string RemoteIp, string? CanonicalPrefix)
+    : ICommand<WebmentionResponse>;
 
 public class ReceiveWebmentionCommandHandler(
     ILogger<ReceiveWebmentionCommandHandler> logger,
@@ -21,25 +23,40 @@ public class ReceiveWebmentionCommandHandler(
     {
         try
         {
-            var (isValid, sourceUri, sourceUrl, targetUrl) = ValidateUrls(request.Source, request.Target);
-            if (!isValid)
+            if (!Uri.TryCreate(request.Source, UriKind.Absolute, out var sourceUri) ||
+                sourceUri.Scheme is not ("http" or "https"))
             {
+                logger.LogWarning("Invalid Webmention source URL.");
                 return WebmentionResponse.InvalidWebmentionRequest;
             }
 
-            if (!await publicUrlValidator.IsPublicHttpUrlAsync(sourceUri!, ct))
+            if (!Uri.TryCreate(request.Target, UriKind.Absolute, out var targetUri) ||
+                GetTargetRoute(request.CanonicalPrefix, targetUri) is not { } routeLink)
+            {
+                logger.LogWarning("Webmention target does not match a post URL under the configured canonical prefix.");
+                return WebmentionResponse.InvalidWebmentionRequest;
+            }
+
+            if (!await publicUrlValidator.IsPublicHttpUrlAsync(sourceUri, ct))
             {
                 logger.LogWarning("Blocked webmention from unsafe source URI: {SourceUri}", sourceUri);
                 return WebmentionResponse.InvalidWebmentionRequest;
             }
 
-            logger.LogInformation("Processing Webmention from: {SourceUrl} ({RemoteIp}) to {TargetUrl}", sourceUrl, request.RemoteIp, targetUrl);
-
-            if (!sourceRateLimiter.TryAcquire(sourceUri!))
+            if (!sourceRateLimiter.TryAcquire(sourceUri))
             {
                 return WebmentionResponse.SourceRateLimitExceeded;
             }
 
+            var sourceUrl = sourceUri.ToString();
+            var targetUrl = targetUri.ToString();
+            var (postId, postTitle) = await FindTargetPostAsync(routeLink, targetUrl, ct);
+            if (postId == Guid.Empty)
+            {
+                return WebmentionResponse.ErrorTargetUriNotExist;
+            }
+
+            logger.LogInformation("Processing Webmention from: {SourceUrl} ({RemoteIp}) to {TargetUrl}", sourceUrl, request.RemoteIp, targetUrl);
             var mentionRequest = await sourceInspector.ExamineSourceAsync(sourceUrl, targetUrl);
             if (mentionRequest is null)
             {
@@ -50,12 +67,6 @@ public class ReceiveWebmentionCommandHandler(
             if (validationResponse is not null)
             {
                 return validationResponse;
-            }
-
-            var (postId, postTitle) = await FindTargetPostAsync(mentionRequest.TargetUrl, targetUrl, ct);
-            if (postId == Guid.Empty)
-            {
-                return WebmentionResponse.ErrorTargetUriNotExist;
             }
 
             if (await IsDuplicateMentionAsync(postId, mentionRequest.SourceUrl, request.RemoteIp, ct))
@@ -77,28 +88,34 @@ public class ReceiveWebmentionCommandHandler(
         }
     }
 
-    private (bool IsValid, Uri? SourceUri, string SourceUrl, string TargetUrl) ValidateUrls(string source, string target)
+    private static string? GetTargetRoute(string? canonicalPrefix, Uri target)
     {
-        if (!Uri.TryCreate(source, UriKind.Absolute, out var sourceUri) ||
-            !Uri.TryCreate(target, UriKind.Absolute, out var targetUri))
+        if (!Uri.TryCreate(canonicalPrefix, UriKind.Absolute, out var site) ||
+            site.Scheme is not ("http" or "https") || !site.IsWellFormedOriginalString() ||
+            site.UserInfo.Length != 0 || site.Query.Length != 0 || site.Fragment.Length != 0 ||
+            target.Scheme != site.Scheme || target.Port != site.Port || target.UserInfo.Length != 0 ||
+            !string.Equals(target.IdnHost, site.IdnHost, StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning("Invalid webmention request: source or target URL is invalid.");
-            return (false, null, string.Empty, string.Empty);
+            return null;
         }
 
-        if (sourceUri.Scheme is not "http" and not "https")
+        var prefix = site.AbsolutePath.TrimEnd('/') + "/post/";
+        if (!target.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)) return null;
+
+        var route = target.AbsolutePath[prefix.Length..];
+        if (route.EndsWith('/')) route = route[..^1];
+        var separator = route.LastIndexOf('/');
+        if (separator < 0 || !DateOnly.TryParseExact(route.AsSpan(0, separator), "yyyy/M/d",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) || date.Year < 1900)
         {
-            logger.LogWarning("Blocked webmention from disallowed source URI scheme: {SourceUri}", sourceUri);
-            return (false, null, string.Empty, string.Empty);
+            return null;
         }
 
-        if (targetUri.Scheme is not "http" and not "https")
-        {
-            logger.LogWarning("Invalid webmention request: target URL has a disallowed scheme: {TargetUri}", targetUri);
-            return (false, null, string.Empty, string.Empty);
-        }
+        var slug = route[(separator + 1)..];
+        if (slug.Length is 0 or > 128 || slug[0] == '-' || slug.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+            return null;
 
-        return (true, sourceUri, sourceUri.ToString(), targetUri.ToString());
+        return UrlHelper.GenerateRouteLink(date.ToDateTime(TimeOnly.MinValue), slug.ToLowerInvariant());
     }
 
     private WebmentionResponse? ValidateMentionRequest(MentionRequest mentionRequest)
@@ -118,9 +135,8 @@ public class ReceiveWebmentionCommandHandler(
         return null;
     }
 
-    private async Task<(Guid PostId, string PostTitle)> FindTargetPostAsync(string mentionTargetUrl, string targetUrl, CancellationToken ct)
+    private async Task<(Guid PostId, string PostTitle)> FindTargetPostAsync(string routeLink, string targetUrl, CancellationToken ct)
     {
-        var routeLink = UrlHelper.GetRouteLinkFromUrl(mentionTargetUrl);
         var result = await db.Post
             .AsNoTracking()
             .Where(p => p.RouteLink == routeLink && p.PostStatus == PostStatus.Published && !p.IsDeleted)

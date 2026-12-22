@@ -29,7 +29,9 @@ public class MentionController(
         if (!settings.AdvancedSettings.EnableWebmention) return Forbid();
 
         var ip = ClientIPHelper.GetClientIP(HttpContext);
-        var response = await commandMediator.SendAsync(new ReceiveWebmentionCommand(source, target, ip));
+        var response = await commandMediator.SendAsync(
+            new ReceiveWebmentionCommand(source, target, ip, settings.SEOSettings.CanonicalPrefix),
+            HttpContext.RequestAborted);
 
         if (response.Status == WebmentionStatus.Success)
         {
