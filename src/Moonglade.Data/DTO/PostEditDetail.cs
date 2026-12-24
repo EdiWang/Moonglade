@@ -15,7 +15,6 @@ public record PostEditDetail
     public bool ContainsAiAssistedContent { get; set; }
     public string LanguageCode { get; set; }
     public string ContentAbstract { get; set; }
-    public string Keywords { get; set; }
     public string Tags { get; set; }
     public DateTime? PublishDate { get; set; }
     public DateTime? ScheduledPublishTimeUtc { get; set; }

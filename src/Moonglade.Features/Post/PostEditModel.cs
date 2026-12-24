@@ -61,10 +61,6 @@ public class PostEditModel
     [MaxLength(1024)]
     public string Abstract { get; set; }
 
-    [MaxLength(256)]
-    [Display(Name = "Keywords (split by comma ',')")]
-    public string Keywords { get; set; }
-
     [Display(Name = "Scheduled Publish Time")]
     public DateTime? ScheduledPublishTimeUtc { get; set; }
 

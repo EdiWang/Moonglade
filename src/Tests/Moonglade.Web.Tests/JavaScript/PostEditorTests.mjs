@@ -20,17 +20,17 @@ test('published post lookup forwards cancellation and builds UTC site paths', as
 
 const ready = {
     title: 'Example', slug: 'example', editorContent: 'Hello', contentType: 'markdown',
-    author: '', keywords: '', languageCode: 'en-US', abstract: 'Summary'
+    author: '', languageCode: 'en-US', abstract: 'Summary'
 };
 
 test('publish checks collect every blocking field and keep optional items separate', () => {
     assert.deepEqual(publishIssues(ready, [], []), { errors: [], suggestions: ['categories', 'noTags'] });
     const invalid = {
         ...ready, title: ' ', abstract: '', slug: 'UPPER', editorContent: '<p>&nbsp;<br></p>', contentType: 'html',
-        author: 'x'.repeat(65), keywords: 'x'.repeat(257), languageCode: ''
+        author: 'x'.repeat(65), languageCode: ''
     };
     assert.deepEqual(publishIssues(invalid, ['x'.repeat(33)], [1]), {
-        errors: ['title', 'body', 'abstract', 'slug', 'author', 'keywords', 'language', 'tags'], suggestions: []
+        errors: ['title', 'body', 'abstract', 'slug', 'author', 'language', 'tags'], suggestions: []
     });
     assert.deepEqual(publishIssues({ ...ready, contentType: 'html', editorContent: '<img src="/x">' },
         ['C#', '开发'], [1]), { errors: [], suggestions: [] });

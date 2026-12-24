@@ -136,3 +136,9 @@ WHERE DATALENGTH(tenant_id) > 512;
 ```
 
 PostgreSQL only verifies that both columns remain nullable `text`. On both providers, verify that messages and timestamps are unchanged and the unique index still covers both columns where `idempotency_key IS NOT NULL`. A rerun leaves the target schema and data unchanged. For rollback, restore the backup and matching application together.
+
+## Remove Post Keywords (22)
+
+After script 21, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 22](PostgreSql/22.remove-post-keywords.sql) or [SQL Server script 22](SqlServer/22.remove-post-keywords.sql) before starting the release without post keywords. Fresh installations skip this script.
+
+**This upgrade permanently deletes all post keywords.** Export posts with the previous version first if you need a separate copy of the search aliases. They are not converted to public tags. Verify that the column is gone and post content, timestamps, tags and category assignments are unchanged. Rerunning the script leaves subsequent edits intact. The previous application requires the column. To roll back, restore the backup and matching application together.

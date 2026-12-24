@@ -1299,9 +1299,6 @@
   <data name="Mark as outdated" xml:space="preserve">
     <value>標記為過時</value>
   </data>
-  <data name="Keywords (split by comma ',')" xml:space="preserve">
-    <value>關鍵字（以逗號 "," 分隔）</value>
-  </data>
   <data name="Schedule Publish" xml:space="preserve">
     <value>定時發佈</value>
   </data>
@@ -2961,7 +2958,7 @@
   <data name="About {0} min read" xml:space="preserve"><value>閱讀約 {0} 分鐘</value></data>
   <data name="Post settings" xml:space="preserve"><value>文章設定</value></data>
   <data name="Post details" xml:space="preserve"><value>文章資料</value></data>
-  <data name="Permalink and search" xml:space="preserve"><value>永久連結及搜尋</value></data>
+  <data name="Permalink" xml:space="preserve"><value>永久連結</value></data>
   <data name="Author and language" xml:space="preserve"><value>作者及語言</value></data>
   <data name="Post options" xml:space="preserve"><value>文章選項</value></data>
   <data name="Technical details" xml:space="preserve"><value>技術資料</value></data>
@@ -3043,7 +3040,6 @@
   <data name="Publish checks" xml:space="preserve"><value>發佈前檢查</value></data>
   <data name="Choose a category" xml:space="preserve"><value>選擇分類</value></data>
   <data name="Optional suggestions" xml:space="preserve"><value>可選建議</value></data>
-  <data name="Keywords" xml:space="preserve"><value>關鍵字</value></data>
   <data name="No other posts scheduled" xml:space="preserve"><value>當天沒有其他定時文章</value></data>
   <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>請選擇未來的時間，避開夏令時間切換時跳過或重複的時段。</value></data>
   <data name="Add an abstract" xml:space="preserve"><value>填寫摘要</value></data>

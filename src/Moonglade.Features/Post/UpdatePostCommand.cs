@@ -72,6 +72,5 @@ public class UpdatePostCommandHandler(
         post.IsOutdated = postEditModel.IsOutdated;
         post.ContainsAiAssistedContent = postEditModel.ContainsAiAssistedContent;
 
-        post.Keywords = ContentProcessor.GetKeywords(postEditModel.Keywords);
     }
 }

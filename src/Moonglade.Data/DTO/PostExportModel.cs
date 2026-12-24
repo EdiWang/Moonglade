@@ -21,7 +21,6 @@ public class PostExportModel
     public PostStatus PostStatus { get; set; }
     public bool IsOutdated { get; set; }
     public bool ContainsAiAssistedContent { get; set; }
-    public string Keywords { get; set; }
     public List<string> Categories { get; set; } = [];
     public List<string> Tags { get; set; } = [];
 }

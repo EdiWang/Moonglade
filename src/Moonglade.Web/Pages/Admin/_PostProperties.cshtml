@@ -40,7 +40,7 @@
             </div>
         </details>
         <details open>
-            <summary><i class="bi-link-45deg" aria-hidden="true"></i>@SharedLocalizer["Permalink and search"]</summary>
+            <summary><i class="bi-link-45deg" aria-hidden="true"></i>@SharedLocalizer["Permalink"]</summary>
             <div class="properties-fields">
                 <div>
                     <label for="post-slug" class="mb-1">@SharedLocalizer["Slug"]</label>
@@ -55,10 +55,6 @@
                         <span>@SharedLocalizer["URL preview"]</span>
                         <div dir="ltr" x-text="urlPreview($el.parentElement.dataset.base)"></div>
                     </div>
-                </div>
-                <div>
-                    <label for="post-keywords" class="mb-1">@SharedLocalizer["Keywords (split by comma ',')"]</label>
-                    <textarea x-model="formData.keywords" class="form-control" id="post-keywords" rows="2"></textarea>
                 </div>
             </div>
         </details>

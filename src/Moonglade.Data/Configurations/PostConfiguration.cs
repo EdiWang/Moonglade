@@ -22,7 +22,6 @@ public class PostConfiguration : IEntityTypeConfiguration<PostEntity>
         builder.Property(e => e.IsDeleted).IsConcurrencyToken();
         builder.Property(e => e.ScheduledPublishTimeUtc).IsConcurrencyToken();
         builder.Property(e => e.LastModifiedUtc).IsConcurrencyToken();
-        builder.Property(e => e.Keywords).HasMaxLength(256);
         builder.Property(e => e.ContentType).HasMaxLength(16).HasDefaultValue("");
 
         // Convert enum to string for database storage

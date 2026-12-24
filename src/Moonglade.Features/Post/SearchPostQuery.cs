@@ -83,7 +83,6 @@ public class SearchPostQueryHandler(BlogDbContext db) : IQueryHandler<SearchPost
             query = query.Where(p =>
                 p.Title.ToLower().Contains(keyword) ||
                 (p.ContentAbstract != null && p.ContentAbstract.ToLower().Contains(keyword)) ||
-                (p.Keywords != null && p.Keywords.ToLower().Contains(keyword)) ||
                 p.Tags.Any(t => t.DisplayName.ToLower().Contains(keyword) || t.NormalizedName.ToLower().Contains(keyword)) ||
                 p.PostCategory.Any(pc => pc.Category != null && (pc.Category.DisplayName.ToLower().Contains(keyword) || pc.Category.Slug.ToLower().Contains(keyword))));
         }

@@ -62,7 +62,7 @@ export function createSavingMixin() {
             // Never take the server id, publication state or version from browser storage.
             this.conflict = !!this.postId && (this.loadFailed || !this.isDraftPost() ||
                 version(body.version) !== version(this.formData.lastModifiedUtc) || body.contentType !== this.formData.contentType);
-            for (const key of ['title', 'editorContent', 'slug', 'author', 'abstract', 'keywords', 'languageCode',
+            for (const key of ['title', 'editorContent', 'slug', 'author', 'abstract', 'languageCode',
                 'enableComment', 'featured', 'isOutdated', 'containsAiAssistedContent', 'feedIncluded', 'contentType']) {
                 if (typeof body[key] === typeof this.formData[key]) this.formData[key] = body[key];
             }

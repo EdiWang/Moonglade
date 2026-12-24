@@ -14,7 +14,6 @@ export function publishIssues(post, tags, categories) {
     if (!post.abstract.trim() || post.abstract.length > 1024) errors.push('abstract');
     if (!/^[a-z0-9-]{1,128}$/.test(post.slug)) errors.push('slug');
     if (post.author.length > 64) errors.push('author');
-    if (post.keywords.length > 256) errors.push('keywords');
     if (!/^[a-z]{2}-[a-zA-Z]{2,4}$/.test(post.languageCode)) errors.push('language');
     if (tags.join(',').length > 128 || tags.some(tag =>
         !/^(?:[a-zA-Z0-9.+#\s-]{1,32}|[\u4e00-\u9fff]{1,32})$/.test(tag.trim()))) errors.push('tags');

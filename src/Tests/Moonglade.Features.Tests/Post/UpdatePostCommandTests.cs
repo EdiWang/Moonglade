@@ -561,8 +561,7 @@ public class UpdatePostCommandTests
             FeedIncluded = true,
             Tags = string.Empty,
             LanguageCode = "en-us",
-            Abstract = "Abstract",
-            Keywords = string.Empty
+            Abstract = "Abstract"
         };
     }
 

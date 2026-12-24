@@ -70,7 +70,7 @@ export function sourceDiff(original, current) {
     return groups;
 }
 
-const fields = ['title', 'abstract', 'selectedCatIds', 'tags', 'author', 'languageCode', 'keywords',
+const fields = ['title', 'abstract', 'selectedCatIds', 'tags', 'author', 'languageCode',
     'enableComment', 'featured', 'isOutdated', 'containsAiAssistedContent', 'feedIncluded'];
 
 export function changedFields(saved, current, categories, labels) {

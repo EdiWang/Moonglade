@@ -206,7 +206,9 @@ An uncertain save retains the draft and requires explicit whole-page overwrite c
 | `/webmention` | Webmention reception |
 | `/sitemap.xml`, `/robots.txt` | Crawler discovery and directives |
 
-Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag. Existing installations can keep the old settings JSON; the application ignores `enableFoaf` and `metaKeyword`. Post keywords remain available for site search and export.
+Moonglade no longer serves a FOAF profile or emits the `keywords` HTML meta tag. Existing installations can keep the old settings JSON. The application ignores `enableFoaf` and `metaKeyword`.
+
+Site search matches post titles, abstracts, tags and categories. Post editing and exports no longer include a separate keywords field. The [post keywords upgrade](../database/README.md#remove-post-keywords-22) discards historical search aliases. Article structured data still uses public tags.
 
 Incoming and outgoing Webmentions require public HTTP or HTTPS addresses. To receive Webmentions, set **SEO → Canonical URL prefix** to the site's public HTTP(S) base URL, including any application path (for example, `https://example.org/blog/`). Do not include credentials, a query, or a fragment. A missing or invalid prefix causes `/webmention` to reject submissions with HTTP 400. The receiver never falls back to the request host. It accepts only targets under that prefix with the same scheme, hostname, and effective port, pointing to a published, non-deleted post.
 

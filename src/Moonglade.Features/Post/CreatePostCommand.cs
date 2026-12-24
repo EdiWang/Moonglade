@@ -33,7 +33,6 @@ public class CreatePostCommandHandler(
             ContentType = request.Payload.ContentType,
         };
 
-        post.Keywords = ContentProcessor.GetKeywords(request.Payload.Keywords);
 
         PostEntityHelper.ApplySaveAction(post, request.Payload, utcNow);
 
