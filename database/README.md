@@ -142,3 +142,9 @@ PostgreSQL only verifies that both columns remain nullable `text`. On both provi
 After script 21, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 22](PostgreSql/22.remove-post-keywords.sql) or [SQL Server script 22](SqlServer/22.remove-post-keywords.sql) before starting the release without post keywords. Fresh installations skip this script.
 
 **This upgrade permanently deletes all post keywords.** Export posts with the previous version first if you need a separate copy of the search aliases. They are not converted to public tags. Verify that the column is gone and post content, timestamps, tags and category assignments are unchanged. Rerunning the script leaves subsequent edits intact. The previous application requires the column. To roll back, restore the backup and matching application together.
+
+## Remove Legacy Post Abstract Suffix (23)
+
+After script 22 and before starting 17.0, stop all hosts and workers, back up the database and rehearse [PostgreSQL script 23](PostgreSql/23.remove-legacy-abstract-suffix.sql) or [SQL Server script 23](SqlServer/23.remove-legacy-abstract-suffix.sql) on a restored copy. Fresh installations skip this script.
+
+Review matching abstracts first: an intentional ending is indistinguishable from the legacy suffix. The script removes exactly one final non-breaking space plus ellipsis (U+00A0 U+2026) from each matching post, including drafts and recycled posts. Verify that internal occurrences, ordinary spaces, other ellipses and timestamps are unchanged. Keep the `Moonglade:23` marker in the PostgreSQL column comment or SQL Server column extended property so reruns preserve subsequent edits. To undo the cleanup, restore the backup with the matching application.

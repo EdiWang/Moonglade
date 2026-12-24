@@ -382,11 +382,12 @@ public class PostControllerTests
     }
 
     [Fact]
-    public async Task GetPost_IntegerCategoryLinks_SerializesSelectionWithoutChangingPostGuid()
+    public async Task GetPost_SerializesCategorySelectionAndPreservesPostGuidAndAbstract()
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var postId = Guid.NewGuid();
-        var post = new PostEntity { Id = postId, Title = "Categorized article", Slug = "article", PostContent = "Content" };
+        const string contentAbstract = "First\u00A0\u2026 second\u00A0\u2026";
+        var post = new PostEntity { Id = postId, Title = "Categorized article", Slug = "article", PostContent = "Content", ContentAbstract = contentAbstract };
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 101 });
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 100 });
         var queryMediator = new Mock<IQueryMediator>();
@@ -407,6 +408,7 @@ public class PostControllerTests
         Assert.Equal([100, 101], document.RootElement.GetProperty("selectedCatIds")
             .EnumerateArray().Select(id => id.GetInt32()).Order().ToArray());
         Assert.Equal("Categorized article", document.RootElement.GetProperty("title").GetString());
+        Assert.Equal(contentAbstract, document.RootElement.GetProperty("contentAbstract").GetString());
     }
 
     [Fact]

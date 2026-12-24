@@ -275,7 +275,7 @@ public class PostController(
             IsOutdated = post.IsOutdated,
             ContainsAiAssistedContent = post.ContainsAiAssistedContent,
             LanguageCode = post.ContentLanguageCode,
-            ContentAbstract = post.ContentAbstract?.Replace("\u00A0\u2026", string.Empty),
+            ContentAbstract = post.ContentAbstract,
             Tags = string.Join(',', post.Tags.Select(t => t.DisplayName)),
             PublishDate = post.PubDateUtc,
             ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc,
