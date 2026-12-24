@@ -36,6 +36,14 @@ test('publish checks collect every blocking field and keep optional items separa
         ['C#', '开发'], [1]), { errors: [], suggestions: [] });
 });
 
+test('publish checks reject leading but allow internal slug hyphens', () => {
+    const errors = slug => publishIssues({ ...ready, slug }, [], []).errors;
+    for (const slug of ['', '-', '-post', '--post', 'a'.repeat(129)])
+        assert.deepEqual(errors(slug), ['slug'], slug);
+    for (const slug of ['a', '1-post', 'a'.repeat(128)])
+        assert.deepEqual(errors(slug), [], slug);
+});
+
 test('publish time must be a real, unambiguous future local minute', () => {
     const now = new Date('2030-01-01T10:00');
     for (const time of ['', '2030-01-01T10:00', '2030-02-30T10:00', '2029-12-31T13:45'])
@@ -109,23 +117,17 @@ test('cancel requires confirmation and a clean editor, sends both versions and s
     }, { includeStatus: true }]]);
 });
 
-test('editor keeps current status separate from save schedule and publish actions', async t => {
-    const calls = [];
-    globalThis.editorTest = {
-        fetch(url, method, payload) {
-            calls.push([url, method, payload.postStatus, payload.action, payload.scheduledPublishLocalTime]);
-            return { postId: 'post' };
-        }
-    };
+async function loadEditorFactory(t, fetch, onError = e => { throw e; }) {
+    globalThis.editorTest = { fetch, onError };
     const stubs = new Map([
         ['./alpine-init.mjs', 'export const Alpine = { data: (_, factory) => globalThis.editorTest.create = factory };'],
-        ['./httpService.mjs', 'export const fetch2 = globalThis.editorTest.fetch;'],
-        ['./toastService.mjs', 'export function success() {} export function error(e) { throw e; }'],
+        ['./httpService.mjs', 'export const fetch2 = (...args) => globalThis.editorTest.fetch(...args);'],
+        ['./toastService.mjs', 'export function success() {} export const error = e => globalThis.editorTest.onError(e);'],
         ['./admin.editor.module.mjs', 'export function keepAlive() {}'],
         ['./adminModal.mjs', 'export function showConfirmModal() {} export function hideConfirmModal() {} export function escapeHtml() {}'],
         ['./admin.editpost.slug.mjs', 'export function createSlugMixin() { return {}; }'],
         ['./admin.editpost.editor.mjs', 'export const createEditorMixin = () => ({ syncEditorContent() {} });'],
-        ['./admin.tag-input.mjs', 'export const createTagInput = () => ({ values: [], text: "", commit() {} }); export function loadTagNames() {}']
+        ['./admin.tag-input.mjs', 'export const createTagInput = () => ({ values: [], text: "", commit() {} }); export async function loadTagNames() { return []; }']
     ]);
     const hooks = registerHooks({
         resolve(specifier, context, next) {
@@ -137,8 +139,60 @@ test('editor keeps current status separate from save schedule and publish action
         hooks.deregister();
         delete globalThis.editorTest;
     });
-    await import('../../../Moonglade.Web/wwwroot/js/app/admin.editpost.mjs');
-    const editor = Object.assign(globalThis.editorTest.create(), {
+    await import(`../../../Moonglade.Web/wwwroot/js/app/admin.editpost.mjs?test=${encodeURIComponent(t.name)}`);
+    return globalThis.editorTest.create;
+}
+
+test('unavailable categories stop editor initialization and writes', async t => {
+    globalThis.window = { location: { pathname: '/admin/post/edit/post' } };
+    t.after(() => { delete globalThis.window; });
+    const calls = [];
+    let response;
+    const create = await loadEditorFactory(t, async (url, method) => {
+        calls.push([url, method]);
+        if (response instanceof Error) throw response;
+        return response;
+    }, () => {});
+    for (response of [new Error('offline'), null, {}, { categories: {} }]) {
+        calls.length = 0;
+        const editor = Object.assign(create(), {
+            getString: key => key, editorReady: true, validatePostForm: () => true,
+            prepareRecovery() { calls.push('recovery'); },
+            $nextTick() { calls.push('editor startup'); }
+        });
+        await editor.init();
+        assert.equal(editor.loadFailed, true);
+        assert.equal(editor.isLoading, true);
+        await editor.savePost('save');
+        await editor.savePost('publish');
+        assert.deepEqual(calls, [['/api/post/meta', 'GET']]);
+    }
+});
+
+test('empty categories allow editor initialization', async t => {
+    globalThis.window = { location: { pathname: '/admin/post/edit' } };
+    t.after(() => { delete globalThis.window; });
+    const create = await loadEditorFactory(t, async () => ({ categories: [], defaultAuthor: 'Ada' }));
+    const steps = [];
+    const editor = Object.assign(create(), {
+        prepareRecovery() { steps.push('recovery'); },
+        $nextTick() { steps.push('editor startup'); }
+    });
+    await editor.init();
+    assert.equal(editor.loadFailed, false);
+    assert.equal(editor.isLoading, false);
+    assert.equal(editor.formData.author, 'Ada');
+    assert.deepEqual(editor.categoryInput.options, []);
+    assert.deepEqual(steps, ['recovery', 'editor startup']);
+});
+
+test('editor keeps current status separate from save schedule and publish actions', async t => {
+    const calls = [];
+    const create = await loadEditorFactory(t, (url, method, payload) => {
+        calls.push([url, method, payload.postStatus, payload.action, payload.scheduledPublishLocalTime]);
+        return { postId: 'post' };
+    });
+    const editor = Object.assign(create(), {
         postId: 'post', isLoading: false, editorReady: true, validatePostForm: () => true, getString: key => key,
         updateScheduleInfo() {}, syncAutoSaveAvailability() {}
     });

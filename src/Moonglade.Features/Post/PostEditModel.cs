@@ -15,7 +15,7 @@ public class PostEditModel
     [MaxLength(128)]
     public string Title { get; set; }
 
-    [RegularExpression(@"[a-z0-9\-]+")]
+    [RegularExpression(PostContentRules.SlugPattern)]
     [MaxLength(128)]
     public string Slug { get; set; }
 

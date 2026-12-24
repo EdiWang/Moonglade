@@ -1,3 +1,7 @@
+export function validPostSlug(slug) {
+    return typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,127}$/.test(slug);
+}
+
 export function hasPostBody({ editorContent, contentType }) {
     const body = contentType === 'html'
         ? editorContent.replace(/<\/?(?:p|br|div|span|strong|em|h[1-6]|ul|ol|li|blockquote|pre|code)\b[^>]*>|&nbsp;|&#160;|[\u200B\uFEFF]/gi, '')
@@ -12,7 +16,7 @@ export function publishIssues(post, tags, categories) {
     if (!post.title.trim() || post.title.length > 128) errors.push('title');
     if (!hasPostBody(post)) errors.push('body');
     if (!post.abstract.trim() || post.abstract.length > 1024) errors.push('abstract');
-    if (!/^[a-z0-9-]{1,128}$/.test(post.slug)) errors.push('slug');
+    if (!validPostSlug(post.slug)) errors.push('slug');
     if (post.author.length > 64) errors.push('author');
     if (!/^[a-z]{2}-[a-zA-Z]{2,4}$/.test(post.languageCode)) errors.push('language');
     if (tags.join(',').length > 128 || tags.some(tag =>

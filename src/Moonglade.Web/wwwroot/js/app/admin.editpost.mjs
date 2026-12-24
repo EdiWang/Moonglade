@@ -71,6 +71,7 @@ Alpine.data('postEditor', () => ({
         this.formData.clientTimeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
         await this.loadMeta();
+        if (this.loadFailed) return;
 
         this.categoryInput.options = this.categories;
         if (this.postId) {
@@ -124,20 +125,20 @@ Alpine.data('postEditor', () => ({
     async loadMeta() {
         try {
             const meta = await fetch2('/api/post/meta', 'GET');
-            if (meta) {
-                this.categories = meta.categories || [];
-                this.languages = meta.languages || [];
+            if (!Array.isArray(meta?.categories)) throw new Error(this.getString('editorLoadFailed'));
+            this.categories = meta.categories;
+            this.languages = meta.languages || [];
 
-                if (!this.postId) {
-                    this.formData.author = meta.defaultAuthor || '';
-                    this.formData.contentType = meta.editorChoice || 'html';
-                }
+            if (!this.postId) {
+                this.formData.author = meta.defaultAuthor || '';
+                this.formData.contentType = meta.editorChoice || 'html';
+            }
 
-                if (this.languages.length > 0 && !this.formData.languageCode) {
-                    this.formData.languageCode = this.languages[0].value;
-                }
+            if (this.languages.length > 0 && !this.formData.languageCode) {
+                this.formData.languageCode = this.languages[0].value;
             }
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         }
     },

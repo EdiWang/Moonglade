@@ -1,9 +1,10 @@
 import { formatDateString, toUtcDatePath } from './utils.module.mjs';
+import { validPostSlug } from './admin.editpost.checks.mjs';
 
 const pinKey = 'moonglade.postEditor.propertiesPinned';
 
 export function previewPostUrl(base, slug, published, scheduled, now = new Date()) {
-    if (!/^[a-z0-9-]+$/.test(slug)) return '';
+    if (!validPostSlug(slug)) return '';
     const path = toUtcDatePath(published || scheduled || now.toISOString());
     return path ? new URL(path + '/' + slug, base).href : '';
 }

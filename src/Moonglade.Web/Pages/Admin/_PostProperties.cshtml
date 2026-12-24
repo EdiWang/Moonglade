@@ -41,7 +41,8 @@
                     <label for="post-slug" class="mb-1">@SharedLocalizer["Slug"]</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="post-slug" x-model="formData.slug"
-                               spellcheck="false" data-publish-required pattern="[a-z0-9\-]+" maxlength="128"
+                               spellcheck="false" data-publish-required pattern="[a-z0-9][a-z0-9\-]{0,127}" maxlength="128"
+                               title="@SharedLocalizer["Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit."]"
                                :readonly="warnSlugModification && !slugUnlocked" />
                         <button type="button" x-show="warnSlugModification && !slugUnlocked" x-on:click="unlockSlug"
                                 class="btn btn-outline-secondary">@SharedLocalizer["Modify"]</button>

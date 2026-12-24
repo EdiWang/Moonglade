@@ -5,6 +5,7 @@ using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moq;
+using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Features.Tests.Post;
 
@@ -84,6 +85,37 @@ public class CreatePostCommandTests
     }
 
     [Theory]
+    [InlineData("-post", false)]
+    [InlineData("-", false)]
+    [InlineData("", true)]
+    [InlineData("a", true)]
+    [InlineData("1-post", true)]
+    public void PostEditModel_ValidatesSlugPrefix(string slug, bool valid)
+    {
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = slug;
+        var context = new ValidationContext(model) { MemberName = nameof(PostEditModel.Slug) };
+        Assert.Equal(valid, Validator.TryValidateProperty(model.Slug, context, null));
+    }
+
+    [Fact]
+    public async Task Draft_AllowsEmptySlug()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = "";
+        await CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct);
+
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal("", saved.Slug);
+    }
+
+    [Theory]
+    [InlineData(PostSaveAction.Save, "Title", "Body", "-post")]
+    [InlineData(PostSaveAction.Publish, "Title", "Body", "-post")]
+    [InlineData(PostSaveAction.Schedule, "Title", "Body", "-post")]
     [InlineData(PostSaveAction.Save, " ", "<p><br></p>", "")]
     [InlineData(PostSaveAction.Save, "", "<p>&nbsp;</p>", "")]
     [InlineData(PostSaveAction.Save, "Title", "", "bad slug")]

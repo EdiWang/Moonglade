@@ -3044,7 +3044,7 @@
   <data name="Add an abstract" xml:space="preserve"><value>概要を入力</value></data>
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>予約を取り消す前に変更を保存してください。</value></data>
   <data name="Required changes" xml:space="preserve"><value>修正が必要な項目</value></data>
-  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>スラッグを半角英小文字、数字、ハイフンで入力</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>スラッグには半角英小文字、数字、ハイフンを使用し、先頭は英小文字か数字にしてください。</value></data>
   <data name="View live post" xml:space="preserve"><value>公開中の記事を見る</value></data>
   <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>スラッグを変更すると既存のリンクが無効になる可能性があります。編集ロックを解除しますか？</value></data>
   <data name="Readers still see the saved version." xml:space="preserve"><value>変更は未公開です。読者には保存済みの内容が表示されます。</value></data>

@@ -14,6 +14,28 @@ namespace Moonglade.Features.Tests.Post;
 public partial class PublishScheduledPostCommandTests
 {
     [Fact]
+    public async Task HandleAsync_LeadingHyphenUnschedulesOnlyInvalidDraft()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var invalid = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "-post", DueCutoffUtc.UtcDateTime);
+        var valid = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "1-post", DueCutoffUtc.UtcDateTime);
+        db.Post.AddRange(invalid, valid);
+        await db.SaveChangesAsync(ct);
+        var notices = new List<IEvent>();
+        var handler = new PublishScheduledPostCommandHandler(db,
+            new SequenceTimeProvider(DueCutoffUtc, SuccessfulPublishTimeUtc), RecordingEvents(notices).Object,
+            NullLogger<PublishScheduledPostCommandHandler>.Instance);
+
+        Assert.Equal(1, await handler.HandleAsync(new PublishScheduledPostCommand(), ct));
+        var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        AssertUnscheduledDraft(saved[invalid.Id]);
+        Assert.Equal(PostStatus.Published, saved[valid.Id].PostStatus);
+        var handoff = Assert.Single(notices.OfType<ScheduledPostsPublishedEvent>());
+        Assert.Equal(valid.Id, Assert.Single(handoff.Posts).PostId);
+    }
+
+    [Fact]
     public async Task HandleAsync_IncompleteDueDraftDoesNotBlockOtherPostsOrPublishOnRetry()
     {
         var ct = TestContext.Current.CancellationToken;

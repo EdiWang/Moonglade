@@ -3044,7 +3044,7 @@
   <data name="Add an abstract" xml:space="preserve"><value>Zusammenfassung eingeben</value></data>
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>Speichern Sie die Änderungen, bevor Sie die Planung aufheben.</value></data>
   <data name="Required changes" xml:space="preserve"><value>Erforderliche Änderungen</value></data>
-  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>Slug aus Kleinbuchstaben, Ziffern und Bindestrichen eingeben</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten und muss mit einem Buchstaben oder einer Ziffer beginnen.</value></data>
   <data name="View live post" xml:space="preserve"><value>Online-Beitrag ansehen</value></data>
   <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>Eine Änderung des Slugs kann bestehende Links ungültig machen. Bearbeitung freigeben?</value></data>
   <data name="Readers still see the saved version." xml:space="preserve"><value>Leser sehen weiterhin die gespeicherte Version.</value></data>

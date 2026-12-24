@@ -48,7 +48,9 @@ internal static partial class PostContentRules
     private static bool HasBody(string body, string format) =>
         !string.IsNullOrWhiteSpace(body) && (format == "markdown" || !EmptyHtml().IsMatch(body));
 
-    [GeneratedRegex(@"\A[a-z0-9\-]{1,128}\z")]
+    internal const string SlugPattern = @"\A[a-z0-9][a-z0-9-]{0,127}\z";
+
+    [GeneratedRegex(SlugPattern)]
     private static partial Regex ValidSlug();
 
     // Ignore empty editor blocks, but keep standalone media and other non-text content.

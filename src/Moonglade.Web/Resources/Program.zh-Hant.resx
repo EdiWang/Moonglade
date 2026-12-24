@@ -3044,7 +3044,7 @@
   <data name="Add an abstract" xml:space="preserve"><value>填寫摘要</value></data>
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>請先更新文章，再取消定時發佈。</value></data>
   <data name="Required changes" xml:space="preserve"><value>發佈前必須修正</value></data>
-  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>填寫 Slug，僅可使用小寫英文字母、數字和連字號</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>Slug 只可包含小寫英文字母、數字和連字號，且不可用連字號開頭。</value></data>
   <data name="View live post" xml:space="preserve"><value>查看線上文章</value></data>
   <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>修改 Slug 可能導致現有連結失效。確定解鎖並編輯嗎？</value></data>
   <data name="Readers still see the saved version." xml:space="preserve"><value>修改尚未上線，讀者仍看到原文。</value></data>

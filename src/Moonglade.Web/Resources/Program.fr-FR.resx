@@ -3093,7 +3093,7 @@
   <data name="Add an abstract" xml:space="preserve"><value>Ajouter un résumé</value></data>
   <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>Enregistrez les modifications avant d’annuler la planification.</value></data>
   <data name="Required changes" xml:space="preserve"><value>Corrections nécessaires</value></data>
-  <data name="Enter a slug using lowercase letters, digits and hyphens" xml:space="preserve"><value>Saisir un slug en minuscules, chiffres et traits d’union</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>Le slug ne peut contenir que des lettres minuscules, des chiffres et des traits d’union. Commencez par une lettre ou un chiffre.</value></data>
   <data name="View live post" xml:space="preserve"><value>Voir l’article en ligne</value></data>
   <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>Modifier le slug peut rompre les liens existants. Le déverrouiller ?</value></data>
   <data name="Readers still see the saved version." xml:space="preserve"><value>Les lecteurs voient encore la version enregistrée.</value></data>

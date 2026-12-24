@@ -132,6 +132,9 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 
 ### Post editor and Markdown
 
+- Load the category list before initializing the editor or restoring a local copy. If metadata is unavailable, show Retry instead of saving unresolved category IDs as an empty selection. An empty category list is valid.
+- Nonempty post slugs must start with a lowercase ASCII letter or digit. Allow lowercase ASCII letters, digits and hyphens up to 128 characters, matching the public route.
+
 - Editor 1.2.0 exposes heading positions and navigation for both engines. Keep positions transient. `admin.editpost.writing.mjs` owns hierarchy, fold state and browser preferences. Use rendered headings in preview-only mode. Temporary focus changes must preserve the saved view and pin preferences.
 
 - The Markdown post editor opts into `markdownTools` in `Moonglade.Editor.StaticAssets`. Keep CodeMirror commands, selection handling and upload retry in that package. Web provides localized labels, languages, progress through `POST /image` and published links via `GET /api/post/quick-open?publishedOnly=true`. Filter before the result limit and use the UTC publication date for links.
