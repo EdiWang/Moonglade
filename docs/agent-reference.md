@@ -102,6 +102,7 @@ Use the [database guide](../database/README.md) for script order and recovery. F
 - Feed settings default to both types enabled, including for older partial JSON. Check the settings before cache lookup. Disabling subscriptions hides discovery links and returns 404 for feeds and OPML. Feed type gates global and category feeds. OPML also observes its own switch and prefers RSS when available.
 - Verification files are database-backed root responses. Preserve safe ASCII basenames up to 128 characters and the 64 KB limit for `.txt`, `.html`, `.htm`, `.xml`, and `.json`. Keep them separate from application files and `wwwroot`.
 - Use the public HTTP safety client for all Webmention fetching and delivery, with validated DNS results and without automatic redirects, cookies, proxies, or ambient credentials. For incoming requests, consume a fixed-window permit after source URL validation and before fetching. Partition by normalized source hostname and quota/window settings.
+- Generate article links and metadata with lowercase `/post/` and the saved route. Accept legacy `/Post/` links in Webmention targets without changing the case of the configured site path or the original URL checked against the source.
 
 ## Caching and Side Effects
 

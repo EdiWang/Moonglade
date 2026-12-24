@@ -15,7 +15,7 @@ test('published post lookup forwards cancellation and builds UTC site paths', as
         assert.equal(options.signal, signal);
         return Response.json([{ title: 'Cloud', slug: 'cloud', pubDateUtc: '2026-03-01T23:00:00Z' }]);
     });
-    assert.deepEqual(await searchPublishedLinks('cloud & tools', signal), [{ text: 'Cloud', url: '/Post/2026/3/1/cloud' }]);
+    assert.deepEqual(await searchPublishedLinks('cloud & tools', signal), [{ text: 'Cloud', url: '/post/2026/3/1/cloud' }]);
 });
 
 const ready = {
@@ -314,7 +314,7 @@ test('editor counts HTML prose without scripts, markup, or code', () => {
 });
 
 test('permalink preview uses original publication, schedule or current UTC day under the site path', () => {
-    const base = 'https://example.org/blog/Post/';
+    const base = 'https://example.org/blog/post/';
     const scheduled = '2027-01-03T23:59:00Z';
     assert.equal(previewPostUrl(base, 'post', '2025-03-02T00:10:00Z', scheduled), base + '2025/3/2/post');
     assert.equal(previewPostUrl(base, 'post', null, scheduled), base + '2027/1/3/post');

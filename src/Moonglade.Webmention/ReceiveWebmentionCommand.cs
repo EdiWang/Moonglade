@@ -99,10 +99,13 @@ public class ReceiveWebmentionCommandHandler(
             return null;
         }
 
-        var prefix = site.AbsolutePath.TrimEnd('/') + "/post/";
-        if (!target.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var prefix = site.AbsolutePath.TrimEnd('/');
+        const string postSegment = "/post/";
+        if (!target.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal) ||
+            !target.AbsolutePath.AsSpan(prefix.Length).StartsWith(postSegment, StringComparison.OrdinalIgnoreCase))
+            return null;
 
-        var route = target.AbsolutePath[prefix.Length..];
+        var route = target.AbsolutePath[(prefix.Length + postSegment.Length)..];
         if (route.EndsWith('/')) route = route[..^1];
         var separator = route.LastIndexOf('/');
         if (separator < 0 || !DateOnly.TryParseExact(route.AsSpan(0, separator), "yyyy/M/d",

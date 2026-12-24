@@ -75,7 +75,7 @@
 
     @if (!string.IsNullOrWhiteSpace(snapshot.SEOSettings.CanonicalPrefix))
     {
-        <link rel="canonical" href="@(UrlHelper.ResolveCanonicalUrl(snapshot.SEOSettings.CanonicalPrefix, Context.Request.Path))" />
+        <link rel="canonical" href="@(ViewData["PostUrl"] ?? UrlHelper.ResolveCanonicalUrl(snapshot.SEOSettings.CanonicalPrefix, Context.Request.Path))" />
     }
 
     <link rel="start" title="@snapshot.GeneralSettings.SiteTitle" href="~/" />

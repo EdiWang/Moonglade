@@ -20,6 +20,13 @@
 
     ViewBag.PostLangCode = Model.Post.ContentLanguageCode;
     ViewBag.MetaDescription = Model.Post.ContentAbstract;
+    var prefix = snapshot.SEOSettings.CanonicalPrefix;
+    var siteRoot = string.IsNullOrWhiteSpace(prefix) ? null : prefix.TrimEnd('/') + "/";
+    var postPath = $"post/{Model.Post.RouteLink.ToLowerInvariant()}";
+    var postUrl = siteRoot is null
+        ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}/{postPath}"
+        : UrlHelper.ResolveCanonicalUrl(siteRoot, postPath);
+    ViewData["PostUrl"] = postUrl;
 }
 
 @section meta {
@@ -40,7 +47,7 @@
 
     @if (snapshot.AdvancedSettings.EnableWebmention)
     {
-        <link rel="webmention" href="@(UrlHelper.ResolveCanonicalUrl(snapshot.SEOSettings.CanonicalPrefix, "webmention"))">
+        <link rel="webmention" href="@(UrlHelper.ResolveCanonicalUrl(siteRoot, "webmention"))">
     }
 }
 
@@ -62,9 +69,9 @@
     <meta property="og:title" content="@Model.Post.Title">
     <meta property="og:type" content="article" />
     <meta property="og:description" content="@Model.Post.ContentAbstract" />
-    @if (!string.IsNullOrWhiteSpace(snapshot.SEOSettings.CanonicalPrefix))
+    @if (siteRoot is not null)
     {
-        <meta property="og:url" content="@(UrlHelper.ResolveCanonicalUrl(snapshot.SEOSettings.CanonicalPrefix, HttpContext.Request.Path))" />
+        <meta property="og:url" content="@postUrl" />
     }
 }
 

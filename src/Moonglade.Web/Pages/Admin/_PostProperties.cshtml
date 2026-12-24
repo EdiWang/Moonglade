@@ -47,7 +47,7 @@
                         <button type="button" x-show="warnSlugModification && !slugUnlocked" x-on:click="unlockSlug"
                                 class="btn btn-outline-secondary">@SharedLocalizer["Modify"]</button>
                     </div>
-                    <div class="form-text text-break" data-base="@Url.Content("~/Post/")" x-show="urlPreview($el.dataset.base)">
+                    <div class="form-text text-break" data-base="@Url.Content("~/post/")" x-show="urlPreview($el.dataset.base)">
                         <span>@SharedLocalizer["URL preview"]</span>
                         <div dir="ltr" x-text="urlPreview($el.parentElement.dataset.base)"></div>
                     </div>

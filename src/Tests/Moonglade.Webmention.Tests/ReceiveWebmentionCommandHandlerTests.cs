@@ -376,6 +376,8 @@ public class ReceiveWebmentionCommandHandlerTests
 
     [Theory]
     [InlineData(Prefix, Target)]
+    [InlineData(Prefix, Prefix + "/Post/2024/1/15/test-post")]
+    [InlineData(Prefix + "/Blog", Prefix + "/Blog/POST/2024/1/15/test-post")]
     [InlineData("https://MYBLOG.com:443/blog", Prefix + "/blog/post/2024/01/15/Test-Post/?ref=source#reply")]
     [InlineData("https://bücher.example/blog", "https://xn--bcher-kva.example/blog" + PostPath)]
     [InlineData("http://myblog.com:8080/blog/", "http://myblog.com:8080/blog" + PostPath)]

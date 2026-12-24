@@ -8,7 +8,7 @@ import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
 import { createReviewMixin } from './admin.editpost.review.mjs';
 import { createSlugMixin } from './admin.editpost.slug.mjs?v=2';
-import { createEditorMixin } from './admin.editpost.editor.mjs?v=6';
+import { createEditorMixin } from './admin.editpost.editor.mjs?v=7';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
 import { hasPostBody } from './admin.editpost.checks.mjs';
 import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=5';

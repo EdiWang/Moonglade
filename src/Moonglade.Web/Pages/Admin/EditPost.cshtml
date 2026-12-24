@@ -32,7 +32,7 @@
             <span x-show="postId && isDraftPost()"><i class="bi-file-earmark-text me-1"></i>@SharedLocalizer["Draft"]</span>
             <span x-show="isScheduledPost()" x-html="scheduleInfoHtml"></span>
             <a x-show="formData.postStatus === 'Published'" class="text-success-emphasis text-decoration-none"
-               data-base="@Url.Content("~/Post/")" :href="publicUrl($el.dataset.base)" target="_blank" rel="noopener"
+               data-base="@Url.Content("~/post/")" :href="publicUrl($el.dataset.base)" target="_blank" rel="noopener"
                title="@SharedLocalizer["View live post"]" aria-label="@SharedLocalizer["View live post"]">
                 <i class="bi-check-circle me-1"></i>@SharedLocalizer["Published"] <i class="bi-box-arrow-up-right"></i>
             </a>

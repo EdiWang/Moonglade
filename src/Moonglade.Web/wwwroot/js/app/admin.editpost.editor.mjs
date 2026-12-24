@@ -7,7 +7,7 @@ export async function searchPublishedLinks(query, signal) {
     const posts = await response.json();
     return posts.flatMap(post => {
         const path = toUtcDatePath(post.pubDateUtc);
-        return path && post.slug ? [{ text: post.title, url: `/Post/${path}/${post.slug}` }] : [];
+        return path && post.slug ? [{ text: post.title, url: `/post/${path}/${post.slug}` }] : [];
     });
 }
 
