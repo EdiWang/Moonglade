@@ -70,8 +70,7 @@ If the article changed elsewhere, saving pauses. **Copy content** copies the sou
 
 Select **Post settings** to open a temporary panel over the editor. **Pin panel** reserves space alongside the text and remembers the choice in this browser. Closing a pinned panel hides it for this session. Unpin it to start with the panel closed next time. Press Escape in the panel to return to writing.
 
-- **Post details** contains the abstract, categories and tags.
-- **Permalink and search** previews the URL using the original publication date, the scheduled date or today's date in UTC. The final URL may change if publication occurs on another day or the slug is already taken.
+- **Post details** contains the abstract, categories, tags and slug. The URL preview below **Slug** uses the original publication date, the scheduled date or today's date in UTC. The final URL may change if publication occurs on another day or the slug is already taken.
 - **Author and language** and **Post options** contain the byline, language, comment and display settings. The outdated flag appears for previously published posts and posts already marked outdated.
 - **Technical details** shows the read-only source format and, after saving, the post ID and timestamps in local time.
 

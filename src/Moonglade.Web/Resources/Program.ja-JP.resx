@@ -2958,7 +2958,6 @@
   <data name="About {0} min read" xml:space="preserve"><value>読了時間 約 {0} 分</value></data>
   <data name="Post settings" xml:space="preserve"><value>記事設定</value></data>
   <data name="Post details" xml:space="preserve"><value>記事情報</value></data>
-  <data name="Permalink" xml:space="preserve"><value>パーマリンク</value></data>
   <data name="Author and language" xml:space="preserve"><value>著者と言語</value></data>
   <data name="Post options" xml:space="preserve"><value>記事オプション</value></data>
   <data name="Technical details" xml:space="preserve"><value>技術情報</value></data>
