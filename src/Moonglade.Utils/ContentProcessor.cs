@@ -146,13 +146,12 @@ public static class ContentProcessor
         }
 
         // Reference definitions contain the original URL, so keep them visible too.
-        foreach (var group in document.Descendants<LinkReferenceDefinitionGroup>().ToList())
+        foreach (var definition in document.Descendants<LinkReferenceDefinition>().ToList())
         {
-            var text = string.Join('\n', group.Select(definition =>
-                markdown.Substring(definition.Span.Start, definition.Span.Length)));
+            var text = markdown.Substring(definition.Span.Start, definition.Span.Length);
             var paragraph = new ParagraphBlock { Inline = new ContainerInline() };
             paragraph.Inline.AppendChild(new LiteralInline(text));
-            group.ReplaceBy(paragraph);
+            definition.ReplaceBy(paragraph);
         }
 
         return document.ToHtml(pipeline);
