@@ -68,6 +68,8 @@ public static partial class Helper
                value.IndexOf('@', atIndex + 1) == -1;
     }
 
+    public const int MaxPageIndex = 1024;
+
     public static void ValidatePagingParameters(int pageSize, int pageIndex)
     {
         if (pageSize is < 1 or > 1024)
@@ -76,7 +78,7 @@ public static partial class Helper
                 $"{nameof(pageSize)} out of range, current value: {pageSize}.");
         }
 
-        if (pageIndex is < 1 or > 1024)
+        if (pageIndex is < 1 or > MaxPageIndex)
         {
             throw new ArgumentOutOfRangeException(nameof(pageIndex),
                 $"{nameof(pageIndex)} out of range, current value: {pageIndex}.");

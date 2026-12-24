@@ -28,6 +28,47 @@ namespace Moonglade.Web.Tests.Pages;
 
 public class SearchPageTests
 {
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("0")]
+    [InlineData("1025")]
+    [InlineData("2147483648")]
+    [InlineData("abc")]
+    [InlineData("")]
+    public async Task TagList_InvalidPage_ReturnsBadRequestBeforeLookup(string page)
+    {
+        using var app = await CreateTestApp(new SearchPageScenario());
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync($"/tags/azure?p={page}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Mock.Get(app.Services.GetRequiredService<IQueryMediator>()).Verify(
+            x => x.QueryAsync(It.IsAny<GetTagQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("?p=1", 1)]
+    [InlineData("?p=1024", 1024)]
+    public async Task TagList_ValidPage_QueriesRequestedPage(string query, int expectedPage)
+    {
+        using var app = await CreateTestApp(new SearchPageScenario());
+        using var client = app.GetTestClient();
+        var mediator = Mock.Get(app.Services.GetRequiredService<IQueryMediator>());
+        mediator.Setup(x => x.QueryAsync(new GetTagQuery("azure"), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TagEntity { Id = 1, DisplayName = "Azure", NormalizedName = "azure" });
+        mediator.Setup(x => x.QueryAsync(It.IsAny<ListByTagQuery>(), It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        using var response = await client.GetAsync("/tags/azure" + query, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        mediator.Verify(x => x.QueryAsync(new ListByTagQuery(1, 2, expectedPage),
+            It.IsAny<QueryMediationSettings>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task FrenchLanguage_BindsSearchLanguage()
     {

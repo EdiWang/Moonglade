@@ -6,6 +6,7 @@
 @using Moonglade.Data.DTO
 @using Moonglade.Features.Post
 @using Moonglade.Features.Tag
+@using Moonglade.Utils
 
 @{
     ViewBag.BodyClass = "body-tag-list bg-gray-1";
@@ -34,9 +35,9 @@ else
 
     public async Task<IActionResult> OnGet(string normalizedName)
     {
-        var snapshot = ViewData.CaptureSettings(SettingsReader);
-        if (P == 0) return BadRequest();
+        if (!ModelState.IsValid || P is < 1 or > Helper.MaxPageIndex) return BadRequest();
 
+        var snapshot = ViewData.CaptureSettings(SettingsReader);
         var tagResponse = await QueryMediator.QueryAsync(new GetTagQuery(normalizedName));
         if (tagResponse is null) return NotFound();
 
@@ -46,7 +47,7 @@ else
 
         ViewData["TitlePrefix"] = tagResponse.DisplayName;
 
-        Posts = new PagedResult<PostDigest>(posts, P, pagesize, count);
+        Posts = new PagedResult<PostDigest>(posts, P, pagesize, count, Helper.MaxPageIndex);
 
         return Page();
     }
