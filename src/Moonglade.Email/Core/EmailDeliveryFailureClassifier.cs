@@ -1,45 +1,33 @@
 using MailKit;
 using MailKit.Net.Smtp;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Moonglade.Email.Core;
 
 public static class EmailDeliveryFailureClassifier
 {
-    public static bool TryClassify(Exception exception, out EmailDeliveryFailureKind kind)
+    public static bool IsPermanentFailure(Exception exception)
     {
-        switch (exception)
+        // In-process dispatch wraps the original handler or deserialization failure.
+        for (var error = exception; error != null; error = error.InnerException)
         {
-            case SmtpCommandException smtpCommandException:
-                kind = ClassifySmtpCommandException(smtpCommandException);
-                return true;
+            if (error is ValidationException or JsonException) return true;
+            if (error is SmtpCommandException smtp)
+            {
+                return smtp.StatusCode is not (
+                    SmtpStatusCode.ServiceNotAvailable or
+                    SmtpStatusCode.MailboxBusy or
+                    SmtpStatusCode.ErrorInProcessing or
+                    SmtpStatusCode.ExceededStorageAllocation or
+                    SmtpStatusCode.InsufficientStorage or
+                    SmtpStatusCode.TransactionFailed);
+            }
 
-            case SmtpProtocolException:
-            case ServiceNotConnectedException:
-            case ServiceNotAuthenticatedException:
-                kind = EmailDeliveryFailureKind.Transient;
-                return true;
-
-            case TimeoutException:
-                kind = EmailDeliveryFailureKind.Transient;
-                return true;
-
-            default:
-                kind = EmailDeliveryFailureKind.Transient;
-                return false;
+            if (error is SmtpProtocolException or ServiceNotConnectedException or
+                ServiceNotAuthenticatedException or TimeoutException) return false;
         }
-    }
 
-    private static EmailDeliveryFailureKind ClassifySmtpCommandException(SmtpCommandException exception)
-    {
-        return exception.StatusCode switch
-        {
-            SmtpStatusCode.ServiceNotAvailable or
-            SmtpStatusCode.MailboxBusy or
-            SmtpStatusCode.ErrorInProcessing or
-            SmtpStatusCode.ExceededStorageAllocation or
-            SmtpStatusCode.InsufficientStorage or
-            SmtpStatusCode.TransactionFailed => EmailDeliveryFailureKind.Transient,
-            _ => EmailDeliveryFailureKind.Permanent
-        };
+        return false;
     }
 }

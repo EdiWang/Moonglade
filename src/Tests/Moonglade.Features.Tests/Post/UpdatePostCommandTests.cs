@@ -9,6 +9,102 @@ namespace Moonglade.Features.Tests.Post;
 
 public class UpdatePostCommandTests
 {
+    [Theory]
+    [InlineData(PostStatus.Draft)]
+    [InlineData(PostStatus.Published)]
+    public async Task Save_RejectsStaleOrMissingVersionBeforeChangingContent(PostStatus status)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), status, "original");
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var handler = CreateHandler(db);
+        var model = CreatePostEditModel(status);
+        var command = new UpdatePostCommand(post.Id, model);
+        await Assert.ThrowsAsync<PostChangedException>(() => handler.HandleAsync(command, ct));
+        command = command with { ExpectedModifiedUtc = post.LastModifiedUtc };
+        await handler.HandleAsync(command, ct);
+        model.Title = "Late edit";
+        await Assert.ThrowsAsync<PostChangedException>(() => handler.HandleAsync(command, ct));
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Equal("Test Post", post.Title);
+    }
+
+    [Fact]
+    public async Task UnpublishedDraft_CanReleaseItsRouteAndRepublishWithNewSlug()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original", DateTime.UtcNow);
+        post.RouteLink = $"{post.PubDateUtc:yyyy/M/d}/original";
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = "";
+        var handler = CreateHandler(db);
+        var command = new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc };
+        await handler.HandleAsync(command, ct);
+        command = command with { ExpectedModifiedUtc = post.LastModifiedUtc };
+        Assert.Null(post.RouteLink);
+        Assert.Empty(post.Slug);
+        model.Action = PostSaveAction.Publish;
+        await Assert.ThrowsAsync<InvalidPostContentException>(() => handler.HandleAsync(command, ct));
+        model.Slug = "new-address";
+        await handler.HandleAsync(command, ct);
+        Assert.Equal($"{post.PubDateUtc:yyyy/M/d}/new-address", post.RouteLink);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Draft)]
+    [InlineData(PostStatus.Published)]
+    public async Task ScheduledOrPublishedSave_RequiresAbstract(PostStatus status)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), status, "original");
+        if (status == PostStatus.Draft) post.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(status);
+        model.Abstract = " ";
+        var command = new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc };
+        await Assert.ThrowsAsync<InvalidPostContentException>(() => CreateHandler(db).HandleAsync(command, ct));
+        Assert.False(db.ChangeTracker.HasChanges());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_ScheduleWithoutSummary_PreservesDraft(bool alreadyScheduled)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "original");
+        var target = DateTime.UtcNow.AddDays(2);
+        DateTime? original = alreadyScheduled ? target.AddDays(-1) : null;
+        post.ScheduledPublishTimeUtc = original;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = target;
+        model.Abstract = " ";
+        var command = new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc };
+
+        var error = await Assert.ThrowsAsync<InvalidPostContentException>(() => CreateHandler(db).HandleAsync(command, ct));
+
+        Assert.False(error.IsDraft);
+        Assert.False(db.ChangeTracker.HasChanges());
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal(original, saved.ScheduledPublishTimeUtc);
+        Assert.Equal("original", saved.Slug);
+        Assert.Equal(command.ExpectedModifiedUtc, saved.LastModifiedUtc);
+    }
+
     private static BlogDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<BlogDbContext>()
@@ -16,6 +112,48 @@ public class UpdatePostCommandTests
             .Options;
 
         return new BlogDbContext(options);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Draft, "markdown", "html")]
+    [InlineData(PostStatus.Published, "html", "markdown")]
+    [InlineData(PostStatus.Draft, "", "markdown")]
+    public async Task HandleAsync_RejectsFormatChangesBeforeApplyingEdits(PostStatus status, string stored, string requested)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), status, "original", status == PostStatus.Published ? DateTime.UtcNow : null);
+        post.ContentType = stored;
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(status);
+        model.ContentType = requested;
+        model.Action = status == PostStatus.Draft ? PostSaveAction.Publish : PostSaveAction.Save;
+        await Assert.ThrowsAsync<PostChangedException>(() =>
+            CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct));
+
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Equal(stored, post.ContentType);
+        Assert.Equal(status, post.PostStatus);
+        Assert.Equal("Content", post.PostContent);
+    }
+
+    [Fact]
+    public async Task HandleAsync_LegacyHtmlKeepsItsOriginalFormatMarker()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, "legacy");
+        post.ContentType = "";
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+
+        var model = CreatePostEditModel(PostStatus.Draft);
+        await CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct);
+
+        Assert.Equal("", post.ContentType);
+        Assert.Equal(model.EditorContent, post.PostContent);
     }
 
     [Fact]
@@ -34,12 +172,14 @@ public class UpdatePostCommandTests
         model.Slug = "new-slug";
         var previous = existingPost.LastModifiedUtc;
 
-        var result = await handler.HandleAsync(new UpdatePostCommand(postId, model), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(new UpdatePostCommand(postId, model) { ExpectedModifiedUtc = existingPost.LastModifiedUtc }, TestContext.Current.CancellationToken);
 
         Assert.False(result.IsFirstPublication);
         Assert.Equal(previous, result.PreviousModifiedUtc);
         Assert.IsType<PostChangedEvent>(Assert.Single(events.Invocations).Arguments[0]);
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
+        Assert.Equal(post.LastModifiedUtc, result.LastModifiedUtc);
+        Assert.Equal(0, Assert.IsType<DateTime>(result.LastModifiedUtc).Ticks % TimeSpan.TicksPerMicrosecond);
         Assert.Equal(originalPubDate, post.PubDateUtc);
         Assert.Equal(PostStatus.Published, post.PostStatus);
         Assert.Equal(originalPubDate, result.PubDateUtc);
@@ -239,7 +379,7 @@ public class UpdatePostCommandTests
         var model = CreatePostEditModel(PostStatus.Draft);
         model.Tags = "azure";
 
-        await CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model), ct);
+        await CreateHandler(db).HandleAsync(new UpdatePostCommand(post.Id, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct);
 
         var saved = await db.Post.AsNoTracking().Include(p => p.Tags).SingleAsync(ct);
         Assert.Equal([1, 2], saved.Tags.Select(t => t.Id).Order());
@@ -268,7 +408,7 @@ public class UpdatePostCommandTests
         model.Tags = "new-tag";
         var handler = CreateHandler(db);
 
-        await handler.HandleAsync(new UpdatePostCommand(postId, model), TestContext.Current.CancellationToken);
+        await handler.HandleAsync(new UpdatePostCommand(postId, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, TestContext.Current.CancellationToken);
 
         var updatedPost = await db.Post
             .Include(p => p.PostCategory)
@@ -297,7 +437,7 @@ public class UpdatePostCommandTests
 
         var model = CreatePostEditModel(PostStatus.Draft);
         model.SelectedCatIds = [];
-        await CreateHandler(db).HandleAsync(new UpdatePostCommand(postId, model), TestContext.Current.CancellationToken);
+        await CreateHandler(db).HandleAsync(new UpdatePostCommand(postId, model) { ExpectedModifiedUtc = post.LastModifiedUtc }, TestContext.Current.CancellationToken);
         db.ChangeTracker.Clear();
         var reloaded = await db.Post.Include(p => p.PostCategory)
             .SingleAsync(TestContext.Current.CancellationToken);
@@ -312,14 +452,15 @@ public class UpdatePostCommandTests
     {
         using var db = CreateDbContext();
         var postId = Guid.NewGuid();
-        db.Post.Add(CreatePostEntity(postId, PostStatus.Draft, "draft-post"));
+        var original = CreatePostEntity(postId, PostStatus.Draft, "draft-post");
+        db.Post.Add(original);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var model = CreatePostEditModel(PostStatus.Draft);
         model.ContainsAiAssistedContent = true;
         var handler = CreateHandler(db);
 
-        await handler.HandleAsync(new UpdatePostCommand(postId, model), TestContext.Current.CancellationToken);
+        await handler.HandleAsync(new UpdatePostCommand(postId, model) { ExpectedModifiedUtc = original.LastModifiedUtc }, TestContext.Current.CancellationToken);
 
         var post = await db.Post.SingleAsync(p => p.Id == postId, TestContext.Current.CancellationToken);
         Assert.True(post.ContainsAiAssistedContent);
@@ -354,7 +495,7 @@ public class UpdatePostCommandTests
         var handler = CreateHandler(db);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            handler.HandleAsync(new UpdatePostCommand(postId, CreatePostEditModel(status)), TestContext.Current.CancellationToken));
+            handler.HandleAsync(new UpdatePostCommand(postId, CreatePostEditModel(status)) { ExpectedModifiedUtc = post.LastModifiedUtc }, TestContext.Current.CancellationToken));
 
         await db.Entry(post).ReloadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(PostStatus.Published, post.PostStatus);
@@ -379,7 +520,7 @@ public class UpdatePostCommandTests
         var model = CreatePostEditModel(PostStatus.Draft);
         model.Action = PostSaveAction.Publish;
         model.Slug = "test-post";
-        var result = await CreateHandler(db).HandleAsync(new UpdatePostCommand(draft.Id, model), ct);
+        var result = await CreateHandler(db).HandleAsync(new UpdatePostCommand(draft.Id, model) { ExpectedModifiedUtc = draft.LastModifiedUtc }, ct);
 
         var saved = await db.Post.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var published = saved[draft.Id];
@@ -420,8 +561,7 @@ public class UpdatePostCommandTests
             FeedIncluded = true,
             Tags = string.Empty,
             LanguageCode = "en-us",
-            Abstract = "Abstract",
-            Keywords = string.Empty
+            Abstract = "Abstract"
         };
     }
 

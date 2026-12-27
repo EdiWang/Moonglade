@@ -93,7 +93,11 @@ public class SavePostCommandHandler(
                     postEntity.IsFirstPublication, postEntity.PreviousModifiedUtc), settings, request.Context.RootUrl));
         }
 
-        return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc, postEntity.Slug);
+        return new SavePostResponse(postEntity.Id, postEntity.LastModifiedUtc, postEntity.Slug)
+        {
+            CreateTimeUtc = postEntity.CreateTimeUtc,
+            PublishDate = postEntity.PubDateUtc
+        };
     }
 
     private void AfterSave(Guid postId, string operation, Action action)

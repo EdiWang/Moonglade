@@ -15,12 +15,12 @@
 	<ItemGroup>
 		<PackageReference Include="Edi.TemplateEmail" Version="2026.9.0" />
 		<PackageReference Include="Edi.TemplateEmail.Smtp" Version="2026.9.0" />
+		<PackageReference Include="LiteBus.Outbox" Version="8.3.0" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Moonglade.Auth\Moonglade.Auth.csproj" />
 		<ProjectReference Include="..\Moonglade.Configuration\Moonglade.Configuration.csproj" />
-		<ProjectReference Include="..\Moonglade.Data\Moonglade.Data.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<None Update="mailConfiguration.xml">

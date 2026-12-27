@@ -14,8 +14,8 @@ public class EmailNotificationPageStateTests
         EmailCapabilityState expectedState,
         bool canSendTestEmail)
     {
-        var (serviceOptions, workerOptions) = CreateOptions(expectedState);
-        var capabilityStatus = CreateStatus(serviceOptions, workerOptions);
+        var serviceOptions = CreateOptions(expectedState);
+        var capabilityStatus = CreateStatus(serviceOptions);
 
         var pageState = EmailNotificationPageState.Create(
             capabilityStatus,
@@ -40,8 +40,8 @@ public class EmailNotificationPageStateTests
     [Fact]
     public void Create_WhenBlogEmailSendingIsDisabled_PreventsTestEmail()
     {
-        var (serviceOptions, workerOptions) = CreateOptions(EmailCapabilityState.Available);
-        var capabilityStatus = CreateStatus(serviceOptions, workerOptions);
+        var serviceOptions = CreateOptions(EmailCapabilityState.Available);
+        var capabilityStatus = CreateStatus(serviceOptions);
 
         var pageState = EmailNotificationPageState.Create(
             capabilityStatus,
@@ -58,11 +58,11 @@ public class EmailNotificationPageStateTests
     [InlineData("   ", "sender@example.com")]
     public void Create_SmtpSenderAddress_UsesEffectiveSender(string? configuredAddress, string expectedAddress)
     {
-        var (serviceOptions, workerOptions) = CreateOptions(EmailCapabilityState.Available);
+        var serviceOptions = CreateOptions(EmailCapabilityState.Available);
         serviceOptions.SmtpSenderAddress = configuredAddress;
 
         var pageState = EmailNotificationPageState.Create(
-            CreateStatus(serviceOptions, workerOptions), serviceOptions, emailSendingEnabled: true);
+            CreateStatus(serviceOptions), serviceOptions, emailSendingEnabled: true);
 
         Assert.Equal(expectedAddress, pageState.SenderAddress);
         Assert.True(pageState.CanSendTestEmail);
@@ -71,25 +71,23 @@ public class EmailNotificationPageStateTests
     [Fact]
     public void Create_InvalidSmtpSenderAddress_DisablesTestEmail()
     {
-        var (serviceOptions, workerOptions) = CreateOptions(EmailCapabilityState.Available);
+        var serviceOptions = CreateOptions(EmailCapabilityState.Available);
         serviceOptions.SmtpSenderAddress = "not-an-email";
 
         var pageState = EmailNotificationPageState.Create(
-            CreateStatus(serviceOptions, workerOptions), serviceOptions, emailSendingEnabled: true);
+            CreateStatus(serviceOptions), serviceOptions, emailSendingEnabled: true);
 
         Assert.False(pageState.CanSendTestEmail);
         Assert.Contains(pageState.ValidationErrors, error => error.Contains("Email:SmtpSenderAddress", StringComparison.Ordinal));
     }
 
     private static EmailCapabilityStatus CreateStatus(
-        EmailServiceOptions serviceOptions,
-        EmailOutboxWorkerOptions workerOptions) =>
+        EmailServiceOptions serviceOptions) =>
         new EmailCapabilityStatusEvaluator(
-            new EmailServiceOptionsValidator(),
-            new EmailOutboxWorkerOptionsValidator())
-        .Evaluate(serviceOptions, workerOptions);
+            new EmailServiceOptionsValidator())
+        .Evaluate(serviceOptions);
 
-    private static (EmailServiceOptions ServiceOptions, EmailOutboxWorkerOptions WorkerOptions) CreateOptions(
+    private static EmailServiceOptions CreateOptions(
         EmailCapabilityState state)
     {
         var serviceOptions = new EmailServiceOptions
@@ -99,7 +97,6 @@ public class EmailNotificationPageStateTests
             SmtpPassword = "test-password",
             SmtpPort = 587
         };
-        var workerOptions = new EmailOutboxWorkerOptions();
 
         switch (state)
         {
@@ -114,6 +111,6 @@ public class EmailNotificationPageStateTests
                 break;
         }
 
-        return (serviceOptions, workerOptions);
+        return serviceOptions;
     }
 }

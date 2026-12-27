@@ -127,7 +127,7 @@ public class PageController(
         StyleSheetEntity css = null;
         if (!string.IsNullOrWhiteSpace(page.CssId))
         {
-            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId)), ct);
+            css = await queryMediator.QueryAsync(new GetStyleSheetQuery(Guid.Parse(page.CssId), EditorPageId: page.Id), ct);
         }
 
         var response = new PageDetail

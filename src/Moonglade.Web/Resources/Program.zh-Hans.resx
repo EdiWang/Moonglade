@@ -396,9 +396,6 @@
   <data name="General" xml:space="preserve">
     <value>常规</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>生成密码</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>获取更新</value>
   </data>
@@ -1301,9 +1298,6 @@
   </data>
   <data name="Mark as outdated" xml:space="preserve">
     <value>标记为过时</value>
-  </data>
-  <data name="Keywords (split by comma ',')" xml:space="preserve">
-    <value>关键词（用逗号 "," 分隔）</value>
   </data>
   <data name="Schedule Publish" xml:space="preserve">
     <value>定时发布</value>
@@ -2960,6 +2954,106 @@
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>此页面地址已被占用。请检查回收站或使用其他地址。</value></data>
   <data name="Update scheduled post" xml:space="preserve"><value>更新定时文章</value></data>
   <data name="Update published post" xml:space="preserve"><value>更新已发布文章</value></data>
-  <data name="Update and preview" xml:space="preserve"><value>更新并预览</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>读者将立即看到这些更改。</value></data>
+  <data name="About {0} min read" xml:space="preserve"><value>阅读约 {0} 分钟</value></data>
+  <data name="Post settings" xml:space="preserve"><value>文章设置</value></data>
+  <data name="Post details" xml:space="preserve"><value>文章信息</value></data>
+  <data name="Author and language" xml:space="preserve"><value>作者和语言</value></data>
+  <data name="Post options" xml:space="preserve"><value>文章选项</value></data>
+  <data name="Technical details" xml:space="preserve"><value>技术信息</value></data>
+  <data name="Source format" xml:space="preserve"><value>源格式</value></data>
+  <data name="Created at" xml:space="preserve"><value>创建时间</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>固定面板</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>取消固定</value></data>
+  <data name="URL preview" xml:space="preserve"><value>网址预览</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>管理分类</value></data>
+  <data name="Switch to HTML" xml:space="preserve"><value>切换到 HTML</value></data>
+  <data name="Switch to Markdown" xml:space="preserve"><value>切换到 Markdown</value></data>
+  <data name="Format locked after saving" xml:space="preserve"><value>保存后格式已锁定</value></data>
+  <data name="Format locked while the post has content" xml:space="preserve"><value>正文非空，格式已锁定</value></data>
+  <data name="Could not load the editor." xml:space="preserve"><value>无法加载编辑器。</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>无标题文章</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>请填写标题或正文后再保存草稿。</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>发布或定时发布前，请补全标题、正文、有效的 Slug 和摘要。</value></data>
+  <data name="Discard your changes and load the latest version?" xml:space="preserve"><value>放弃当前修改并载入最新版本？</value></data>
+  <data name="Saved at {0}" xml:space="preserve"><value>已于 {0} 保存</value></data>
+  <data name="Restore unsaved changes from this browser?" xml:space="preserve"><value>恢复此浏览器中未保存的修改？</value></data>
+  <data name="Later" xml:space="preserve"><value>稍后</value></data>
+  <data name="Discard local copy" xml:space="preserve"><value>丢弃本机副本</value></data>
+  <data name="Copy content" xml:space="preserve"><value>复制正文</value></data>
+  <data name="This post changed or is unavailable. Saving is paused." xml:space="preserve"><value>文章已被修改或无法访问，已暂停保存。</value></data>
+  <data name="Load latest version" xml:space="preserve"><value>载入最新版本</value></data>
+  <data name="Save as new draft" xml:space="preserve"><value>另存为新草稿</value></data>
+  <data name="Local recovery unavailable" xml:space="preserve"><value>本机恢复不可用</value></data>
+  <data name="Offline" xml:space="preserve"><value>已离线</value></data>
+  <data name="Save failed" xml:space="preserve"><value>保存失败</value></data>
+  <data name="Not saved yet" xml:space="preserve"><value>尚未保存</value></data>
+  <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>未确认保存结果，请先检查草稿列表再重试。</value></data>
+  <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>这是打开此标签页时的编辑内容快照。</value></data>
+  <data name="Editor view" xml:space="preserve"><value>编辑器视图</value></data>
+  <data name="Split" xml:space="preserve"><value>分栏</value></data>
+  <data name="Website preview" xml:space="preserve"><value>网站预览</value></data>
+  <data name="Editor width" xml:space="preserve"><value>编辑区宽度</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>同步滚动</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>无法更新预览。</value></data>
+  <data name="Heading" xml:space="preserve"><value>标题级别</value></data>
+  <data name="Bold" xml:space="preserve"><value>加粗</value></data>
+  <data name="Italic" xml:space="preserve"><value>斜体</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>删除线</value></data>
+  <data name="Quote" xml:space="preserve"><value>引用</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>无序列表</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>有序列表</value></data>
+  <data name="Inline code" xml:space="preserve"><value>行内代码</value></data>
+  <data name="Code block" xml:space="preserve"><value>代码块</value></data>
+  <data name="Published post" xml:space="preserve"><value>已发布文章</value></data>
+  <data name="Table" xml:space="preserve"><value>表格</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>分隔线</value></data>
+  <data name="Insert" xml:space="preserve"><value>插入</value></data>
+  <data name="Plain text" xml:space="preserve"><value>纯文本</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>替代文本</value></data>
+  <data name="Apply" xml:space="preserve"><value>应用</value></data>
+  <data name="No results" xml:space="preserve"><value>无结果</value></data>
+  <data name="Search failed" xml:space="preserve"><value>搜索失败</value></data>
+  <data name="Text" xml:space="preserve"><value>文本</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>网址无效</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>不支持此图片格式</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>上传失败</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>忽略</value></data>
+  <data name="Outline" xml:space="preserve"><value>大纲</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>专注模式</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>退出专注模式</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>写作偏好</value></data>
+  <data name="Writing width" xml:space="preserve"><value>编辑区宽度</value></data>
+  <data name="Automatic" xml:space="preserve"><value>自动</value></data>
+  <data name="Line height" xml:space="preserve"><value>行高</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>显示行号</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>自动换行</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>恢复默认设置</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>为正文添加标题后，大纲会显示在这里。</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>标题层级有跳级</value></data>
+  <data name="Publish time" xml:space="preserve"><value>发布时间</value></data>
+  <data name="Check tag names and length" xml:space="preserve"><value>检查标签名称和长度</value></data>
+  <data name="Cancel this schedule and return the post to drafts?" xml:space="preserve"><value>取消定时发布，将文章转为普通草稿？</value></data>
+  <data name="Required fields complete" xml:space="preserve"><value>必填项已完成</value></data>
+  <data name="Enter a title" xml:space="preserve"><value>填写标题</value></data>
+  <data name="Publish checks" xml:space="preserve"><value>发布前检查</value></data>
+  <data name="Choose a category" xml:space="preserve"><value>选择分类</value></data>
+  <data name="Optional suggestions" xml:space="preserve"><value>可选建议</value></data>
+  <data name="No other posts scheduled" xml:space="preserve"><value>当天没有其他定时文章</value></data>
+  <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>请选择未来的时间，避开夏令时切换时跳过或重复的时段。</value></data>
+  <data name="Add an abstract" xml:space="preserve"><value>填写摘要</value></data>
+  <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>请先更新文章，再取消定时发布。</value></data>
+  <data name="Required changes" xml:space="preserve"><value>发布前必须修正</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>Slug 只能包含小写英文字母、数字和连字符，且不能以连字符开头。</value></data>
+  <data name="View live post" xml:space="preserve"><value>查看线上文章</value></data>
+  <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>修改 Slug 可能导致已有链接失效。确定解锁并编辑吗？</value></data>
+  <data name="Readers still see the saved version." xml:space="preserve"><value>修改尚未上线，读者仍看到原文。</value></data>
+  <data name="Publication time unchanged" xml:space="preserve"><value>发布时间不变</value></data>
+  <data name="Permalink unchanged" xml:space="preserve"><value>固定链接不变</value></data>
+  <data name="Existing links may stop working." xml:space="preserve"><value>原有链接可能失效。</value></data>
+  <data name="Current URL" xml:space="preserve"><value>当前网址</value></data>
+  <data name="I confirm the permalink change." xml:space="preserve"><value>我确认更改固定链接。</value></data>
+  <data name="No changes to update." xml:space="preserve"><value>没有需要更新的修改。</value></data>
+  <data name="Unchanged lines" xml:space="preserve"><value>未修改行数</value></data>
+  <data name="Confirm update" xml:space="preserve"><value>确认更新</value></data>
 </root>

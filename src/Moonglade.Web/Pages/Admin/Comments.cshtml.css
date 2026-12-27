@@ -90,7 +90,7 @@
 
 .comment-row.is-current {
     box-shadow: inset .2rem 0 var(--accent-color1);
-    background: color-mix(in srgb, var(--accent-color1) 9%, var(--bs-body-bg));
+    background: var(--admin-current-item-bg);
 }
 
 .comment-check {
@@ -112,7 +112,7 @@
 }
 
 .comment-select:hover {
-    background: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    background: var(--admin-accent-highlight);
 }
 
 .comment-select:focus-visible {

@@ -99,7 +99,7 @@ export function createQuickOpen() {
 
         getPostUrl(post) {
             const utcDatePath = toUtcDatePath(post.pubDateUtc);
-            return utcDatePath ? `/Post/${utcDatePath}/${post.slug}` : '#';
+            return utcDatePath ? `/post/${utcDatePath}/${post.slug}` : '#';
         }
     };
 }

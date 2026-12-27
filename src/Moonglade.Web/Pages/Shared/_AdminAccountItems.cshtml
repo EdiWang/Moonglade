@@ -1,0 +1,14 @@
+@using Moonglade.Web.TagHelpers
+@model bool
+
+<li class="dropdown-header"><userinfo user="User" user-info-display="@UserInfoDisplay.PreferName"></userinfo></li>
+<li>
+    <a class="dropdown-item" asp-page="@(Model ? "/Admin/LocalAccount" : "/Admin/CollaboratorPassword")">
+        <i class="bi-person-gear me-2" aria-hidden="true"></i>@SharedLocalizer[Model ? "Account Settings" : "Change Password"]
+    </a>
+</li>
+<li>
+    <a class="dropdown-item" asp-controller="Auth" asp-action="SignOut">
+        <i class="bi-box-arrow-right me-2" aria-hidden="true"></i>@SharedLocalizer["Sign Out"]
+    </a>
+</li>

@@ -1,53 +1,47 @@
 import { codeSampleLanguages } from './admin.editor.module.mjs';
+import { toUtcDatePath } from './utils.module.mjs';
 
-const richHtmlEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.rich-html.js';
-const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js';
-const htmlEditorImageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
+export async function searchPublishedLinks(query, signal) {
+    const response = await fetch('/api/post/quick-open?publishedOnly=true&search=' + encodeURIComponent(query), { signal });
+    if (!response.ok) throw new Error('Post search failed.');
+    const posts = await response.json();
+    return posts.flatMap(post => {
+        const path = toUtcDatePath(post.pubDateUtc);
+        return path && post.slug ? [{ text: post.title, url: `/post/${path}/${post.slug}` }] : [];
+    });
+}
+
+const richHtmlEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.rich-html.js?v=1.2.0';
+const codeEditorModulePath = '/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.code.js?v=1.2.0';
+const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 const csrfFieldName = 'CSRF-TOKEN-MOONGLADE-FORM';
-
-let richHtmlEditorModulePromise = null;
-let codeEditorModulePromise = null;
-
-async function ensureRichHtmlEditor() {
-    if (!richHtmlEditorModulePromise) {
-        richHtmlEditorModulePromise = import(richHtmlEditorModulePath);
-    }
-
-    return await richHtmlEditorModulePromise;
-}
-
-async function ensureCodeEditor() {
-    if (!codeEditorModulePromise) {
-        codeEditorModulePromise = import(codeEditorModulePath);
-    }
-
-    return await codeEditorModulePromise;
-}
 
 function getCsrfToken() {
     return document.querySelector(`input[name="${csrfFieldName}"]`)?.value ?? '';
 }
 
-async function uploadPostImage(file) {
+function sendImage(formData, progress) {
+    return new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open('POST', '/image');
+        request.responseType = 'json';
+        request.setRequestHeader('Accept', 'application/json');
+        request.setRequestHeader('XSRF-TOKEN', getCsrfToken());
+        request.upload.onprogress = event => {
+            if (event.lengthComputable) progress?.(100 * event.loaded / event.total);
+        };
+        const fail = () => reject(new Error(request.response?.detail || `Image upload failed with status ${request.status}.`));
+        request.onerror = request.onabort = request.ontimeout = fail;
+        request.onload = () => request.status >= 200 && request.status < 300 ? resolve(request.response) : fail();
+        request.send(formData);
+    });
+}
+
+async function uploadPostImage(file, progress) {
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch('/image', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-            'Accept': 'application/json',
-            'XSRF-TOKEN': getCsrfToken()
-        },
-        body: formData
-    });
-
-    if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `Image upload failed with status ${response.status}.`);
-    }
-
-    const result = await response.json();
+    const result = await sendImage(formData, progress);
     const url = result?.location || result?.filename;
 
     if (!url) {
@@ -61,103 +55,135 @@ async function uploadPostImage(file) {
     };
 }
 
-async function uploadMarkdownImage(file) {
-    const result = await uploadPostImage(file);
-    return { url: result.src };
+// Editors can normalize line endings or HTML on load. Keep the original source
+// for metadata-only saves and when undo returns to the initial document.
+export function sourceForEditorValue(source, initialValue, value) {
+    return value === initialValue ? source : value;
 }
 
 export function createEditorMixin() {
+    let activeEditor;
+    let readSource;
+
     return {
-        editorChoice: '',
-        _editorInitialized: false,
+        editorReady: false,
+        switchingFormat: false,
+        pendingUploads: 0,
+        composingBody: false,
 
-        async initEditor() {
-            if (this.formData.contentType === 'html') {
-                const { createMoongladeEditor } = await ensureRichHtmlEditor();
-                const editorElement = document.getElementById('html-content-editor');
-                const textarea = document.querySelector('.post-content-textarea');
+        formatLocked() {
+            return !!this.postId || !!this.formData.editorContent;
+        },
 
-                if (editorElement && textarea) {
-                    if (window.htmlContentEditor) {
-                        window.htmlContentEditor.destroy();
-                    }
+        canSwitchFormat() {
+            return this.editorReady && !this.formatLocked() && !this.isSaving &&
+                !this.pendingUploads && !this.composingBody;
+        },
 
-                    window.htmlContentEditor = createMoongladeEditor({
-                        mode: 'rich-html',
-                        element: editorElement,
-                        textarea,
-                        height: '100%',
-                        spellcheck: true,
-                        uploadImage: uploadPostImage,
-                        allowedImageExtensions: htmlEditorImageExtensions,
-                        codesample_languages: codeSampleLanguages,
-                        onChange: (html) => {
-                            this.formData.editorContent = html;
-                        }
-                    });
-                }
+        async uploadEditorImage(file, progress) {
+            this.pendingUploads++;
+            try {
+                return await uploadPostImage(file, progress);
+            } finally {
+                this.pendingUploads--;
+            }
+        },
+
+        async initEditor(type = this.formData.contentType) {
+            const html = type === 'html';
+            if (!html && type !== 'markdown') throw new Error('Unsupported post format.');
+            const module = await import(html ? richHtmlEditorModulePath : codeEditorModulePath);
+
+            // Input and uploads can arrive while the other module is loading.
+            if (activeEditor) {
+                this.syncEditorContent();
+                if (!this.canSwitchFormat()) return;
             }
 
-            if (this.formData.contentType === 'markdown') {
-                const { createMoongladeCodeEditor } = await ensureCodeEditor();
-                const editorElement = document.getElementById('markdown-content-editor');
-                const textarea = document.querySelector('.post-content-textarea');
-
-                if (editorElement && textarea) {
-                    if (window.mdContentEditor) {
-                        window.mdContentEditor.destroy();
-                    }
-
-                    window.mdContentEditor = createMoongladeCodeEditor({
-                        language: 'markdown',
-                        element: editorElement,
-                        textarea,
-                        content: this.formData.editorContent || '',
-                        height: '100%',
-                        lineWrapping: true,
-                        tabSize: 2,
-                        markdownImageUpload: {
-                            upload: uploadMarkdownImage
-                        },
-                        onChange: (markdown) => {
-                            this.formData.editorContent = markdown;
-                        }
-                    });
+            const source = this.formData.editorContent;
+            const options = {
+                content: source,
+                height: '100%',
+                onChange: value => {
+                    if (activeEditor === editor) this.formData.editorContent = sourceForEditorValue(source, initialValue, value);
                 }
-            }
-
-            this._editorInitialized = true;
+            };
+            const editor = html
+                ? module.createMoongladeEditor({
+                    ...options,
+                    mode: 'rich-html',
+                    element: document.getElementById('html-content-editor'),
+                    spellcheck: true,
+                    uploadImage: file => this.uploadEditorImage(file),
+                    allowedImageExtensions: imageExtensions,
+                    codesample_languages: codeSampleLanguages
+                })
+                : module.createMoongladeCodeEditor({
+                    ...options,
+                    language: 'markdown',
+                    element: document.getElementById('markdown-content-editor'),
+                    lineWrapping: true,
+                    tabSize: 2,
+                    markdownTools: {
+                        labels: JSON.parse(document.getElementById('localizedStrings').dataset.markdownLabels),
+                        languages: codeSampleLanguages.filter(language => language.value !== 'plaintext'),
+                        searchLinks: searchPublishedLinks
+                    },
+                    markdownImageUpload: {
+                        allowedImageExtensions: imageExtensions,
+                        upload: async (file, progress) => ({ url: (await this.uploadEditorImage(file, progress)).src }),
+                        getAltText: file => file.name,
+                        onError: () => { /* The toolbar presents failed files with a retry action. */ }
+                    }
+                });
+            const read = () => html ? editor.getHTML() : editor.getValue();
+            const initialValue = read();
+            const previous = activeEditor;
+            activeEditor = editor;
+            readSource = () => sourceForEditorValue(source, initialValue, read());
+            previous?.destroy();
+            this.formData.contentType = type;
+            this.editorReady = true;
         },
 
         async switchEditor() {
-            if (!this._editorInitialized) return;
-
             this.syncEditorContent();
-
-            // Destroy current editors
-            if (window.htmlContentEditor) {
-                window.htmlContentEditor.destroy();
-                window.htmlContentEditor = null;
+            if (this.switchingFormat || !this.canSwitchFormat()) return;
+            this.switchingFormat = true;
+            try {
+                const target = this.formData.contentType === 'html' ? 'markdown' : 'html';
+                await this.initEditor(target);
+                await this.$nextTick();
+                activeEditor.focus();
+            } catch {
+                this.reportEditorError();
+            } finally {
+                this.switchingFormat = false;
             }
-            if (window.mdContentEditor) {
-                window.mdContentEditor.destroy();
-                window.mdContentEditor = null;
-            }
+        },
 
-            // Wait for Alpine to re-render the template
-            await this.$nextTick();
-            await this.initEditor();
+        editorHeadings() {
+            return activeEditor.getHeadings();
+        },
+
+        readingPosition(caret) {
+            return activeEditor.getReadingPosition(caret);
+        },
+
+        jumpEditor(position) {
+            return activeEditor.goToHeading(position);
+        },
+
+        applyWrapping() {
+            activeEditor?.setLineWrapping?.(this.writing.wrap);
+        },
+
+        focusEditor() {
+            activeEditor?.focus();
         },
 
         syncEditorContent() {
-            if (window.htmlContentEditor) {
-                window.htmlContentEditor.syncToTextarea();
-                this.formData.editorContent = window.htmlContentEditor.getHTML();
-            }
-
-            if (window.mdContentEditor) {
-                this.formData.editorContent = window.mdContentEditor.getValue();
-            }
+            if (readSource) this.formData.editorContent = readSource();
         }
     };
 }

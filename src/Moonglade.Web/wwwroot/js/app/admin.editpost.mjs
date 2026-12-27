@@ -1,25 +1,32 @@
+import { createPropertiesMixin } from './admin.editpost.properties.mjs?v=2';
+import { estimateWordCount } from './admin.editpost.stats.mjs';
 import { Alpine } from './alpine-init.mjs';
 import { fetch2 } from './httpService.mjs?v=1500';
 import { success, error } from './toastService.mjs';
 import { keepAlive } from './admin.editor.module.mjs';
 import { showConfirmModal, hideConfirmModal, escapeHtml } from './adminModal.mjs';
 import { getLocalizedString, parseUtcDate } from './utils.module.mjs';
-import { createSlugMixin } from './admin.editpost.slug.mjs';
-import { createEditorMixin } from './admin.editpost.editor.mjs';
+import { createReviewMixin } from './admin.editpost.review.mjs';
+import { createSlugMixin } from './admin.editpost.slug.mjs?v=2';
+import { createEditorMixin } from './admin.editpost.editor.mjs?v=7';
 import { createTagInput, loadTagNames } from './admin.tag-input.mjs';
-import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=4';
-import { createFormMixin } from './admin.editpost.form.mjs?v=4';
-
-const AUTO_SAVE_INTERVAL_MS = 60 * 1000;
-const AUTO_SAVE_STORAGE_KEY = 'moonglade.postEditor.autoSaveEnabled';
+import { hasPostBody } from './admin.editpost.checks.mjs';
+import { createScheduleMixin } from './admin.editpost.schedule.mjs?v=5';
+import { createFormMixin } from './admin.editpost.form.mjs?v=8';
+import { createWritingMixin } from './admin.editpost.writing.mjs?v=2';
+import { createLivePreview } from './admin.editpost.live.mjs?v=3';
+import { createSavingMixin } from './admin.editpost.saving.mjs?v=8';
 
 Alpine.data('postEditor', () => ({
     postId: null,
     isLoading: true,
     isSaving: false,
+    wordCount: 0,
     categories: [],
     languages: [],
-    autoSaveTimerId: null,
+    ...createSavingMixin(),
+    ...createLivePreview(),
+    ...createWritingMixin(),
     lastSavedSnapshot: '',
 
     formData: {
@@ -36,7 +43,6 @@ Alpine.data('postEditor', () => ({
         containsAiAssistedContent: false,
         languageCode: '',
         abstract: '',
-        keywords: '',
         publishDate: null,
         scheduledPublishLocalTime: null,
         scheduledPublishTimeUtc: null,
@@ -45,11 +51,13 @@ Alpine.data('postEditor', () => ({
         contentType: ''
     },
 
+    ...createPropertiesMixin(),
     ...createSlugMixin(),
+    ...createReviewMixin(),
     ...createEditorMixin(),
     tagInput: createTagInput(),
     categoryInput: createTagInput(true),
-    ...createScheduleMixin(),
+    ...createScheduleMixin(fetch2),
     ...createFormMixin(),
 
     async init() {
@@ -63,6 +71,7 @@ Alpine.data('postEditor', () => ({
         this.formData.clientTimeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
         await this.loadMeta();
+        if (this.loadFailed) return;
 
         this.categoryInput.options = this.categories;
         if (this.postId) {
@@ -70,38 +79,66 @@ Alpine.data('postEditor', () => ({
         }
 
         loadTagNames().then(names => this.tagInput.options = names);
+        // Capture the loaded values before the title becomes editable during editor startup.
+        this.lastSavedSnapshot = this.createPostSnapshot();
+        await this.prepareRecovery();
+        if (this.loadFailed && !this.restored) return;
         this.isLoading = false;
 
         this.$nextTick(async () => {
-            await this.initEditor();
-            this.updateMinScheduleDate();
+            try {
+                await this.initEditor();
+            } catch {
+                this.reportEditorError();
+                return;
+            }
             this.initScheduleState();
             this.setupKeyboardShortcuts();
             this.setupDirtyFormWarning();
-            this.updateSavedSnapshot();
             this.setupAutoSave();
+            this.setupWordCount();
+            this.setupProperties();
+            this.setupWriting();
+            this.setupLivePreview();
             keepAlive();
         });
+    },
+
+    reportEditorError() {
+        error(this.getString('editorLoadFailed'));
+    },
+
+    setupWordCount() {
+        const refresh = () => {
+            this.wordCount = estimateWordCount(this.formData.editorContent, this.formData.contentType);
+        };
+        refresh();
+        let timer;
+        const schedule = () => {
+            clearTimeout(timer);
+            timer = setTimeout(refresh, 300);
+        };
+        this.$watch('formData.editorContent', schedule);
+        this.$watch('formData.contentType', schedule);
     },
 
     async loadMeta() {
         try {
             const meta = await fetch2('/api/post/meta', 'GET');
-            if (meta) {
-                this.editorChoice = meta.editorChoice;
-                this.categories = meta.categories || [];
-                this.languages = meta.languages || [];
+            if (!Array.isArray(meta?.categories)) throw new Error(this.getString('editorLoadFailed'));
+            this.categories = meta.categories;
+            this.languages = meta.languages || [];
 
-                if (!this.postId) {
-                    this.formData.author = meta.defaultAuthor || '';
-                    this.formData.contentType = meta.editorChoice || 'html';
-                }
+            if (!this.postId) {
+                this.formData.author = meta.defaultAuthor || '';
+                this.formData.contentType = meta.editorChoice || 'html';
+            }
 
-                if (this.languages.length > 0 && !this.formData.languageCode) {
-                    this.formData.languageCode = this.languages[0].value;
-                }
+            if (this.languages.length > 0 && !this.formData.languageCode) {
+                this.formData.languageCode = this.languages[0].value;
             }
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         }
     },
@@ -111,8 +148,10 @@ Alpine.data('postEditor', () => ({
 
         try {
             const data = await fetch2(`/api/post/${this.postId}`, 'GET');
-            if (!data) return;
+            if (!data) throw new Error(this.getString('editorLoadFailed'));
 
+            this.createTimeUtc = data.createTimeUtc;
+            this.publishedUtc = data.publishDate;
             this.tagInput.reset((data.tags || '').split(',').filter(tag => tag.trim()));
             this.categoryInput.reset(data.selectedCatIds || [], this.categories);
             this.formData = {
@@ -130,22 +169,23 @@ Alpine.data('postEditor', () => ({
                 containsAiAssistedContent: data.containsAiAssistedContent ?? false,
                 languageCode: data.languageCode || '',
                 abstract: data.contentAbstract || '',
-                keywords: data.keywords || '',
                 publishDate: data.publishDate ? data.publishDate.substring(0, 10) : null,
                 scheduledPublishTimeUtc: data.scheduledPublishTimeUtc || null,
                 lastModifiedUtc: data.lastModifiedUtc || null,
-                contentType: data.contentType || this.editorChoice || 'html'
+                contentType: data.contentType || 'html'
             };
 
-            // Determine warnSlugModification: post published > 3 days ago
-            if (data.publishDate) {
+            // Keep the existing age rule for previously published drafts.
+            if (data.postStatus === 'Published') this.warnSlugModification = true;
+            else if (data.publishDate) {
                 const pubDate = parseUtcDate(data.publishDate);
                 if (pubDate) {
                     const daysSincePublish = (Date.now() - pubDate.getTime()) / (1000 * 60 * 60 * 24);
-                    this.warnSlugModification = daysSincePublish > 3;
+                    this.warnSlugModification = !!data.slug && daysSincePublish > 3;
                 }
             }
         } catch (err) {
+            this.loadFailed = true;
             error(err);
         }
     },
@@ -170,7 +210,6 @@ Alpine.data('postEditor', () => ({
             containsAiAssistedContent: this.formData.containsAiAssistedContent,
             languageCode: this.formData.languageCode,
             abstract: this.formData.abstract,
-            keywords: this.formData.keywords,
             tags: this.tagInput.values.join(','),
             selectedCatIds: this.categoryInput.values,
             publishDate: this.formData.publishDate,
@@ -184,64 +223,65 @@ Alpine.data('postEditor', () => ({
         return JSON.stringify(snapshot);
     },
 
-    updateSavedSnapshot() {
-        this.syncEditorContent();
-        this.lastSavedSnapshot = this.createPostSnapshot();
-    },
-
-    validatePostForm(reportInvalid) {
+    validatePostForm(reportInvalid, draft) {
         const form = document.getElementById('post-edit-form');
-
-        if (form) {
-            const isValid = reportInvalid ? form.reportValidity() : form.checkValidity();
-            if (!isValid) return false;
+        const fields = form.querySelectorAll('[data-publish-required]');
+        for (const field of fields) {
+            field.setCustomValidity(!draft && !field.value.trim() ? this.getString('incompletePost') : '');
+        }
+        try {
+            if (reportInvalid ? !form.reportValidity() : form.querySelector(':invalid')) return false;
+        } finally {
+            // A failed publication must not block the next ordinary draft save.
+            for (const field of fields) field.setCustomValidity('');
         }
 
-        if (!this.formData.editorContent) {
-            if (reportInvalid) {
-                error(this.getString('pleaseEnterContent'));
-            }
-            return false;
-        }
-
-        return true;
+        if (hasPostBody(this.formData) || (draft && this.formData.title.trim())) return true;
+        if (reportInvalid) error(this.getString(draft ? 'emptyDraft' : 'pleaseEnterContent'));
+        return false;
     },
 
-    confirmUpdate(action) {
-        const scheduled = this.isScheduledPost();
-        const title = this.getString(scheduled ? 'updateScheduled' : 'updatePublished');
-        const message = scheduled
-            ? this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString())
-            : this.getString('updateWarning');
+    confirmUpdate() {
+        if (this.formData.postStatus === 'Published') return this.reviewUpdate();
+        const title = this.getString('updateScheduled');
+        const message = this.getString('scheduledFor').replace('{0}', new Date(this.formData.scheduledPublishLocalTime).toLocaleString());
         showConfirmModal({
             title,
             body: escapeHtml(message),
-            confirmText: action === 'preview' ? this.getString('updatePreview') : title,
+            confirmText: title,
             confirmClass: 'btn-accent',
             onConfirm: () => {
                 hideConfirmModal();
-                this.savePost(action);
+                this.savePost('save');
             }
         });
     },
 
     async savePost(action) {
-        if (this.isLoading || this.isSaving) return;
+        if (this.isSaving) return this.queueSave(action);
+        const copy = action === 'copy';
+        if (this.isLoading || !this.editorReady || this.switchingFormat || (this.conflict && !copy)) return;
         const automatic = action === 'autoSave';
-        if (automatic && !this.isDraftPost()) return;
+        if (automatic && (!this.autoEnabled || !this.isDraftPost() || this.offline || this.saveFailed)) return;
 
         this.syncEditorContent();
-        if (this.tagInput.composing || this.categoryInput.composing) return;
+        if (this.tagInput.composing || this.categoryInput.composing || this.composingBody || this.pendingUploads) return;
         if (!automatic) {
             this.tagInput.commit();
             this.categoryInput.commit();
         }
-        if (!this.validatePostForm(!automatic)) {
-            if (automatic) this.updateAutoSaveStatus(this.getString('autoSaveWaiting'));
+        if (!this.validatePostForm(!automatic, copy || (action !== 'publish' && this.isDraftPost()))) {
+            if (automatic) this.waiting = true;
             return;
         }
 
         const payload = this.createPostRequestData();
+        if (copy) {
+            payload.postId = window.emptyGuid;
+            payload.postStatus = 'Draft';
+            payload.lastModifiedUtc = null;
+            payload.publishDate = null;
+        }
         if (action === 'publish') {
             payload.action = this.enableSchedule ? 'Schedule' : 'Publish';
             payload.scheduledPublishLocalTime = this.enableSchedule ? this.publishTime : null;
@@ -250,21 +290,33 @@ Alpine.data('postEditor', () => ({
         const snapshot = this.createPostSnapshot(payload);
         if (automatic && snapshot === this.lastSavedSnapshot) return;
 
-        this.isSaving = true;
+        let ok = false;
+        this.beginSave();
         try {
-            const resp = await fetch2('/api/post/createoredit', 'POST', payload);
-            if (!resp?.postId) return error(this.getString('saveUnconfirmed'));
+            const resp = await fetch2('/api/post/createoredit', 'POST', payload, { includeStatus: true });
+            if (!resp?.postId) throw new Error(this.getString('saveUnconfirmed'));
 
-            if (!this.postId) {
+            if (copy) {
+                this.conflict = false;
+                this.loadFailed = false;
+                this.formData.postStatus = 'Draft';
+                this.formData.scheduledPublishTimeUtc = this.formData.scheduledPublishLocalTime = null;
+                this.formData.publishDate = null;
+                this.warnSlugModification = this.enableSchedule = this.publishPending = false;
+                this.scheduleInfoHtml = '';
+            }
+            if (!this.postId || copy) {
                 const url = new URL(window.location.href);
                 url.pathname = `/admin/post/edit/${resp.postId}`;
                 window.history.replaceState(window.history.state, '', url);
             }
+            this.createTimeUtc = resp.createTimeUtc;
+            this.publishedUtc = resp.publishDate;
             this.postId = resp.postId;
             this.formData.postId = resp.postId;
             this.formData.lastModifiedUtc = resp.lastModifiedUtc || this.formData.lastModifiedUtc;
             if (action === 'publish') {
-                this.retryPublish = false;
+                if (this.publishPending) this.closePublishPanel(true);
                 this.formData.postStatus = payload.action === 'Publish' ? 'Published' : 'Draft';
                 this.formData.scheduledPublishTimeUtc = null;
                 this.formData.scheduledPublishLocalTime = payload.scheduledPublishLocalTime;
@@ -278,98 +330,20 @@ Alpine.data('postEditor', () => ({
             this.syncEditorContent();
             this.isFormDirty = this.hasUnsavedChanges();
 
-            if (automatic) {
-                const savedAt = new Date().toLocaleTimeString();
-                this.updateAutoSaveStatus(this.getString('autoSavedAt').replace('{0}', savedAt));
-                return;
+            if (this.formData.postStatus === 'Published') {
+                this.warnSlugModification = true;
+                this.slugUnlocked = false;
+                this.$refs?.updatePanel?.close();
             }
-
-            success(this.getString('postSaved'));
-            this.syncAutoSaveAvailability();
-            if (action === 'preview') {
-                window.open(`/admin/post/preview/${resp.postId}`);
-            }
+            ok = true;
+            if (!automatic) success(this.getString('postSaved'));
         } catch (err) {
-            error(err);
+            this.failedSave(action, err);
+            if (action === 'publish') this.publishError = err.message || String(err);
+            else if (this.$refs?.updatePanel?.open) this.updateError = err.message || String(err);
+            else if (!automatic && err.status !== 409) error(err.message || String(err));
         } finally {
-            this.isSaving = false;
-        }
-    },
-
-    setupAutoSave() {
-        const toggle = document.getElementById('auto-save-toggle');
-        if (!toggle) return;
-
-        toggle.addEventListener('change', () => {
-            this.setAutoSaveEnabled(toggle.checked);
-        });
-
-        this.syncAutoSaveAvailability();
-    },
-
-    isDraftPost() {
-        return this.formData.postStatus === 'Draft' && !this.isScheduledPost();
-    },
-
-    syncAutoSaveAvailability() {
-        const item = document.getElementById('auto-save-nav-item');
-        const toggle = document.getElementById('auto-save-toggle');
-        const isAvailable = this.isDraftPost();
-
-        if (item) {
-            item.classList.toggle('d-none', !isAvailable);
-            item.classList.toggle('d-flex', isAvailable);
-        }
-
-        if (!isAvailable) {
-            if (toggle) {
-                toggle.checked = false;
-            }
-            this.stopAutoSave();
-            this.updateAutoSaveStatus('');
-            return;
-        }
-
-        const autoSaveEnabled = window.localStorage.getItem(AUTO_SAVE_STORAGE_KEY) === 'true';
-        if (toggle) {
-            toggle.checked = autoSaveEnabled;
-        }
-        this.setAutoSaveEnabled(autoSaveEnabled, false);
-    },
-
-    stopAutoSave() {
-        window.clearInterval(this.autoSaveTimerId);
-        this.autoSaveTimerId = null;
-    },
-
-    setAutoSaveEnabled(enabled, persist = true) {
-        if (enabled && !this.isDraftPost()) {
-            const toggle = document.getElementById('auto-save-toggle');
-            if (toggle) {
-                toggle.checked = false;
-            }
-            this.stopAutoSave();
-            this.updateAutoSaveStatus('');
-            return;
-        }
-
-        if (persist) {
-            window.localStorage.setItem(AUTO_SAVE_STORAGE_KEY, enabled ? 'true' : 'false');
-        }
-
-        this.stopAutoSave();
-
-        this.updateAutoSaveStatus(enabled ? this.getString('autoSaveOn') : this.getString('autoSaveOff'));
-
-        if (!enabled) return;
-
-        this.autoSaveTimerId = window.setInterval(() => this.savePost('autoSave'), AUTO_SAVE_INTERVAL_MS);
-    },
-
-    updateAutoSaveStatus(message) {
-        const status = document.getElementById('auto-save-status');
-        if (status) {
-            status.textContent = message || '';
+            this.finishSave(ok);
         }
     },
 

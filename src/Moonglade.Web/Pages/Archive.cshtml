@@ -43,13 +43,12 @@
 @if (yearList.Length > 0)
 {
     <ul class="timeline" id="monthList">
-        @for (var index = 0; index < yearList.Length; index++)
+        @foreach (var currentYear in yearList)
         {
-            var currentYear = yearList[index];
             var monthsInYear = archives.Where(archive => archive.Year == currentYear).ToList();
             var totalPostsInYear = monthsInYear.Sum(month => month.Count);
 
-            <li class="@(index % 2 == 0 ? string.Empty : "timeline-inverted")">
+            <li>
                 <div class="timeline-badge"></div>
                 <div class="timeline-panel shadow-sm bg-white">
                     <div class="timeline-heading mb-3">

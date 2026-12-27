@@ -30,7 +30,6 @@ public class PostEntity
     public bool ContainsAiAssistedContent { get; set; }
     public string RouteLink { get; set; }
     public PostStatus PostStatus { get; set; } = PostStatus.Draft;
-    public string Keywords { get; set; }
     public string ContentType { get; set; }
 
     public ICollection<CommentEntity> Comments { get; set; }

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+using Moonglade.Configuration;
 
 namespace Moonglade.Email.Core;
 
@@ -25,30 +25,23 @@ public sealed class EmailCapabilityStatus
     public IReadOnlyList<string> ValidationErrors { get; }
 
     public bool IsAvailable => State == EmailCapabilityState.Available;
+
+    internal bool CanEnqueue(NotificationSettings settings) =>
+        IsAvailable && settings.EnableEmailSending && !string.IsNullOrWhiteSpace(settings.EmailDisplayName);
 }
 
 public sealed class EmailCapabilityStatusEvaluator(
-    EmailServiceOptionsValidator serviceOptionsValidator,
-    EmailOutboxWorkerOptionsValidator workerOptionsValidator)
+    EmailServiceOptionsValidator serviceOptionsValidator)
 {
-    public EmailCapabilityStatus Evaluate(
-        EmailServiceOptions serviceOptions,
-        EmailOutboxWorkerOptions workerOptions)
+    public EmailCapabilityStatus Evaluate(EmailServiceOptions serviceOptions)
     {
         ArgumentNullException.ThrowIfNull(serviceOptions);
-        ArgumentNullException.ThrowIfNull(workerOptions);
 
         var serviceIssues = serviceOptionsValidator.GetIssues(serviceOptions);
         var validationErrors = serviceIssues
             .Where(issue => issue.Kind == EmailServiceConfigurationIssueKind.Invalid)
             .Select(issue => issue.Message)
             .ToList();
-
-        var workerValidation = workerOptionsValidator.Validate(Options.DefaultName, workerOptions);
-        if (workerValidation.Failed)
-        {
-            validationErrors.AddRange(workerValidation.Failures ?? []);
-        }
 
         if (validationErrors.Count > 0)
         {

@@ -291,9 +291,6 @@
   <data name="General" xml:space="preserve">
     <value>Général</value>
   </data>
-  <data name="Generate password" xml:space="preserve">
-    <value>Générer un mot de passe</value>
-  </data>
   <data name="Get update" xml:space="preserve">
     <value>Obtenir la mise à jour</value>
   </data>
@@ -1196,9 +1193,6 @@
   </data>
   <data name="Mark as outdated" xml:space="preserve">
     <value>Marquer comme obsolète</value>
-  </data>
-  <data name="Keywords (split by comma ',')" xml:space="preserve">
-    <value>Mots-clés (séparés par une virgule « , »)</value>
   </data>
   <data name="Schedule Publish" xml:space="preserve">
     <value>Programmer la publication</value>
@@ -3009,6 +3003,106 @@
   <data name="This slug is already in use. Check the recycle bin or choose another slug." xml:space="preserve"><value>Ce slug est déjà utilisé. Vérifiez la corbeille ou choisissez un autre slug.</value></data>
   <data name="Update scheduled post" xml:space="preserve"><value>Mettre à jour l’article programmé</value></data>
   <data name="Update published post" xml:space="preserve"><value>Mettre à jour l’article publié</value></data>
-  <data name="Update and preview" xml:space="preserve"><value>Mettre à jour et prévisualiser</value></data>
   <data name="Readers will see these changes immediately." xml:space="preserve"><value>Les lecteurs verront immédiatement ces modifications.</value></data>
+  <data name="About {0} min read" xml:space="preserve"><value>Environ {0} min de lecture</value></data>
+  <data name="Post settings" xml:space="preserve"><value>Paramètres de l’article</value></data>
+  <data name="Post details" xml:space="preserve"><value>Informations sur l’article</value></data>
+  <data name="Author and language" xml:space="preserve"><value>Auteur et langue</value></data>
+  <data name="Post options" xml:space="preserve"><value>Options de l’article</value></data>
+  <data name="Technical details" xml:space="preserve"><value>Informations techniques</value></data>
+  <data name="Source format" xml:space="preserve"><value>Format source</value></data>
+  <data name="Created at" xml:space="preserve"><value>Date de création</value></data>
+  <data name="Pin panel" xml:space="preserve"><value>Épingler le panneau</value></data>
+  <data name="Unpin panel" xml:space="preserve"><value>Détacher le panneau</value></data>
+  <data name="URL preview" xml:space="preserve"><value>Aperçu de l’URL</value></data>
+  <data name="Manage categories" xml:space="preserve"><value>Gérer les catégories</value></data>
+  <data name="Switch to HTML" xml:space="preserve"><value>Passer à HTML</value></data>
+  <data name="Switch to Markdown" xml:space="preserve"><value>Passer à Markdown</value></data>
+  <data name="Format locked after saving" xml:space="preserve"><value>Format verrouillé après enregistrement</value></data>
+  <data name="Format locked while the post has content" xml:space="preserve"><value>Format verrouillé tant que l’article contient du texte</value></data>
+  <data name="Could not load the editor." xml:space="preserve"><value>Impossible de charger l’éditeur.</value></data>
+  <data name="Untitled post" xml:space="preserve"><value>Article sans titre</value></data>
+  <data name="Enter a title or content to save a draft." xml:space="preserve"><value>Saisissez un titre ou du contenu pour enregistrer le brouillon.</value></data>
+  <data name="Complete the title, content, slug and abstract before publishing or scheduling." xml:space="preserve"><value>Avant de publier ou de planifier, renseignez le titre, le contenu, un slug valide et le résumé.</value></data>
+  <data name="Discard your changes and load the latest version?" xml:space="preserve"><value>Abandonner vos modifications et charger la dernière version ?</value></data>
+  <data name="Saved at {0}" xml:space="preserve"><value>Enregistré à {0}</value></data>
+  <data name="Restore unsaved changes from this browser?" xml:space="preserve"><value>Restaurer les modifications non enregistrées dans ce navigateur ?</value></data>
+  <data name="Later" xml:space="preserve"><value>Plus tard</value></data>
+  <data name="Discard local copy" xml:space="preserve"><value>Supprimer la copie locale</value></data>
+  <data name="Copy content" xml:space="preserve"><value>Copier le contenu</value></data>
+  <data name="This post changed or is unavailable. Saving is paused." xml:space="preserve"><value>Article modifié ou indisponible. Enregistrement suspendu.</value></data>
+  <data name="Load latest version" xml:space="preserve"><value>Charger la dernière version</value></data>
+  <data name="Save as new draft" xml:space="preserve"><value>Enregistrer comme nouveau brouillon</value></data>
+  <data name="Local recovery unavailable" xml:space="preserve"><value>Restauration locale indisponible</value></data>
+  <data name="Offline" xml:space="preserve"><value>Hors ligne</value></data>
+  <data name="Save failed" xml:space="preserve"><value>Échec de l’enregistrement</value></data>
+  <data name="Not saved yet" xml:space="preserve"><value>Pas encore enregistré</value></data>
+  <data name="Save not confirmed. Check drafts before retrying." xml:space="preserve"><value>Enregistrement non confirmé. Vérifiez les brouillons avant de réessayer.</value></data>
+  <data name="Preview of the editor at the time you opened this tab." xml:space="preserve"><value>Aperçu du contenu au moment de l’ouverture de cet onglet.</value></data>
+  <data name="Editor view" xml:space="preserve"><value>Affichage de l’éditeur</value></data>
+  <data name="Split" xml:space="preserve"><value>Scinder</value></data>
+  <data name="Website preview" xml:space="preserve"><value>Aperçu du site</value></data>
+  <data name="Editor width" xml:space="preserve"><value>Largeur de l’éditeur</value></data>
+  <data name="Sync scrolling" xml:space="preserve"><value>Défilement synchronisé</value></data>
+  <data name="Preview could not be updated." xml:space="preserve"><value>Impossible d’actualiser l’aperçu.</value></data>
+  <data name="Heading" xml:space="preserve"><value>Titre de section</value></data>
+  <data name="Bold" xml:space="preserve"><value>Gras</value></data>
+  <data name="Italic" xml:space="preserve"><value>Italique</value></data>
+  <data name="Strikethrough" xml:space="preserve"><value>Barré</value></data>
+  <data name="Quote" xml:space="preserve"><value>Citation</value></data>
+  <data name="Bulleted list" xml:space="preserve"><value>Liste à puces</value></data>
+  <data name="Numbered list" xml:space="preserve"><value>Liste numérotée</value></data>
+  <data name="Inline code" xml:space="preserve"><value>Code en ligne</value></data>
+  <data name="Code block" xml:space="preserve"><value>Bloc de code</value></data>
+  <data name="Published post" xml:space="preserve"><value>Article publié</value></data>
+  <data name="Table" xml:space="preserve"><value>Tableau</value></data>
+  <data name="Horizontal rule" xml:space="preserve"><value>Ligne horizontale</value></data>
+  <data name="Insert" xml:space="preserve"><value>Insérer</value></data>
+  <data name="Plain text" xml:space="preserve"><value>Texte brut</value></data>
+  <data name="Alternative text" xml:space="preserve"><value>Texte alternatif</value></data>
+  <data name="Apply" xml:space="preserve"><value>Appliquer</value></data>
+  <data name="No results" xml:space="preserve"><value>Aucun résultat</value></data>
+  <data name="Search failed" xml:space="preserve"><value>Échec de la recherche</value></data>
+  <data name="Text" xml:space="preserve"><value>Texte</value></data>
+  <data name="Invalid URL" xml:space="preserve"><value>URL non valide</value></data>
+  <data name="Unsupported image" xml:space="preserve"><value>Format d’image non pris en charge</value></data>
+  <data name="Upload failed" xml:space="preserve"><value>Échec du téléversement</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Fermer</value></data>
+  <data name="Outline" xml:space="preserve"><value>Plan</value></data>
+  <data name="Focus mode" xml:space="preserve"><value>Mode concentration</value></data>
+  <data name="Exit focus mode" xml:space="preserve"><value>Quitter le mode concentration</value></data>
+  <data name="Writing preferences" xml:space="preserve"><value>Préférences de rédaction</value></data>
+  <data name="Writing width" xml:space="preserve"><value>Largeur du texte</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Automatique</value></data>
+  <data name="Line height" xml:space="preserve"><value>Interligne</value></data>
+  <data name="Line numbers" xml:space="preserve"><value>Numéros de ligne</value></data>
+  <data name="Wrap lines" xml:space="preserve"><value>Retour à la ligne</value></data>
+  <data name="Reset preferences" xml:space="preserve"><value>Réinitialiser</value></data>
+  <data name="Add headings to see the outline." xml:space="preserve"><value>Ajoutez des titres pour afficher le plan.</value></data>
+  <data name="Skipped heading level" xml:space="preserve"><value>Niveau de titre ignoré</value></data>
+  <data name="Publish time" xml:space="preserve"><value>Date de publication</value></data>
+  <data name="Check tag names and length" xml:space="preserve"><value>Vérifier les noms et la longueur des étiquettes</value></data>
+  <data name="Cancel this schedule and return the post to drafts?" xml:space="preserve"><value>Annuler la planification et remettre cet article dans les brouillons ?</value></data>
+  <data name="Required fields complete" xml:space="preserve"><value>Champs obligatoires remplis</value></data>
+  <data name="Enter a title" xml:space="preserve"><value>Saisir un titre</value></data>
+  <data name="Publish checks" xml:space="preserve"><value>Vérifications avant publication</value></data>
+  <data name="Choose a category" xml:space="preserve"><value>Choisir une catégorie</value></data>
+  <data name="Optional suggestions" xml:space="preserve"><value>Suggestions facultatives</value></data>
+  <data name="No other posts scheduled" xml:space="preserve"><value>Aucun autre article prévu ce jour-là</value></data>
+  <data name="Choose a future time that occurs exactly once in your time zone." xml:space="preserve"><value>Choisissez une heure à venir qui ne soit ni sautée ni répétée lors du changement d’heure.</value></data>
+  <data name="Add an abstract" xml:space="preserve"><value>Ajouter un résumé</value></data>
+  <data name="Save changes before cancelling the schedule." xml:space="preserve"><value>Enregistrez les modifications avant d’annuler la planification.</value></data>
+  <data name="Required changes" xml:space="preserve"><value>Corrections nécessaires</value></data>
+  <data name="Use lowercase letters, digits and hyphens for the slug. Start with a letter or digit." xml:space="preserve"><value>Le slug ne peut contenir que des lettres minuscules, des chiffres et des traits d’union. Commencez par une lettre ou un chiffre.</value></data>
+  <data name="View live post" xml:space="preserve"><value>Voir l’article en ligne</value></data>
+  <data name="Changing the slug may break existing links. Unlock it for editing?" xml:space="preserve"><value>Modifier le slug peut rompre les liens existants. Le déverrouiller ?</value></data>
+  <data name="Readers still see the saved version." xml:space="preserve"><value>Les lecteurs voient encore la version enregistrée.</value></data>
+  <data name="Publication time unchanged" xml:space="preserve"><value>Date de publication inchangée</value></data>
+  <data name="Permalink unchanged" xml:space="preserve"><value>Permalien inchangé</value></data>
+  <data name="Existing links may stop working." xml:space="preserve"><value>Les liens existants risquent de ne plus fonctionner.</value></data>
+  <data name="Current URL" xml:space="preserve"><value>URL actuelle</value></data>
+  <data name="I confirm the permalink change." xml:space="preserve"><value>Je confirme le changement de permalien.</value></data>
+  <data name="No changes to update." xml:space="preserve"><value>Aucune modification à appliquer.</value></data>
+  <data name="Unchanged lines" xml:space="preserve"><value>Lignes inchangées</value></data>
+  <data name="Confirm update" xml:space="preserve"><value>Confirmer la mise à jour</value></data>
 </root>

@@ -47,6 +47,27 @@ public class MentionControllerTests
         Assert.Empty(_commandMediator.Commands);
     }
 
+    [Theory]
+    [InlineData("https://BLOG.example:443/base")]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ReceiveWebmention_ForwardsCapturedCanonicalPrefix(string? prefix)
+    {
+        var controller = CreateController(configureHttpContext: context =>
+        {
+            context.Request.Scheme = "https";
+            context.Request.Host = new HostString("request.example");
+        });
+        var settings = _blogConfig.Capture();
+        _blogConfig.Publish(settings with { SEOSettings = settings.SEOSettings with { CanonicalPrefix = prefix! } });
+        _commandMediator.SetResult<ReceiveWebmentionCommand, WebmentionResponse>(new(WebmentionStatus.InvalidWebmentionRequest));
+
+        await controller.ReceiveWebmention("https://source.example/post", "https://target.example/post/2024/1/15/test-post");
+
+        Assert.Equal(prefix, _commandMediator.Single<ReceiveWebmentionCommand>().CanonicalPrefix);
+    }
+
     [Fact]
     public async Task ReceiveWebmention_WhenSuccessful_ReturnsOkAndQueuesMentionEmail()
     {

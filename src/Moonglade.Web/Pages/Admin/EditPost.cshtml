@@ -5,291 +5,386 @@
     ViewBag.Title = SharedLocalizer["Edit Post"];
     ViewBag.XData = "postEditor";
     ViewBag.HideAdminSidebar = true;
-    ViewBag.AdminBackUrl = "javascript:history.go(-1);";
+    var markdownLabels = new[]
+    {
+        "Heading", "Bold", "Italic", "Strikethrough", "Quote", "Bulleted list",
+        "Numbered list", "Inline code", "Code block", "Link", "Published post", "Image",
+        "Table", "Horizontal rule", "Insert", "Cancel", "Language", "Plain text",
+        "Alternative text", "Apply", "Search", "No results", "Search failed", "Text",
+        "Invalid URL", "Unsupported image", "Upload failed", "Retry", "Dismiss"
+    }.ToDictionary(key => key, key => SharedLocalizer[key].Value);
+    var isOwner = User.IsInRole(BlogAuthSchemas.AdministratorRole);
 }
 
 @section scripts {
+    <script defer src="~/js/3rd/highlight.min.js"></script>
+    <script defer src="~/js/3rd/katex.min.js"></script>
     <script type="module" src="~/js/app/admin.editpost.mjs" asp-append-version="true"></script>
 }
 
-@section navbarActions {
-    <li id="auto-save-nav-item" class="nav-item d-none align-items-center me-2">
-        <div class="form-check form-switch text-white mb-0">
-            <input class="form-check-input"
-                   type="checkbox"
-                   role="switch"
-                   id="auto-save-toggle"
-                   aria-describedby="auto-save-status">
-            <label class="form-check-label small" for="auto-save-toggle">
-                <i class="bi-cloud-arrow-up me-1"></i>
-                @SharedLocalizer["Auto save"]
-            </label>
+@section editorToolbar {
+    <header :class="{ focusing: focusMode }" x-on:keydown.escape.window.capture="exitFocus($event)" class="editor-toolbar d-flex align-items-center gap-3 px-3 bg-body border-bottom">
+        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="history.back()">
+            <i class="bi-arrow-left me-1" aria-hidden="true"></i>@SharedLocalizer["Back"]
+        </button>
+        <div x-show="!isLoading" x-cloak class="border-start ps-3 small">
+            <span x-show="!postId">@SharedLocalizer["New Post"]</span>
+            <span x-show="postId && isDraftPost()"><i class="bi-file-earmark-text me-1"></i>@SharedLocalizer["Draft"]</span>
+            <span x-show="isScheduledPost()" x-html="scheduleInfoHtml"></span>
+            <a x-show="formData.postStatus === 'Published'" class="text-success-emphasis text-decoration-none"
+               data-base="@Url.Content("~/post/")" :href="publicUrl($el.dataset.base)" target="_blank" rel="noopener"
+               title="@SharedLocalizer["View live post"]" aria-label="@SharedLocalizer["View live post"]">
+                <i class="bi-check-circle me-1"></i>@SharedLocalizer["Published"] <i class="bi-box-arrow-up-right"></i>
+            </a>
         </div>
-        <span id="auto-save-status" class="navbar-text small text-white-50 ms-2"></span>
-    </li>
+        <div class="writing-tools d-flex gap-2 align-items-center" x-cloak x-show.important="editorReady">
+            <button type="button" class="btn btn-sm btn-outline-secondary" x-show="!focusMode"
+                    id="outline-toggle" aria-controls="post-outline" :aria-expanded="outlineVisible()"
+                    :class="{ active: outlineVisible() }" x-on:click="toggleOutline" title="@SharedLocalizer["Outline"]">
+                <i class="bi-list-nested me-1"></i>@SharedLocalizer["Outline"]
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="focus-toggle"
+                    :aria-pressed="focusMode" x-on:click="toggleFocus" title="@SharedLocalizer["Focus mode"]">
+                <i :class="focusMode ? 'bi-fullscreen-exit' : 'bi-fullscreen'"></i>
+                <span x-show="!focusMode" class="visually-hidden">@SharedLocalizer["Focus mode"]</span>
+                <span x-show="focusMode" class="ms-1">@SharedLocalizer["Exit focus mode"] · Esc</span>
+            </button>
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="writing-options"
+                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                        aria-label="@SharedLocalizer["Writing preferences"]" title="@SharedLocalizer["Writing preferences"]">
+                    <i class="bi-fonts"></i>
+                </button>
+                <div class="dropdown-menu writing-menu shadow-sm p-3" aria-labelledby="writing-options">
+                    <h2 class="fs-6 mb-3">@SharedLocalizer["Writing preferences"]</h2>
+                    <label>@SharedLocalizer["Writing width"]
+                        <select class="form-select form-select-sm" x-model.number="writing.width">
+                            <option value="0">@SharedLocalizer["Automatic"]</option>
+                            <option value="760">760 px</option>
+                            <option value="960">960 px</option>
+                            <option value="1160">1160 px</option>
+                        </select>
+                    </label>
+                    <label>@SharedLocalizer["Font size"]
+                        <select class="form-select form-select-sm" x-model.number="writing.size">
+                            @foreach (var size in new[] { 13, 15, 17, 19, 21 })
+                            {
+                                <option value="@size">@size px</option>
+                            }
+                        </select>
+                    </label>
+                    <label>@SharedLocalizer["Line height"]
+                        <select class="form-select form-select-sm" x-model.number="writing.spacing">
+                            @foreach (var spacing in new[] { "1.35", "1.55", "1.8", "2" })
+                            {
+                                <option value="@spacing">@spacing</option>
+                            }
+                        </select>
+                    </label>
+                    <div x-show="formData.contentType === 'markdown'" class="border-top pt-2">
+                        <label>@SharedLocalizer["Line numbers"]<input type="checkbox" class="form-check-input" x-model="writing.numbers" /></label>
+                        <label>@SharedLocalizer["Wrap lines"]<input type="checkbox" class="form-check-input" x-model="writing.wrap" /></label>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="resetWriting">@SharedLocalizer["Reset preferences"]</button>
+                </div>
+            </div>
+        </div>
+        <div x-show="editorReady && !focusMode" x-cloak class="editor-view btn-group btn-group-sm ms-auto" role="group" aria-label="@SharedLocalizer["Editor view"]">
+            <button type="button" class="btn btn-outline-secondary" :class="{ active: viewMode === 'edit' }"
+                    :aria-pressed="viewMode === 'edit'" x-on:mousedown.prevent x-on:click="setView('edit')">
+                <i class="bi-pencil me-1" aria-hidden="true"></i>@SharedLocalizer["Edit"]
+            </button>
+            <button type="button" class="btn btn-outline-secondary" :class="{ active: viewMode === 'split' }"
+                    :aria-pressed="viewMode === 'split'" x-on:mousedown.prevent x-on:click="setView('split')">
+                <i class="bi-layout-split me-1" aria-hidden="true"></i>@SharedLocalizer["Split"]
+            </button>
+            <button type="button" class="btn btn-outline-secondary" :class="{ active: viewMode === 'preview' }"
+                    :aria-pressed="viewMode === 'preview'" x-on:mousedown.prevent x-on:click="setView('preview')">
+                <i class="bi-eye me-1" aria-hidden="true"></i>@SharedLocalizer["Preview"]
+            </button>
+        </div>
+        <div x-show="!isLoading" x-cloak class="editor-actions btn-group-sm ms-auto">
+            <button type="button" class="btn btn-outline-secondary" x-ref="settingsButton"
+                    aria-controls="post-properties" :aria-expanded="propertiesOpen" :class="{ active: propertiesOpen }"
+                    x-on:click="toggleProperties">
+                <i class="bi-sliders me-1" aria-hidden="true"></i>@SharedLocalizer["Post settings"]
+            </button>
+            <button type="submit" form="post-edit-form"
+                    class="btn" :class="isDraftPost() ? 'btn-outline-accent' : 'btn-accent'"
+                    id="btn-save"
+                    x-bind:disabled="conflict || isSaving || !editorReady || switchingFormat || pendingUploads > 0">
+                <span x-show="isDraftPost()" x-cloak>@SharedLocalizer["Save"]</span>
+                <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
+            </button>
+
+            <button type="submit" form="post-preview-form" class="btn btn-outline-secondary" id="btn-preview"
+                    :disabled="!editorReady || switchingFormat">
+                <i class="bi-box-arrow-up-right me-1" aria-hidden="true"></i>@SharedLocalizer["Website preview"]
+            </button>
+
+            <button x-show="formData.postStatus !== 'Published'" x-cloak
+                    type="button"
+                    class="btn btn-accent"
+                    id="btn-publish"
+                    x-bind:disabled="conflict || isSaving || !editorReady || switchingFormat"
+                    x-on:click="openPublishPanel()">
+                @SharedLocalizer["Publish"]…
+            </button>
+        </div>
+        <div class="dropdown" :class="{ 'ms-auto': isLoading }">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"
+                    x-init="$el.addEventListener('show.bs.dropdown', () => syncEditorContent())"
+                    aria-expanded="false" aria-label="@SharedLocalizer["More actions"]" title="@SharedLocalizer["More actions"]">
+                <i class="bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li x-show="editorReady && !postId" x-cloak>
+                    <button type="button" class="dropdown-item" :disabled="switchingFormat || !canSwitchFormat()" x-on:click="switchEditor">
+                        <i class="bi-arrow-left-right me-2" aria-hidden="true"></i>
+                        <span x-show="formData.contentType === 'markdown'">@SharedLocalizer["Switch to HTML"]</span>
+                        <span x-show="formData.contentType === 'html'">@SharedLocalizer["Switch to Markdown"]</span>
+                    </button>
+                    <hr class="dropdown-divider" />
+                </li>
+                <li x-show="formData.postStatus === 'Published'" x-cloak>
+                    <button class="dropdown-item text-danger-emphasis" type="button" x-on:click="openUnpublishModal()" :disabled="conflict || isSaving">
+                        <i class="bi-eye-slash me-2"></i>@SharedLocalizer["Unpublish"]
+                    </button>
+                    <hr class="dropdown-divider" />
+                </li>
+                <li><a class="dropdown-item" asp-page="@(isOwner ? "/Admin/Dashboard" : "/Admin/Post")">
+                    <i class="bi-grid me-2"></i>@SharedLocalizer[isOwner ? "Dashboard" : "Posts"]
+                </a></li>
+                <li><a class="dropdown-item" asp-page="/Index" target="_blank"><i class="bi-house me-2"></i>@SharedLocalizer["Home"]</a></li>
+                @if (isOwner)
+                {
+                    <li><a class="dropdown-item" asp-page="/Admin/About"><i class="bi-info-circle me-2"></i>@SharedLocalizer["About"]</a></li>
+                }
+                <li><hr class="dropdown-divider" /></li>
+                <partial name="_AdminAccountItems" model="isOwner" />
+            </ul>
+        </div>
+    </header>
 }
 
 @section head {
     <link href="~/_content/Moonglade.Editor.StaticAssets/moonglade-editor/moonglade-editor.css" rel="stylesheet" asp-append-version="true" />
 }
 
-@Html.AntiForgeryToken()
+<form id="post-preview-form" method="post" asp-page="/Admin/PostPreview" asp-route-culture="@System.Globalization.CultureInfo.CurrentUICulture.Name"
+      target="_blank" rel="noopener noreferrer"
+      enctype="multipart/form-data" x-on:formdata="fillPreview($event.formData)" hidden></form>
+
+<template x-ref="liveDocument">
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <link href="~/lib/twitter-bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/css/base.css" rel="stylesheet" />
+    <link href="~/css/post.css" rel="stylesheet" />
+    <link href="~/css/highlighter-custom.css" rel="stylesheet" />
+    <style>
+        html { scroll-behavior: auto !important; overflow-anchor: none; }
+        body { overflow-wrap: anywhere; }
+        article { max-width: 56rem; margin-inline: auto; padding: 1rem 1.25rem; }
+        img { max-width: 100%; height: auto; }
+        pre, table { overflow: auto; }
+    </style>
+    <article class="post-content"></article>
+</template>
 
 <div id="localizedStrings" style="display:none"
+     data-markdown-labels="@System.Text.Json.JsonSerializer.Serialize(markdownLabels)"
+     data-editor-load-failed="@SharedLocalizer["Could not load the editor."]"
+     data-word-count="@SharedLocalizer["{0} words"]"
+     data-read-time="@SharedLocalizer["About {0} min read"]"
+     data-empty-draft="@SharedLocalizer["Enter a title or content to save a draft."]"
+     data-locale="@System.Globalization.CultureInfo.CurrentUICulture.Name"
+     data-soon="@SharedLocalizer["Publishing soon"]"
+     data-reached="@SharedLocalizer["Scheduled time reached"]"
+     data-duration="@SharedLocalizer["In {0} h {1} min"]"
+     data-untitled="@SharedLocalizer["Untitled post"]"
+     data-incomplete-post="@SharedLocalizer["Complete the title, content, slug and abstract before publishing or scheduling."]"
      data-please-enter-content="@SharedLocalizer["Please enter content."]"
      data-save-unconfirmed="@SharedLocalizer["Save not confirmed"]"
      data-post-saved="@SharedLocalizer["Post saved successfully."]"
-     data-auto-save-on="@SharedLocalizer["Auto save is on."]"
-     data-auto-save-off="@SharedLocalizer["Auto save is off."]"
-     data-auto-save-waiting="@SharedLocalizer["Auto save is waiting for required fields."]"
-     data-auto-saved-at="@SharedLocalizer["Auto saved at {0}"]"
+     data-account="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value"
+     data-site="@Request.PathBase"
+     data-discard-edits="@SharedLocalizer["Discard your changes and load the latest version?"]"
+     data-saved-at="@SharedLocalizer["Saved at {0}"]"
      data-unsaved-changes="@SharedLocalizer["You have unsaved changes, are you sure to leave this page?"]"
      data-modify-slug="@SharedLocalizer["Modify Slug"]"
-     data-modify-slug-warning="@SharedLocalizer["This post was published for a period of time, changing slug will result in breaking SEO, would you like to continue?"]"
+     data-modify-slug-warning="@SharedLocalizer["Changing the slug may break existing links. Unlock it for editing?"]"
      data-unpublish-title="@SharedLocalizer["Unpublish Post"]"
      data-unpublish-warning="@SharedLocalizer["Unpublishing this post will remove it from the public site and turn it into a draft. This will have impact on SEO. Please confirm."]"
      data-post-unpublished="@SharedLocalizer["Post unpublished"]"
      data-confirm="@SharedLocalizer["Confirm"]"
      data-modify="@SharedLocalizer["Modify"]"
      data-update-scheduled="@SharedLocalizer["Update scheduled post"]"
-     data-update-published="@SharedLocalizer["Update published post"]"
-     data-update-preview="@SharedLocalizer["Update and preview"]"
-     data-update-warning="@SharedLocalizer["Readers will see these changes immediately."]"
      data-scheduled-for="@SharedLocalizer["Scheduled for: {0}"]"></div>
 
-<div x-show="isLoading" class="text-muted mb-3" :class="{ 'd-flex align-items-center': isLoading }">
+<dialog id="draft-recovery" aria-labelledby="recovery-title" class="rounded border bg-body text-body shadow p-4">
+    <form method="dialog">
+        <h2 id="recovery-title" class="h5">@SharedLocalizer["Restore unsaved changes from this browser?"]</h2>
+        <p class="text-body-secondary text-break" x-text="recoveryLabel"></p>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-accent" value="restore">@SharedLocalizer["Restore"]</button>
+            <button class="btn btn-outline-secondary" value="skip">@SharedLocalizer["Later"]</button>
+            <button class="btn btn-outline-danger ms-auto" value="discard">@SharedLocalizer["Discard local copy"]</button>
+        </div>
+    </form>
+</dialog>
+<dialog class="rounded border bg-body text-body shadow p-4">
+    <textarea id="copy-source" class="form-control mb-2" rows="8" readonly aria-label="@SharedLocalizer["Copy content"]"></textarea>
+    <form method="dialog"><button class="btn btn-secondary">@SharedLocalizer["Close"]</button></form>
+</dialog>
+<div x-show="loadFailed && !restored" x-cloak role="alert" class="alert alert-danger m-3">
+    @SharedLocalizer["Could not load the editor."]
+    <button class="btn btn-sm btn-outline-danger" x-on:click="location.reload()">@SharedLocalizer["Retry"]</button>
+</div>
+<div x-show.important="conflict && !isLoading" x-cloak class="alert alert-warning rounded-0 d-flex align-items-center gap-2 py-2 mb-0" role="alert">
+    <i class="bi-exclamation-triangle" aria-hidden="true"></i>
+    <span class="me-auto">@SharedLocalizer["This post changed or is unavailable. Saving is paused."]</span>
+    <button class="btn btn-sm btn-outline-secondary" x-on:click="copyBody">
+        <i class="bi-check2" x-show="copied" aria-hidden="true"></i> @SharedLocalizer["Copy content"]
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" :disabled="isSaving" x-on:click="reloadLatest">@SharedLocalizer["Load latest version"]</button>
+    <button class="btn btn-sm btn-accent" :disabled="isSaving || offline || !editorReady" x-on:click="savePost('copy')">@SharedLocalizer["Save as new draft"]</button>
+</div>
+<div x-show="isLoading && !loadFailed" class="text-muted mb-3" :class="{ 'd-flex align-items-center': isLoading && !loadFailed }">
     <div class="spinner-border spinner-border-sm me-2" role="status"></div>
     <span>@SharedLocalizer["Loading post data..."]</span>
 </div>
 
-<div x-show="!isLoading" x-cloak class="post-editor-container d-flex flex-column px-3 pt-2">
-    <form id="post-edit-form" x-on:submit.prevent="handleSubmit" class="d-flex flex-column flex-grow-1">
-        <div class="row g-2 post-editor-row">
-            <div class="col post-editor-main">
-                <input type="text"
-                       x-model="formData.title"
-                       class="form-control form-control-lg mb-1"
-                       placeholder="@SharedLocalizer["Title"]"
-                       required
-                       maxlength="128"
-                       x-on:change="onTitleChange" />
+<div x-show="!isLoading" x-cloak class="post-editor-container bg-body"
+     :class="{ focusing: focusMode, 'no-numbers': !writing.numbers }"
+     :style="{ '--writing-width': writing.width ? writing.width + 'px' : (focusMode ? '960px' : '100%'), '--writing-size': writing.size + 'px', '--writing-spacing': writing.spacing }">
+    <form id="post-edit-form" x-on:submit.prevent="handleSubmit"
+          x-on:compositionstart="composingBody = true" x-on:compositionend="composingBody = false"
+          class="post-editor-row" :class="{ 'is-pinned': propertiesPinned && propertiesOpen && viewMode !== 'split',
+              'has-outline': outlineVisible() && viewMode !== 'split', 'overlay-outline': viewMode === 'split' }">
+        <nav id="post-outline" x-ref="outline" x-cloak x-show="outlineVisible()" aria-label="@SharedLocalizer["Outline"]"
+             class="post-outline bg-body border-end" x-on:keydown.escape.stop="toggleOutline">
+            <div class="outline-header d-flex align-items-center px-3 border-bottom">
+                <h2 class="fs-6 mb-0 me-auto">@SharedLocalizer["Outline"]</h2>
+                <button class="btn-close btn-sm" type="button" aria-label="@SharedLocalizer["Close"]" x-on:click="toggleOutline"></button>
+            </div>
+            <div class="outline-list p-2">
+                <p x-show="!headings.length" class="small text-body-secondary p-2">@SharedLocalizer["Add headings to see the outline."]</p>
+                <template x-for="item in rows" :key="item.index">
+                    <div class="outline-row" :class="{ current: activeHeading === item.index }" x-show="item.hiddenBy === null"
+                         :style="{ paddingInlineStart: (item.depth * 12) + 'px' }">
+                        <button type="button" class="branch" :style="{ visibility: item.branch ? 'visible' : 'hidden' }"
+                                :aria-expanded="!item.closed" :aria-label="item.text || 'H' + item.level" x-on:click="toggleBranch(item.index)">
+                            <i :class="item.closed ? 'bi-chevron-right' : 'bi-chevron-down'"></i>
+                        </button>
+                        <button type="button" class="outline-link" x-on:click="jumpSection(item)" :title="item.text"
+                                :aria-current="activeHeading === item.index ? 'location' : null">
+                            <span class="outline-level" x-text="'H' + item.level"></span>
+                            <span class="text-truncate" x-text="item.text || '…'"></span>
+                            <i class="bi-exclamation-triangle text-warning-emphasis ms-auto" x-show="item.skipped"
+                               title="@SharedLocalizer["Skipped heading level"]" role="img" aria-label="@SharedLocalizer["Skipped heading level"]"></i>
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </nav>
+        <div class="post-editor-main" x-on:pointerdown="splitOutline = false; if (propertiesOpen && (!propertiesPinned || viewMode === 'split')) closeProperties(false)">
+            <input type="text"
+                   x-model="formData.title"
+                   id="post-title" class="editor-title"
+                   aria-label="@SharedLocalizer["Title"]"
+                   placeholder="@SharedLocalizer["Title"]"
+                   data-publish-required
+                   maxlength="128"
+                   x-on:change="onTitleChange" />
 
-                <template x-if="formData.contentType === 'html'">
-                    <div class="post-editor-html-wrapper">
+            <div class="post-editor-body" :data-view="viewMode" :style="{ '--source-width': splitPercent + '%' }">
+                <div class="source-pane" x-ref="sourcePane" :hidden="viewMode === 'preview'">
+                    <div class="post-editor-html-wrapper" :hidden="formData.contentType !== 'html'">
                         <div id="html-content-editor"></div>
-                        <textarea class="post-content-textarea d-none" x-model="formData.editorContent"></textarea>
                     </div>
-                </template>
-                <template x-if="formData.contentType === 'markdown'">
-                    <div class="post-editor-md-wrapper">
+                    <div class="post-editor-md-wrapper" :hidden="formData.contentType !== 'markdown'">
                         <div id="markdown-content-editor" class="post-code-editor"></div>
-                        <textarea class="post-content-textarea d-none" x-model="formData.editorContent"></textarea>
-                    </div>
-                </template>
-
-                <div class="mt-1 post-editor-abstract">
-                    <div class="form-floating">
-                        <textarea x-model="formData.abstract"
-                                  placeholder="@SharedLocalizer["Abstract"]"
-                                  class="form-control form-control-sm"
-                                  maxlength="1024"
-                                  required
-                                  id="post-abstract"
-                                  style="height: 90px"></textarea>
-                        <label for="post-abstract">@SharedLocalizer["Abstract"]</label>
                     </div>
                 </div>
-            </div>
-            <div class="post-editor-sidebar">
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <div class="input-group input-group-sm mb-2">
-                            <label class="input-group-text">
-                                <i class="bi-link-45deg"></i>
-                            </label>
-                            <input type="text"
-                                   x-model="formData.slug"
-                                   class="form-control form-control-sm"
-                                   placeholder="@SharedLocalizer["Slug"]"
-                                   spellcheck="false"
-                                   required
-                                   pattern="[a-z0-9\-]+"
-                                   maxlength="128"
-                                   x-bind:readonly="warnSlugModification && !slugUnlocked" />
-                            <a x-show="warnSlugModification && !slugUnlocked"
-                               x-on:click="unlockSlug"
-                               class="btn btn-warning btn-sm">@SharedLocalizer["Modify"]</a>
-                        </div>
-
-                        <div class="input-group input-group-sm mb-2">
-                            <label class="input-group-text">
-                                <i class="bi-person"></i>
-                            </label>
-                            <input type="text"
-                                   class="form-control form-control-sm"
-                                   spellcheck="false"
-                                   x-model="formData.author" />
-                        </div>
-
-                        <div class="input-group input-group-sm mb-2">
-                            <label class="input-group-text">
-                                <i class="bi-globe"></i>
-                            </label>
-                            <select class="form-select" x-model="formData.languageCode">
-                                <template x-for="lang in languages" :key="lang.value">
-                                    <option :value="lang.value" x-text="lang.nativeName"></option>
-                                </template>
-                            </select>
-                        </div>
-
-                        <div class="btn-group btn-group-sm w-100" role="group" aria-label="Editor type">
-                            <input type="radio" class="btn-check" name="editorType" id="editor-html"
-                                   value="html" x-model="formData.contentType" x-on:change="switchEditor">
-                            <label class="btn btn-outline-secondary" for="editor-html">
-                                <i class="bi-code-slash me-1"></i>HTML
-                            </label>
-                            <input type="radio" class="btn-check" name="editorType" id="editor-markdown"
-                                   value="markdown" x-model="formData.contentType" x-on:change="switchEditor">
-                            <label class="btn btn-outline-secondary" for="editor-markdown">
-                                <i class="bi-markdown me-1"></i>Markdown
-                            </label>
-                        </div>
-                    </div>
-                    <div class="card-body border-top">
-                        <div class="form-check form-switch">
-                            <input type="checkbox"
-                                   x-model="formData.enableComment"
-                                   class="form-check-input"
-                                   id="enableComment">
-                            <label for="enableComment" class="form-check-label">@SharedLocalizer["Enable Comment"]</label>
-                        </div>
-                        <div class="form-check form-switch">
-                            <input type="checkbox"
-                                   x-model="formData.featured"
-                                   class="form-check-input"
-                                   id="featured">
-                            <label for="featured" class="form-check-label">@SharedLocalizer["Featured"]</label>
-                        </div>
-                        <div class="form-check form-switch">
-                            <input type="checkbox"
-                                   x-model="formData.isOutdated"
-                                   class="form-check-input"
-                                   id="isOutdated">
-                            <label for="isOutdated" class="form-check-label">@SharedLocalizer["Mark as outdated"]</label>
-                        </div>
-                        <div class="form-check form-switch">
-                            <input type="checkbox"
-                                   x-model="formData.containsAiAssistedContent"
-                                   class="form-check-input"
-                                   id="containsAiAssistedContent">
-                            <label for="containsAiAssistedContent" class="form-check-label">@SharedLocalizer["Contains AI-assisted content"]</label>
-                        </div>
-                    </div>
-                    <div class="card-body border-top">
-                        <div class="mb-1">
-                            <partial name="_TagInput" model='("post-tags-input", "tagInput", "Tags")' />
-                        </div>
-
-                        <div class="form-floating">
-                            <textarea x-model="formData.keywords"
-                                      class="form-control form-control-sm"
-                                      placeholder="@SharedLocalizer["Keywords (split by comma ',')"]"
-                                      id="post-keywords"></textarea>
-                            <label class="form-label" for="post-keywords">@SharedLocalizer["Keywords (split by comma ',')"]</label>
-                        </div>
-                    </div>
-                    <div class="card-body border-top">
-                        <h6 class="card-subtitle mb-3 text-muted">
-                            <i class="bi-folder2 me-1"></i>
-                            @SharedLocalizer["Categories"]
-
-                            <a asp-page="./Category" target="_blank" class="float-end">
-                                <i class="bi-box-arrow-up-right"></i>
-                            </a>
-                        </h6>
-
-                        <partial name="_TagInput" model='("post-categories-input", "categoryInput", "Categories")' />
-                    </div>
+                <div class="split-handle" x-show="viewMode === 'split'" role="separator" tabindex="0"
+                     aria-orientation="vertical" aria-label="@SharedLocalizer["Editor width"]"
+                     aria-valuemin="30" aria-valuemax="70" :aria-valuenow="splitPercent"
+                     x-on:pointerdown="startResize" x-on:pointermove="resizeSplit" x-on:lostpointercapture="endResize"
+                     x-on:keydown.left.prevent="adjustSplit(splitPercent - 5)" x-on:keydown.right.prevent="adjustSplit(splitPercent + 5)"
+                     x-on:keydown.home.prevent="adjustSplit(30)" x-on:keydown.end.prevent="adjustSplit(70)"
+                     x-on:dblclick="adjustSplit(50)">
+                    <i class="bi-grip-vertical" aria-hidden="true"></i>
                 </div>
+                <section class="live-pane border rounded" x-ref="livePane" :hidden="viewMode === 'edit'"
+                         data-url="@Url.Page("/Admin/PostPreview", "Live")" aria-label="@SharedLocalizer["Live preview"]">
+                    <div class="live-heading d-flex align-items-center border-bottom px-3 bg-body-tertiary small">
+                        <span class="fw-semibold">@SharedLocalizer["Live preview"]</span>
+                        <span x-show="previewBusy" class="spinner-border spinner-border-sm ms-2" aria-hidden="true"></span>
+                        <button type="button" class="btn btn-sm ms-auto" x-show="viewMode === 'split'"
+                                :aria-pressed="linked" :class="linked ? 'btn-outline-accent active' : 'btn-outline-secondary'"
+                                x-on:click="toggleLinked">
+                            <i class="me-1" :class="linked ? 'bi-link-45deg' : 'bi-link'" aria-hidden="true"></i>@SharedLocalizer["Sync scrolling"]
+                        </button>
+                    </div>
+                    <div x-show="previewError" role="alert" class="px-3 py-1 bg-warning-subtle small">
+                        @SharedLocalizer["Preview could not be updated."]
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" x-on:click="refreshPreview(true)">@SharedLocalizer["Retry"]</button>
+                    </div>
+                    <iframe class="live-frame" x-ref="liveFrame" title="@SharedLocalizer["Live preview"]"
+                            sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
+                </section>
             </div>
         </div>
-
-        <div class="my-2 post-editor-actions">
-            <button type="submit"
-                    class="btn btn-outline-accent"
-                    id="btn-save"
-                    x-bind:disabled="isSaving">
-                <span x-show="isDraftPost()" x-cloak>@SharedLocalizer["Save"]</span>
-                <span x-show="!isDraftPost()" x-cloak>@SharedLocalizer["Update"]</span>
-            </button>
-
-            <button type="submit"
-                    class="btn btn-outline-secondary"
-                    id="btn-preview"
-                    x-show="formData.postStatus !== 'Published'"
-                    x-cloak
-                    x-bind:disabled="isSaving">
-                <i class="bi-eye me-1"></i>
-                <span x-show="isDraftPost()">@SharedLocalizer["Preview"]</span>
-                <span x-show="isScheduledPost()">@SharedLocalizer["Update and preview"]</span>
-            </button>
-
-            <button x-show="formData.postStatus !== 'Published'" x-cloak
-                    type="button"
-                    class="btn btn-outline-accent"
-                    id="btn-publish"
-                    x-bind:disabled="isSaving"
-                    x-on:click="openPublishModal()">
-                @SharedLocalizer["Publish"]
-            </button>
-
-            <a x-show="formData.postStatus === 'Published'"
-               x-cloak
-               class="unpublish-link btn btn-outline-secondary"
-               x-on:click="openUnpublishModal()">@SharedLocalizer["Unpublish"]</a>
-
-            <div class="schedule-info d-inline-block text-muted ms-4" x-html="scheduleInfoHtml"></div>
-        </div>
+        <partial name="_PostProperties" />
     </form>
-
-    <div class="modal" id="publishModal" tabindex="-1" role="dialog" aria-labelledby="publishModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="publishModalLabel">@SharedLocalizer["Publish"]</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Close"]"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-check form-switch mb-3">
-                        <input type="checkbox"
-                               x-model="publishFeedIncluded"
-                               class="form-check-input"
-                               id="publishFeedIncluded">
-                        <label for="publishFeedIncluded" class="form-check-label">@SharedLocalizer["Include in feed and sitemap"]</label>
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input type="checkbox"
-                               x-model="enableSchedule"
-                               class="form-check-input"
-                               id="enableScheduleToggle">
-                        <label for="enableScheduleToggle" class="form-check-label">@SharedLocalizer["Schedule Publish"]</label>
-                    </div>
-                    <div x-show="enableSchedule" x-cloak class="mb-2">
-                        <label for="publishTime" class="form-label">@SharedLocalizer["Set a time in your local time zone to schedule the post to be automatically published."]</label>
-                        <input id="publishTime" type="datetime-local" x-model="publishTime" class="form-control" :min="minScheduleDate"
-                               :disabled="!enableSchedule" required />
-                        <small class="text-muted" x-text="formData.clientTimeZoneId"></small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@SharedLocalizer["Cancel"]</button>
-                    <button type="button" class="btn btn-accent" x-on:click="submitPublish" :disabled="isSaving">
-                        <span x-show="!enableSchedule">@SharedLocalizer["Publish Now"]</span>
-                        <span x-show="enableSchedule && isDraftPost()">@SharedLocalizer["Schedule Publish"]</span>
-                        <span x-show="enableSchedule && !isDraftPost()">@SharedLocalizer["Reschedule"]</span>
-                    </button>
-                </div>
-            </div>
+    <footer class="editor-status d-flex align-items-center gap-3 px-3 border-top small text-body-secondary">
+        <span class="d-flex align-items-center gap-1" x-show="editorReady">
+            <i class="bi-lock" x-show="formatLocked()" aria-hidden="true"></i>
+            <span x-text="formData.contentType === 'html' ? 'HTML' : 'Markdown'"></span>
+            <span x-show="postId">· @SharedLocalizer["Format locked after saving"]</span>
+            <span x-show="!postId && formatLocked()">· @SharedLocalizer["Format locked while the post has content"]</span>
+        </span>
+        <span class="border-start ps-3" x-text="getString('wordCount').replace('{0}', wordCount.toLocaleString())"></span>
+        <span x-show="wordCount > 0">
+            <i class="bi-clock me-1" aria-hidden="true"></i><span x-text="getString('readTime').replace('{0}', Math.ceil(wordCount / 225))"></span>
+        </span>
+        <span class="ms-auto"></span>
+        <span class="text-warning-emphasis" x-show="backupFailed && isDraftPost()">@SharedLocalizer["Local recovery unavailable"]</span>
+        <div id="auto-save-status" role="status" class="d-flex gap-2 align-items-center">
+            <span x-show="offline" class="text-warning-emphasis"><i class="bi-cloud-slash"></i> @SharedLocalizer["Offline"]</span>
+            <span x-show="isSaving"><i class="spinner-border spinner-border-sm"></i> @SharedLocalizer["Saving..."]</span>
+            <span x-show="!isSaving && saveFailed" class="text-danger">
+                <i class="bi-exclamation-circle"></i>
+                <span x-show="!uncertainCreation">@SharedLocalizer["Save failed"]</span>
+                <span x-show="uncertainCreation">@SharedLocalizer["Save not confirmed. Check drafts before retrying."]</span>
+                <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="offline" x-on:click="retrySave">@SharedLocalizer["Retry"]</button>
+            </span>
+            <template x-if="!isSaving && !saveFailed && !conflict">
+                <span>
+                    <span x-show="waiting">@SharedLocalizer["Auto save is waiting for required fields."]</span>
+                    <span x-show="!waiting && isFormDirty">
+                        <i class="bi-circle-fill"></i>
+                        <span x-show="formData.postStatus !== 'Published'">@SharedLocalizer["Unsaved changes"]</span>
+                        <span x-show="formData.postStatus === 'Published'">@SharedLocalizer["Readers still see the saved version."]</span>
+                    </span>
+                    <span x-show="!isFormDirty && !postId">@SharedLocalizer["Not saved yet"]</span>
+                    <span x-show="!isFormDirty && postId"><i class="bi-check2"></i> <span x-text="savedAt ? getString('savedAt').replace('{0}', savedAt) : ''"></span></span>
+                </span>
+            </template>
         </div>
-    </div>
+        <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="reloadLatest"
+                x-show="formData.postStatus === 'Published' && isFormDirty && !conflict" :disabled="isSaving || offline || pendingUploads > 0">
+            @SharedLocalizer["Discard changes"]
+        </button>
+        <div x-show="isDraftPost() && !conflict" class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="auto-save-toggle"
+                   :checked="autoEnabled" x-on:change="toggleAutoSave($event.target.checked)" aria-describedby="auto-save-status">
+            <label class="form-check-label" for="auto-save-toggle">@SharedLocalizer["Auto save"]</label>
+        </div>
+    </footer>
+
+    <partial name="_PublishPanel" />
+    <partial name="_UpdatePanel" />
 </div>

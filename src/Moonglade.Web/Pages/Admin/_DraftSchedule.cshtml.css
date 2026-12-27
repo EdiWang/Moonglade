@@ -1,7 +1,7 @@
 .next-post {
     padding: 1rem 1.25rem;
-    background: color-mix(in srgb, var(--accent-color1) 5%, var(--bs-body-bg));
-    border-color: color-mix(in srgb, var(--accent-color1) 30%, var(--bs-border-color));
+    background: var(--admin-callout-bg);
+    border-color: var(--admin-callout-border);
     margin-bottom: 1.5rem;
 }
 
@@ -39,8 +39,8 @@
     border-top: 1px solid var(--bs-border-color);
 }
 
-.schedule-row:hover, .schedule-row:focus-within {
-    background: color-mix(in srgb, var(--accent-color1) 5%, transparent);
+.schedule-row:is(:hover, :focus-within) {
+    background: var(--admin-row-hover-bg);
 }
 
 .schedule-title {
@@ -49,7 +49,7 @@
     overflow-wrap: anywhere;
 }
 
-.schedule-title:hover, .schedule-title:focus-visible, .schedule-row .btn:hover {
+.schedule-title:is(:hover, :focus-visible), .schedule-row .btn:hover {
     color: var(--accent-color1);
 }
 
@@ -92,7 +92,7 @@
 
 .schedule-row.is-previewed {
     box-shadow: inset 3px 0 var(--accent-color1);
-    background-color: color-mix(in srgb, var(--accent-color1) 8%, transparent);
+    background-color: var(--admin-accent-highlight);
 }
 
 .schedule-filters {
@@ -178,8 +178,8 @@
     width: 100%;
 }
 
-.period:hover, .period[aria-pressed="true"], .calendar-day:hover {
-    background: color-mix(in srgb, var(--accent-color1) 10%, transparent);
+.period:is(:hover, [aria-pressed="true"]), .calendar-day:hover {
+    background: var(--admin-selection-bg);
     color: var(--accent-color1);
 }
 

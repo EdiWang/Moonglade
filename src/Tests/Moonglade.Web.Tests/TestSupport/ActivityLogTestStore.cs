@@ -3,7 +3,10 @@ using LiteBus.Commands;
 using LiteBus.Events;
 using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
+using LiteBus.Outbox;
+using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using LiteBus.Queries;
+using LiteBus.Storage.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -66,7 +69,8 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
     public void ConfigureServices(IServiceCollection services)
     {
         services.AddLogging();
-        services.AddDbContext<BlogDbContext>(options => options.UseSqlite(_connection));
+        services.AddDbContextFactory<TestBlogDbContext>(options => options.UseSqlite(_connection));
+        services.AddScoped<BlogDbContext>(sp => sp.GetRequiredService<TestBlogDbContext>());
         services.AddScoped<WidgetCollectionGate>();
         services.AddSingleton<IBlogConfig>(Config);
         services.AddSingleton(Config);
@@ -86,18 +90,23 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
         services.AddScoped<IOwnerProfileReader>(provider => provider.GetRequiredService<OwnerAccountStore>());
         services.AddSingleton(ControllerLogger.Object);
         services.AddSingleton(WriterLogger.Object);
-        services.AddScoped<IEmailNotificationQueue, DbEmailNotificationQueue>();
-        services.AddSingleton(new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator(), new EmailOutboxWorkerOptionsValidator())
+        services.AddSingleton(new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator())
             .Evaluate(new EmailServiceOptions
             {
                 SmtpServer = "smtp.example.invalid",
                 SmtpSenderAddress = "blog@example.com",
                 SmtpUserName = "synthetic-user",
                 SmtpPassword = "synthetic-test-value"
-            }, new EmailOutboxWorkerOptions()));
+            }));
         services.AddLiteBus(bus =>
         {
             bus.AddMessaging(_ => { });
+            bus.AddOutbox(outbox =>
+            {
+                outbox.UseEntityFrameworkCoreStorage(storage => storage.UseDbContext<TestBlogDbContext>()
+                    .UseOptions(new EntityFrameworkCoreOutboxStoreOptions { LeaseProvider = EfCoreStorageProvider.Sqlite }));
+                outbox.RegisterEmailContracts();
+            });
             bus.AddCommands(module =>
             {
                 module.RegisterFromAssembly(typeof(ClearActivityLogsCommand).Assembly);
@@ -133,5 +142,14 @@ public sealed class ActivityLogTestStore : IAsyncDisposable
     {
         await Services.DisposeAsync();
         await _connection.DisposeAsync();
+    }
+
+    internal sealed class TestBlogDbContext(DbContextOptions<TestBlogDbContext> options) : BlogDbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.GetModelBuilderConfiguration(provider: EfCoreStorageProvider.Sqlite);
+        }
     }
 }

@@ -13,10 +13,6 @@
         ? presentation.Name
         : Model.Post.Author;
 
-    var postUrl = !string.IsNullOrWhiteSpace(snapshot.SEOSettings.CanonicalPrefix)
-        ? UrlHelper.ResolveCanonicalUrl(snapshot.SEOSettings.CanonicalPrefix, Context.Request.Path)
-        : $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
-
     var jsonLd = new Dictionary<string, object>
     {
         ["@context"] = "https://schema.org",
@@ -35,7 +31,7 @@
         },
         ["datePublished"] = UtcDateTimeFormatter.ToIsoString(Model.Post.PubDateUtc.GetValueOrDefault()),
         ["inLanguage"] = Model.Post.ContentLanguageCode ?? snapshot.GeneralSettings.DefaultLanguageCode,
-        ["url"] = postUrl
+        ["url"] = ViewData["PostUrl"]
     };
 
     if (Model.Post.LastModifiedUtc.HasValue)

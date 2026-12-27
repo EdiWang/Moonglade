@@ -7,6 +7,7 @@ export function createSlugMixin() {
         slugUnlocked: false,
 
         onTitleChange() {
+            if (this.formData.postStatus === 'Published') return;
             if (!this.warnSlugModification || this.slugUnlocked) {
                 const newSlug = slugify(this.formData.title);
                 if (newSlug) {

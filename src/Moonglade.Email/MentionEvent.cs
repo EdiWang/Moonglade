@@ -1,8 +1,8 @@
 using LiteBus.Events.Abstractions;
+using LiteBus.Outbox.Abstractions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Email.Core;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Moonglade.Email;
@@ -19,7 +19,7 @@ public record MentionEvent(
 }
 
 public class MentionNotificationHandler(
-    IEmailNotificationQueue queue,
+    IOutbox outbox,
     IBlogConfig blogConfig,
     EmailCapabilityStatus capabilityStatus,
     IOwnerProfileReader ownerProfiles) : IEventHandler<MentionEvent>
@@ -27,7 +27,8 @@ public class MentionNotificationHandler(
     public async Task HandleAsync(MentionEvent notification, CancellationToken ct)
     {
         var settings = notification.Snapshot ?? blogConfig.Capture();
-        if (!capabilityStatus.IsAvailable || !settings.NotificationSettings.EnableEmailSending)
+        var sender = settings.NotificationSettings.EmailDisplayName;
+        if (!capabilityStatus.CanEnqueue(settings.NotificationSettings))
         {
             return;
         }
@@ -44,11 +45,6 @@ public class MentionNotificationHandler(
             SourceTitle = notification.SourceTitle
         };
 
-        await queue.EnqueueAsync(new EmailNotification
-        {
-            MessageType = MessageTypes.BeingPinged,
-            DistributionList = owner.Email,
-            MessageBody = JsonSerializer.Serialize(payload, MoongladeJsonSerializerOptions.Default)
-        }, ct);
+        await outbox.EnqueueAsync(new WebmentionEmailRequested(owner.Email, sender, payload), ct);
     }
 }

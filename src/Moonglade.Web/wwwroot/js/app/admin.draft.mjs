@@ -117,7 +117,7 @@ Alpine.data('draftManager', () => Object.assign(createDraftActions(), createDraf
                     counts[post.id] = this.counts[post.id];
             }
             this.counts = counts;
-            this.posts = prepareDrafts(data.posts);
+            this.posts = prepareDrafts(data.posts, getLocalizedString('untitled'));
             this.scheduledPosts = scheduledDrafts(this.posts);
             this.updateScheduleOptions();
             this.failed = false;

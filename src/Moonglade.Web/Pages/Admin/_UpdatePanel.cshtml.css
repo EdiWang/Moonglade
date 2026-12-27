@@ -1,0 +1,56 @@
+#update-panel {
+    width: min(40rem, 95vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+}
+
+#update-panel[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+#update-panel::backdrop {
+    background: rgb(0 0 0 / 35%);
+}
+
+.diff {
+    padding: .375rem .75rem .375rem 2.25rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 2rem;
+    position: relative;
+}
+
+.source-diff .diff {
+    font: .875rem/1.55 var(--bs-font-monospace);
+    tab-size: 4;
+}
+
+.context {
+    color: var(--bs-secondary-color);
+}
+
+.removed {
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+}
+
+.added {
+    background: var(--bs-success-bg-subtle);
+    color: var(--bs-success-text-emphasis);
+}
+
+.removed::before, .added::before {
+    position: absolute;
+    left: .75rem;
+    font-weight: bold;
+}
+
+.removed::before {
+    content: "−";
+}
+
+.added::before {
+    content: "+";
+}

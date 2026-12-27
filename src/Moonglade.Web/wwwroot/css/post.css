@@ -18,7 +18,7 @@
 .ul-cat-list-desktop,
 .ul-tag-list-desktop {
     a.btn {
-        margin-right: 10px;
+        margin-inline-end: 10px;
     }
 }
 
@@ -31,27 +31,34 @@
     
     [data-bs-theme=dark] & {
         background-color: transparent !important;
-        padding: 0;
         border: 0 none !important;
+
+        @media (width > 767px) {
+            padding: 0;
+        }
+    }
+
+    @media (width <= 767px) {
+        padding: 8px;
+        box-shadow: none !important;
+        border: none !important;
+    }
+}
+
+@media (width <= 767px) {
+    .post-publish-info {
+        margin-bottom: 5px;
     }
 }
 
 h1.post-title,
 .post-content h1 {
-    font-size: 1.6rem;
-    
-    @media (max-width: 767px) {
-        font-size: 1.4rem;
-    }
+    font-size: clamp(1.4rem, 1.2rem + .5vw, 1.6rem);
 }
 
 .post-content {
     h2 {
-        font-size: 1.35rem;
-        
-        @media (max-width: 767px) {
-            font-size: 1.3rem;
-        }
+        font-size: clamp(1.3rem, 1.25rem + .125vw, 1.35rem);
     }
     
     h3 {
@@ -81,7 +88,7 @@ h1.post-title,
     
     blockquote,
     .blockquote {
-        border-left: 5px solid var(--bs-gray-300);
+        border-inline-start: 5px solid var(--bs-gray-300);
         color: var(--bs-secondary);
         margin: 0 0 20px;
         padding: 10px 20px;
@@ -99,7 +106,7 @@ h1.post-title,
         }
         
         [data-bs-theme=dark] & {
-            border-left: 5px solid var(--bs-border-color);
+            border-inline-start-color: var(--bs-border-color);
             color: var(--bs-secondary-color);
         }
     }

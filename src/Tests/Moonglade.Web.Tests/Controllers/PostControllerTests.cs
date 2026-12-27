@@ -70,6 +70,9 @@ public class PostControllerTests
 
         var matches = await client.GetFromJsonAsync<QuickOpenPost[]>("/api/post/quick-open?search=cloud%20STORAGE", ct);
         Assert.Equal([PostStatus.Draft, PostStatus.Draft, PostStatus.Published], matches!.Select(m => m.Status).Order());
+        var links = await client.GetFromJsonAsync<QuickOpenPost[]>(
+            "/api/post/quick-open?publishedOnly=true&search=cloud%20STORAGE", ct);
+        Assert.Equal(post.Id, Assert.Single(links!).Id);
         var timed = Assert.Single(matches!, m => m.Id == scheduled.Id);
         Assert.Equal(PostStatus.Draft, timed.Status);
         Assert.Equal(scheduled.ScheduledPublishTimeUtc, timed.ScheduledPublishTimeUtc);
@@ -379,11 +382,12 @@ public class PostControllerTests
     }
 
     [Fact]
-    public async Task GetPost_IntegerCategoryLinks_SerializesSelectionWithoutChangingPostGuid()
+    public async Task GetPost_SerializesCategorySelectionAndPreservesPostGuidAndAbstract()
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var postId = Guid.NewGuid();
-        var post = new PostEntity { Id = postId, Title = "Categorized article", Slug = "article", PostContent = "Content" };
+        const string contentAbstract = "First\u00A0\u2026 second\u00A0\u2026";
+        var post = new PostEntity { Id = postId, Title = "Categorized article", Slug = "article", PostContent = "Content", ContentAbstract = contentAbstract };
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 101 });
         post.PostCategory.Add(new PostCategoryEntity { PostId = postId, CategoryId = 100 });
         var queryMediator = new Mock<IQueryMediator>();
@@ -404,6 +408,7 @@ public class PostControllerTests
         Assert.Equal([100, 101], document.RootElement.GetProperty("selectedCatIds")
             .EnumerateArray().Select(id => id.GetInt32()).Order().ToArray());
         Assert.Equal("Categorized article", document.RootElement.GetProperty("title").GetString());
+        Assert.Equal(contentAbstract, document.RootElement.GetProperty("contentAbstract").GetString());
     }
 
     [Fact]
@@ -536,6 +541,48 @@ public class PostControllerTests
         Assert.Equal(
             [localizedMessage],
             problem.Errors[nameof(PostEditRequest.ScheduledPublishLocalTime)]);
+    }
+
+    [Fact]
+    public async Task CreateOrEdit_BodyOnlyDraftCanBeSavedButNotPublished()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, useExceptionHandler: true,
+            enableAntiforgeryEndpoint: true, additionalControllers: [typeof(PostController)]);
+        using var client = fixture.App.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-B1-User", "collaborator");
+        using var token = await client.GetAsync("/test/antiforgery", ct);
+        client.DefaultRequestHeaders.Add("Cookie", token.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        client.DefaultRequestHeaders.Add("XSRF-TOKEN", await token.Content.ReadAsStringAsync(ct));
+
+        const string route = "/api/post/createoredit";
+        var model = new PostEditRequest
+        {
+            PostStatus = PostStatus.Draft,
+            EditorContent = "Unfinished text",
+            ContentType = "markdown",
+            LanguageCode = "en-US"
+        };
+        using var saved = await client.PostAsJsonAsync(route, model, ct);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(ct));
+        var response = await saved.Content.ReadFromJsonAsync<SavePostResponse>(ct);
+        Assert.NotNull(response);
+        model.PostId = response.PostId;
+        model.LastModifiedUtc = response.LastModifiedUtc;
+        model.Action = PostSaveAction.Publish;
+        using var publish = await client.PostAsJsonAsync(route, model, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, publish.StatusCode);
+        Assert.Equal("application/problem+json", publish.Content.Headers.ContentType?.MediaType);
+
+        using var quickPublish = await client.PutAsync($"/api/post/{model.PostId}/publish", null, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, quickPublish.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+        var draft = await db.Post.SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, draft.PostStatus);
+        Assert.Empty(draft.Title);
+        Assert.Empty(draft.Slug);
+        Assert.Empty(draft.ContentAbstract);
     }
 
     [Fact]

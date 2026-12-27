@@ -1,113 +1,109 @@
-﻿.timeline-box {
-    position: relative;
-}
-
-.img-timeline {
-    position: absolute;
-}
-
-.timeline-heading {
+﻿.timeline-heading {
     border-bottom: 1px solid var(--bs-border-color);
     margin-bottom: 10px;
 }
 
 .timeline {
+    --badge-size: 35px;
+    --axis: 50%;
     list-style: none;
-    padding: 20px 0 20px;
+    padding: 20px 0;
     position: relative;
 
     &::before {
         background-color: var(--bs-border-color);
-        bottom: 0;
-        content: " ";
-        left: 50%;
-        margin-left: -1.5px;
+        content: "";
         position: absolute;
-        top: 0;
+        inset-block: 0;
+        left: var(--axis);
+        translate: -50% 0;
         width: 3px;
     }
 
     > li {
+        display: grid;
+        grid-template-columns: 1fr max(8%, 70px) 1fr;
         margin-bottom: 20px;
-        position: relative;
+    }
 
-        &::before,
-        &::after {
-            content: " ";
-            display: table;
-        }
+    @media (width > 767px) {
+        > li:nth-child(odd) > .timeline-panel {
+            grid-column: 1;
 
-        &::after {
-            clear: both;
-        }
-
-        > .timeline-panel {
-            border: 1px solid var(--bs-border-color);
-            border-radius: var(--bs-border-radius-lg);
-            float: left;
-            padding: 20px;
-            position: relative;
-            width: 46%;
-
-            &::before {
-                border-bottom: 15px solid transparent;
-                border-left: 15px solid var(--bs-border-color);
-                border-right: 0 solid var(--bs-border-color);
-                border-top: 15px solid transparent;
-                content: " ";
-                display: inline-block;
-                position: absolute;
-                right: -15px;
-                top: 26px;
-            }
-
+            &::before,
             &::after {
-                border-bottom: 14px solid transparent;
-                border-left: 14px solid var(--bs-white);
-                border-right: 0 solid var(--bs-white);
-                border-top: 14px solid transparent;
-                content: " ";
-                display: inline-block;
-                position: absolute;
-                right: -14px;
-                top: 27px;
+                left: 100%;
+                right: auto;
+                scale: -1 1;
             }
         }
+    }
 
-        > .timeline-badge {
-            border: 3px solid var(--accent-color1);
-            border-radius: 50%;
-            background-color: var(--bs-white);
-            color: var(--accent-color1);
-            font-size: 1.4em;
-            height: 35px;
-            left: 50%;
-            margin-left: -17px;
-            position: absolute;
-            text-align: center;
-            top: 24px;
-            width: 35px;
-            z-index: 100;
+    @media (width <= 767px) {
+        --badge-size: 45px;
+        --axis: calc(var(--badge-size) / 2);
+
+        > li {
+            grid-template-columns: var(--badge-size) 1fr;
+            column-gap: 20px;
         }
+    }
+}
 
-        &.timeline-inverted {
-            > .timeline-panel {
-                float: right;
+.timeline-badge {
+    grid-area: 1 / 2;
+    place-self: start center;
+    margin-top: 24px;
+    width: var(--badge-size);
+    height: var(--badge-size);
+    border: 3px solid var(--accent-color1);
+    border-radius: 50%;
+    background-color: var(--bs-white);
+    z-index: 1;
 
-                &::before {
-                    border-left-width: 0;
-                    border-right-width: 15px;
-                    left: -15px;
-                    right: auto;
-                }
+    @media (width <= 767px) {
+        grid-column: 1;
+        margin-top: 16px;
+    }
 
-                &::after {
-                    border-left-width: 0;
-                    border-right-width: 14px;
-                    left: -14px;
-                    right: auto;
-                }
-            }
+    [data-bs-theme=dark] & {
+        background-color: var(--bs-secondary-bg-subtle);
+        border-color: var(--bs-border-color);
+    }
+}
+
+.timeline-panel {
+    grid-area: 1 / -2;
+    min-width: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    padding: 20px;
+    position: relative;
+
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        right: 100%;
+        top: calc(41px - var(--arrow-size));
+        border-block: var(--arrow-size) solid transparent;
+        border-right: var(--arrow-size) solid var(--bs-border-color);
+    }
+
+    &::before {
+        --arrow-size: 15px;
+    }
+
+    &::after {
+        --arrow-size: 14px;
+        border-right-color: var(--bs-white);
+    }
+
+    [data-bs-theme=dark] & {
+        background-color: transparent !important;
+
+        &::after {
+            border-right-color: var(--bs-border-color);
         }
     }
 }
@@ -123,81 +119,7 @@
     }
 }
 
-@media (max-width: 767px) {
-    .img-timeline {
-        display: none;
-    }
-
-    ul.timeline {
-        &::before {
-            left: 22px;
-        }
-
-        > li {
-            > .timeline-panel {
-                float: right;
-                width: calc(100% - 65px);
-
-                &::before {
-                    border-left-width: 0;
-                    border-right-width: 15px;
-                    left: -15px;
-                    right: auto;
-                }
-
-                &::after {
-                    border-left-width: 0;
-                    border-right-width: 14px;
-                    left: -14px;
-                    right: auto;
-                }
-            }
-
-            > .timeline-badge {
-                height: 45px;
-                left: 0;
-                line-height: 45px;
-                margin-left: 0;
-                top: 16px;
-                width: 45px;
-            }
-        }
-    }
-}
-
 [data-bs-theme=dark] {
-    .timeline-heading {
-        border-bottom: 1px solid var(--bs-border-color);
-    }
-
-    .timeline {
-        &::before {
-            background-color: var(--bs-border-color);
-        }
-
-        > li {
-            > .timeline-panel {
-                border: 1px solid var(--bs-border-color);
-                background-color: transparent !important;
-
-                &::before {
-                    border-left: 15px solid var(--bs-border-color);
-                    border-right: 0 solid var(--bs-border-color);
-                }
-
-                &::after {
-                    border-left: 14px solid var(--bs-border-color);
-                    border-right: 0 solid var(--bs-border-color);
-                }
-            }
-
-            > .timeline-badge {
-                background-color: var(--bs-secondary-bg-subtle);
-                border: 3px solid var(--bs-border-color);
-            }
-        }
-    }
-
     .timeline-body a {
         color: var(--bs-secondary-color);
     }

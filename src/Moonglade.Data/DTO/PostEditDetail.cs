@@ -15,10 +15,10 @@ public record PostEditDetail
     public bool ContainsAiAssistedContent { get; set; }
     public string LanguageCode { get; set; }
     public string ContentAbstract { get; set; }
-    public string Keywords { get; set; }
     public string Tags { get; set; }
     public DateTime? PublishDate { get; set; }
     public DateTime? ScheduledPublishTimeUtc { get; set; }
+    public DateTime CreateTimeUtc { get; set; }
     public DateTime? LastModifiedUtc { get; set; }
     public int[] SelectedCatIds { get; set; }
     public string ContentType { get; set; }

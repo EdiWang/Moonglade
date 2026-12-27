@@ -28,11 +28,15 @@ public class UpdatePostCommandHandler(
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == postId, ct) ?? throw new PostChangedException(postId);
 
+        // Legacy posts with no format are rendered as HTML.
+        var storedFormat = string.IsNullOrEmpty(post.ContentType) ? "html" : post.ContentType;
+        if (storedFormat != postEditModel.ContentType) throw new PostChangedException(postId);
+
         // PostgreSQL stores microseconds, while a save response can retain the final .NET tick.
-        if ((post.ScheduledPublishTimeUtc.HasValue || postEditModel.Action == PostSaveAction.Schedule) &&
-            post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
+        if (post.LastModifiedUtc?.Ticks / 10 != request.ExpectedModifiedUtc?.Ticks / 10)
             throw new PostChangedException(postId);
 
+        utcNow = PostEntityHelper.EditorTimestamp(utcNow, post.LastModifiedUtc);
         var previousModifiedUtc = post.LastModifiedUtc;
         var firstPublication = post.PubDateUtc == null && postEditModel.Action == PostSaveAction.Publish;
         PostEntityHelper.ApplySaveAction(post, postEditModel, utcNow);
@@ -52,6 +56,7 @@ public class UpdatePostCommandHandler(
             PubDateUtc = post.PubDateUtc,
             IsFirstPublication = firstPublication,
             PreviousModifiedUtc = previousModifiedUtc,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }
@@ -59,23 +64,13 @@ public class UpdatePostCommandHandler(
     private void UpdatePostDetails(PostEntity post, PostEditModel postEditModel, DateTime utcNow)
     {
         post.CommentEnabled = postEditModel.EnableComment;
-        post.PostContent = postEditModel.EditorContent;
-        post.ContentAbstract = postEditModel.Abstract.Trim();
-
         post.Author = postEditModel.Author?.Trim();
-        var slug = postEditModel.Slug.ToLowerInvariant().Trim();
-        if (post.PubDateUtc is { } date && (post.Slug != slug || post.RouteLink == null))
-            post.RouteLink = UrlHelper.GenerateRouteLink(date, slug);
-        post.Slug = slug;
-        post.Title = postEditModel.Title.Trim();
         post.LastModifiedUtc = utcNow;
         post.IsFeedIncluded = postEditModel.FeedIncluded;
         post.ContentLanguageCode = postEditModel.LanguageCode;
         post.IsFeatured = postEditModel.Featured;
         post.IsOutdated = postEditModel.IsOutdated;
         post.ContainsAiAssistedContent = postEditModel.ContainsAiAssistedContent;
-        post.ContentType = postEditModel.ContentType;
 
-        post.Keywords = ContentProcessor.GetKeywords(postEditModel.Keywords);
     }
 }

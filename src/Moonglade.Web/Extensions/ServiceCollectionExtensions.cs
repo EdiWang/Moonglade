@@ -1,10 +1,13 @@
 using Edi.AspNetCore.Utils.Filters;
-using Edi.PasswordGenerator;
 using LiteBus.Commands;
 using LiteBus.Commands.Abstractions;
 using LiteBus.Events;
 using LiteBus.Extensions.Microsoft.DependencyInjection;
 using LiteBus.Messaging;
+using LiteBus.Outbox;
+using LiteBus.Outbox.Abstractions;
+using LiteBus.Outbox.Dispatch.InProcess;
+using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using LiteBus.Queries;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -16,6 +19,7 @@ using Moonglade.Data.Exporting;
 using Moonglade.Data.PostgreSql;
 using Moonglade.Data.SqlServer;
 using Moonglade.Email;
+using Moonglade.Email.Core;
 using Moonglade.Features.Post;
 using Moonglade.IndexNow.Client;
 using Moonglade.Moderation;
@@ -39,7 +43,9 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration,
         List<CultureInfo> cultures)
     {
-        services.AddMoongladeLiteBus();
+        var configureOutboxStorage = services.AddMoongladeDatabase(configuration);
+        var email = services.AddMoongladeEmail(configuration);
+        services.AddMoongladeLiteBus(configureOutboxStorage, configuration.GetSection("LiteBus:Outbox"), email);
         services.AddSingleton<PostCacheInvalidator>();
         services.AddSingleton<PageCacheInvalidator>();
         services.AddSingleton<WidgetCacheInvalidator>();
@@ -56,14 +62,12 @@ public static class ServiceCollectionExtensions
         services.AddMoongladeRequestLocalization(cultures);
         services.AddMoongladeRouteOptions();
         services.AddMoongladeResponseCompression();
-        services.AddTransient<IPasswordGenerator, DefaultPasswordGenerator>();
         services.AddMoongladeHealthChecks();
         services.AddMoongladeProblemDetails();
         services.AddMoongladeLocalAccountRateLimiting(configuration);
         services.AddMoongladeCommentRateLimiting(configuration);
         services.AddMoongladeCommentSubmissionGuard(configuration);
         services.AddMoongladeCoreServices(configuration);
-        services.AddMoongladeDatabase(configuration);
         services.AddMoongladeInitializers();
         services.AddSingleton<ImageUploadValidator>();
 
@@ -110,7 +114,11 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddMoongladeLiteBus(this IServiceCollection services)
+    private static IServiceCollection AddMoongladeLiteBus(
+        this IServiceCollection services,
+        Action<EfCoreOutboxStorageModuleBuilder> configureOutboxStorage,
+        IConfigurationSection outboxSettings,
+        EmailCapabilityStatus email)
     {
         var assemblies = new[]
         {
@@ -129,6 +137,34 @@ public static class ServiceCollectionExtensions
         services.AddLiteBus(liteBus =>
         {
             liteBus.AddMessaging(_ => { });
+            liteBus.AddOutbox(outbox =>
+            {
+                outbox.UseEntityFrameworkCoreStorage(configureOutboxStorage);
+                outbox.RegisterEmailContracts();
+                outbox.EnableCleanup(cleanup =>
+                {
+                    cleanup.Retention = TimeSpan.FromDays(30);
+                    outboxSettings.GetSection("Cleanup").Bind(cleanup);
+                });
+
+                if (!email.IsAvailable) return;
+
+                outbox.UseInProcessDispatch();
+                var processor = new OutboxProcessorOptions
+                {
+                    Retry = new() { MaxAttempts = 3, InitialDelay = TimeSpan.FromMinutes(1) }
+                };
+                outboxSettings.GetSection("Processor").Bind(processor);
+                outbox.UseProcessorOptions(processor with
+                {
+                    Retry = processor.Retry with { IsPermanentFailure = EmailDeliveryFailureClassifier.IsPermanentFailure }
+                });
+                outbox.EnableOutboxProcessor(host =>
+                {
+                    host.PollInterval = TimeSpan.FromSeconds(30);
+                    outboxSettings.GetSection("Host").Bind(host);
+                });
+            });
 
             foreach (var assembly in assemblies)
             {
@@ -302,7 +338,6 @@ public static class ServiceCollectionExtensions
                 .AddMoongladeAuthentication(configuration)
                 .AddImageStorage(configuration);
 
-        services.AddMoongladeEmail(configuration);
         services.AddIndexNowClient(configuration.GetSection("IndexNow"));
         services.AddScoped<WidgetCollectionGate>();
         services.AddContentModerator();
@@ -336,7 +371,8 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddMoongladeDatabase(this IServiceCollection services, IConfiguration configuration)
+    private static Action<EfCoreOutboxStorageModuleBuilder> AddMoongladeDatabase(
+        this IServiceCollection services, IConfiguration configuration)
     {
         var connStr = configuration.GetConnectionString("MoongladeDatabase");
         var dbType = configuration.GetConnectionString("DatabaseProvider")
@@ -345,17 +381,16 @@ public static class ServiceCollectionExtensions
         if (string.Equals(dbType, "postgresql", StringComparison.OrdinalIgnoreCase))
         {
             services.AddPostgreSqlStorage(connStr!);
-        }
-        else if (string.Equals(dbType, "sqlserver", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddSqlServerStorage(connStr!);
-        }
-        else
-        {
-            throw new NotSupportedException($"Unknown database type '{dbType}', please check connection string.");
+            return PostgreSqlBlogDbContext.ConfigureOutboxStorage;
         }
 
-        return services;
+        if (string.Equals(dbType, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSqlServerStorage(connStr!);
+            return SqlServerBlogDbContext.ConfigureOutboxStorage;
+        }
+
+        throw new NotSupportedException($"Unknown database type '{dbType}', please check connection string.");
     }
 
     private static IServiceCollection AddMoongladeInitializers(this IServiceCollection services)

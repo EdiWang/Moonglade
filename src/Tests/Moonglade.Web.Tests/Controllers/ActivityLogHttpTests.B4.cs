@@ -513,7 +513,7 @@ public partial class ActivityLogHttpTests
         var ct = TestContext.Current.CancellationToken;
         var intercept = new BeforePostWrite();
         await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct,
-            configureServices: services => services.ConfigureDbContext<BlogDbContext>(options => options.AddInterceptors(intercept)),
+            configureServices: services => services.ConfigureDbContext<ActivityLogTestStore.TestBlogDbContext>(options => options.AddInterceptors(intercept)),
             additionalControllers: [typeof(ScheduleController), typeof(PostController), typeof(RecycleBinController)]);
         using var scope = fixture.App.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();

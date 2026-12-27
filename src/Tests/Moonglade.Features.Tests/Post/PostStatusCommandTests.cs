@@ -316,6 +316,42 @@ public class PostStatusCommandTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    [Theory]
+    [InlineData(ScheduleAction.Schedule, 2, "Title", "Body", "slug", " ")]
+    [InlineData(ScheduleAction.Reschedule, 2, "Title", "Body", "slug", " ")]
+    [InlineData(ScheduleAction.Reschedule, 1, "Title", "Body", "slug", " ")]
+    [InlineData(ScheduleAction.Schedule, 2, " ", "Body", "slug", "Summary")]
+    [InlineData(ScheduleAction.Schedule, 2, "Title", "<p>&nbsp;</p>", "slug", "Summary")]
+    [InlineData(ScheduleAction.Schedule, 2, "Title", "Body", "bad slug", "Summary")]
+    public async Task Schedule_InvalidContent_RejectsBeforeChangingSchedule(ScheduleAction action, int days,
+        string title, string body, string slug, string summary)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var now = new DateTime(2026, 8, 15, 0, 0, 0, DateTimeKind.Utc);
+        var post = CreatePostEntity(Guid.NewGuid(), PostStatus.Draft, slug);
+        post.Title = title;
+        post.PostContent = body;
+        post.ContentType = "html";
+        post.ContentAbstract = summary;
+        post.LastModifiedUtc = now.AddDays(-1);
+        if (action == ScheduleAction.Reschedule) post.ScheduledPublishTimeUtc = now.AddDays(1);
+        db.Post.Add(post);
+        await db.SaveChangesAsync(ct);
+        var command = new ChangeScheduleCommand(post.Id, action, post.ScheduledPublishTimeUtc,
+            post.LastModifiedUtc, now.AddDays(days));
+
+        var error = await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            ScheduleHandler(db, new FixedClock(now)).HandleAsync(command, ct));
+
+        Assert.False(error.IsDraft);
+        Assert.False(db.ChangeTracker.HasChanges());
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal(command.ExpectedScheduleUtc, saved.ScheduledPublishTimeUtc);
+        Assert.Equal(command.ExpectedModifiedUtc, saved.LastModifiedUtc);
+    }
+
     [Fact]
     public async Task Schedule_RequiresFutureUtc()
     {

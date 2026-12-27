@@ -77,7 +77,7 @@ public partial class PostCacheInvalidationTests
         Task write = operation switch
         {
             "create" => mediator.SendAsync(new CreatePostCommand(environment.EditModel(PostStatus.Draft)), ct),
-            "update" => mediator.SendAsync(new UpdatePostCommand(post.Id, environment.EditModel()), ct),
+            "update" => mediator.SendAsync(new UpdatePostCommand(post.Id, environment.EditModel()) { ExpectedModifiedUtc = post.LastModifiedUtc }, ct),
             "publish" => mediator.SendAsync(new PublishPostCommand(post.Id), ct),
             "unpublish" => mediator.SendAsync(new UnpublishPostCommand(post.Id), ct),
             "recycle" => mediator.SendAsync(new DeletePostCommand(post.Id, SoftDelete: true), ct),
@@ -137,7 +137,7 @@ public partial class PostCacheInvalidationTests
             "unpublish" => mediator.SendAsync(new UnpublishPostCommand(environment.PostId), ct),
             "recycle" => mediator.SendAsync(new DeletePostCommand(environment.PostId, SoftDelete: true), ct),
             "delete" => mediator.SendAsync(new DeletePostCommand(environment.PostId), ct),
-            "rename" => mediator.SendAsync(new UpdatePostCommand(environment.PostId, environment.EditModel()), ct),
+            "rename" => mediator.SendAsync(new UpdatePostCommand(environment.PostId, environment.EditModel()) { ExpectedModifiedUtc = environment.PublishDateUtc }, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         await write;
@@ -156,7 +156,7 @@ public partial class PostCacheInvalidationTests
         Assert.Contains("Old title", await environment.ReadFeedAsync(atom, category));
         using var scope = environment.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ICommandMediator>()
-            .SendAsync(new UpdatePostCommand(environment.PostId, environment.EditModel()), TestContext.Current.CancellationToken);
+            .SendAsync(new UpdatePostCommand(environment.PostId, environment.EditModel()) { ExpectedModifiedUtc = environment.PublishDateUtc }, TestContext.Current.CancellationToken);
 
         var xml = await environment.ReadFeedAsync(atom, category);
 

@@ -45,8 +45,9 @@ public class PostController(
 
     [HttpGet("quick-open")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct) =>
-        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search), ct));
+    public async Task<IActionResult> QuickOpen([FromQuery, MaxLength(128)] string search, CancellationToken ct,
+        [FromQuery] bool publishedOnly = false) =>
+        Ok(await queryMediator.QueryAsync(new QuickOpenPostsQuery(search, publishedOnly), ct));
 
     [HttpPost("{id:guid}/preview")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -274,11 +275,11 @@ public class PostController(
             IsOutdated = post.IsOutdated,
             ContainsAiAssistedContent = post.ContainsAiAssistedContent,
             LanguageCode = post.ContentLanguageCode,
-            ContentAbstract = post.ContentAbstract?.Replace("\u00A0\u2026", string.Empty),
-            Keywords = post.Keywords,
+            ContentAbstract = post.ContentAbstract,
             Tags = string.Join(',', post.Tags.Select(t => t.DisplayName)),
             PublishDate = post.PubDateUtc,
             ScheduledPublishTimeUtc = post.ScheduledPublishTimeUtc,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc,
             SelectedCatIds = post.PostCategory.Select(pc => pc.CategoryId).ToArray(),
             ContentType = post.ContentType

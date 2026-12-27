@@ -3,7 +3,8 @@
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Email.Core;
-using System.Text.Json;
+using LiteBus.Outbox.Abstractions;
+using Moq;
 
 namespace Moonglade.Email.Tests.Notifications;
 
@@ -14,9 +15,9 @@ public partial class EmailNotificationEventHandlerTests
     {
         var config = CreateBlogConfig();
         var retained = config.Capture();
-        var queue = new CapturingEmailNotificationQueue();
+        var queue = new CapturingOutbox();
         var profiles = new ProfileReader();
-        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), profiles);
+        var handler = new CommentNotificationEventHandler(queue.Outbox, CreateAvailableStatus(), profiles);
         config.Publish(retained with
         {
             NotificationSettings = retained.NotificationSettings with { EnableEmailSending = false }
@@ -25,7 +26,7 @@ public partial class EmailNotificationEventHandlerTests
         await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content", retained),
             TestContext.Current.CancellationToken);
 
-        Assert.Equal("admin@example.com", Assert.Single(queue.Notifications).DistributionList);
+        Assert.Equal("admin@example.com", Assert.IsType<NewCommentEmailRequested>(Assert.Single(queue.Notifications)).Recipient);
 
         await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", "Content", config.Capture()),
             TestContext.Current.CancellationToken);
@@ -41,14 +42,14 @@ public partial class EmailNotificationEventHandlerTests
     {
         var blogConfig = CreateBlogConfig();
         blogConfig.Publish(blogConfig.Capture() with { CommentSettings = blogConfig.Capture().CommentSettings with { EnableMarkdownLinks = enableLinks ?? false } });
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
+        var queue = new CapturingOutbox();
+        var handler = new CommentNotificationEventHandler(queue.Outbox, CreateAvailableStatus(), new ProfileReader());
         const string markdown = "[example](https://example.com)";
 
         await handler.HandleAsync(new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Post", markdown, blogConfig.Capture()),
             TestContext.Current.CancellationToken);
 
-        var payload = Deserialize<NewCommentPayload>(Assert.Single(queue.Notifications).MessageBody);
+        var payload = Assert.IsType<NewCommentEmailRequested>(Assert.Single(queue.Notifications)).Comment;
         if (enableLinks == true)
         {
             Assert.Contains("<a href=\"https://example.com\"", payload.CommentContent);
@@ -63,18 +64,17 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task CommentNotificationEventHandler_WhenEmailSendingEnabled_EnqueuesNewCommentNotification()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
+        var queue = new CapturingOutbox();
+        var handler = new CommentNotificationEventHandler(queue.Outbox, CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
             new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "**Great** post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
-        var notification = Assert.Single(queue.Notifications);
-        Assert.Equal(MessageTypes.NewCommentNotification, notification.MessageType);
-        Assert.Equal("admin@example.com", notification.DistributionList);
-
-        var payload = Deserialize<NewCommentPayload>(notification.MessageBody);
+        var notification = Assert.IsType<NewCommentEmailRequested>(Assert.Single(queue.Notifications));
+        Assert.Equal("Blog", notification.SenderDisplayName);
+        Assert.Equal("admin@example.com", notification.Recipient);
+        var payload = notification.Comment;
         Assert.Equal("Reader", payload.Username);
         Assert.Equal("reader@example.com", payload.Email);
         Assert.Equal("127.0.0.1", payload.IpAddress);
@@ -85,10 +85,10 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task CommentNotificationEventHandler_WhenEmailSendingDisabled_DoesNotEnqueue()
     {
-        var queue = new CapturingEmailNotificationQueue();
+        var queue = new CapturingOutbox();
         var blogConfig = CreateBlogConfig();
         blogConfig.Publish(blogConfig.Capture() with { NotificationSettings = blogConfig.Capture().NotificationSettings with { EnableEmailSending = false } });
-        var handler = new CommentNotificationEventHandler(queue, CreateAvailableStatus(), new ProfileReader());
+        var handler = new CommentNotificationEventHandler(queue.Outbox, CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
             new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post", blogConfig.Capture()),
@@ -100,8 +100,8 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task CommentNotificationEventHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentNotificationEventHandler(queue, CreateUnavailableStatus(), new ProfileReader());
+        var queue = new CapturingOutbox();
+        var handler = new CommentNotificationEventHandler(queue.Outbox, CreateUnavailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
             new CommentEvent("Reader", "reader@example.com", "127.0.0.1", "Hello Post", "Great post", CreateBlogConfig().Capture()),
@@ -113,8 +113,8 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task CommentReplyNotificationHandler_WhenEmailSendingEnabled_EnqueuesAdminReplyNotification()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentReplyNotificationHandler(queue, CreateAvailableStatus());
+        var queue = new CapturingOutbox();
+        var handler = new CommentReplyNotificationHandler(queue.Outbox, CreateAvailableStatus());
 
         await handler.HandleAsync(
             new CommentReplyEvent(
@@ -125,11 +125,9 @@ public partial class EmailNotificationEventHandlerTests
                 "https://blog.example/post", CreateBlogConfig().Capture()),
             TestContext.Current.CancellationToken);
 
-        var notification = Assert.Single(queue.Notifications);
-        Assert.Equal(MessageTypes.AdminReplyNotification, notification.MessageType);
-        Assert.Equal("reader@example.com", notification.DistributionList);
-
-        var payload = Deserialize<CommentReplyPayload>(notification.MessageBody);
+        var notification = Assert.IsType<CommentReplyEmailRequested>(Assert.Single(queue.Notifications));
+        Assert.Equal("Blog", notification.SenderDisplayName);
+        var payload = notification.Reply;
         Assert.Equal("reader@example.com", payload.Email);
         Assert.Equal("Original comment", payload.CommentContent);
         Assert.Equal("Hello Post", payload.Title);
@@ -140,8 +138,8 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task CommentReplyNotificationHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new CommentReplyNotificationHandler(queue, CreateUnavailableStatus());
+        var queue = new CapturingOutbox();
+        var handler = new CommentReplyNotificationHandler(queue.Outbox, CreateUnavailableStatus());
 
         await handler.HandleAsync(
             new CommentReplyEvent(
@@ -158,8 +156,8 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task MentionNotificationHandler_WhenEmailSendingEnabled_EnqueuesBeingPingedNotification()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new MentionNotificationHandler(queue, CreateBlogConfig(), CreateAvailableStatus(), new ProfileReader());
+        var queue = new CapturingOutbox();
+        var handler = new MentionNotificationHandler(queue.Outbox, CreateBlogConfig(), CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(
             new MentionEvent(
@@ -170,11 +168,10 @@ public partial class EmailNotificationEventHandlerTests
                 "Source Post"),
             TestContext.Current.CancellationToken);
 
-        var notification = Assert.Single(queue.Notifications);
-        Assert.Equal(MessageTypes.BeingPinged, notification.MessageType);
-        Assert.Equal("admin@example.com", notification.DistributionList);
-
-        var payload = Deserialize<PingPayload>(notification.MessageBody);
+        var notification = Assert.IsType<WebmentionEmailRequested>(Assert.Single(queue.Notifications));
+        Assert.Equal("Blog", notification.SenderDisplayName);
+        Assert.Equal("admin@example.com", notification.Recipient);
+        var payload = notification.Mention;
         Assert.Equal("Target Post", payload.TargetPostTitle);
         Assert.Equal("source.example", payload.Domain);
         Assert.Equal("127.0.0.1", payload.SourceIp);
@@ -185,9 +182,9 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task MentionNotificationHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
-        var queue = new CapturingEmailNotificationQueue();
+        var queue = new CapturingOutbox();
         var handler = new MentionNotificationHandler(
-            queue,
+            queue.Outbox,
             CreateBlogConfig(),
             CreateUnavailableStatus(), new ProfileReader());
 
@@ -206,23 +203,22 @@ public partial class EmailNotificationEventHandlerTests
     [Fact]
     public async Task TestNotificationHandler_WhenEmailSendingEnabled_EnqueuesTestMailNotification()
     {
-        var queue = new CapturingEmailNotificationQueue();
-        var handler = new TestNotificationHandler(queue, CreateBlogConfig(), CreateAvailableStatus(), new ProfileReader());
+        var queue = new CapturingOutbox();
+        var handler = new TestNotificationHandler(queue.Outbox, CreateBlogConfig(), CreateAvailableStatus(), new ProfileReader());
 
         await handler.HandleAsync(new TestEmailEvent(), TestContext.Current.CancellationToken);
 
-        var notification = Assert.Single(queue.Notifications);
-        Assert.Equal(MessageTypes.TestMail, notification.MessageType);
-        Assert.Equal("admin@example.com", notification.DistributionList);
-        Assert.Equal("{}", notification.MessageBody);
+        var notification = Assert.IsType<TestEmailRequested>(Assert.Single(queue.Notifications));
+        Assert.Equal("Blog", notification.SenderDisplayName);
+        Assert.Equal("admin@example.com", notification.Recipient);
     }
 
     [Fact]
     public async Task TestNotificationHandler_WhenEmailCapabilityUnavailable_DoesNotEnqueue()
     {
-        var queue = new CapturingEmailNotificationQueue();
+        var queue = new CapturingOutbox();
         var handler = new TestNotificationHandler(
-            queue,
+            queue.Outbox,
             CreateBlogConfig(),
             CreateUnavailableStatus(), new ProfileReader());
 
@@ -235,7 +231,8 @@ public partial class EmailNotificationEventHandlerTests
     {
         NotificationSettings = new NotificationSettings
         {
-            EnableEmailSending = true
+            EnableEmailSending = true,
+            EmailDisplayName = "Blog"
         }
     });
 
@@ -246,41 +243,39 @@ public partial class EmailNotificationEventHandlerTests
             SmtpUserName = "sender@example.com",
             SmtpPassword = "password",
             SmtpPort = 587
-        },
-        new EmailOutboxWorkerOptions());
+        });
 
-    private static EmailCapabilityStatus CreateUnavailableStatus() => CreateStatus(
-        new EmailServiceOptions(),
-        new EmailOutboxWorkerOptions());
+    private static EmailCapabilityStatus CreateUnavailableStatus() => CreateStatus(new EmailServiceOptions());
 
-    private static EmailCapabilityStatus CreateStatus(
-        EmailServiceOptions serviceOptions,
-        EmailOutboxWorkerOptions workerOptions)
+    private static EmailCapabilityStatus CreateStatus(EmailServiceOptions options) =>
+        new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator()).Evaluate(options);
+
+    private sealed class CapturingOutbox
     {
-        var evaluator = new EmailCapabilityStatusEvaluator(
-            new EmailServiceOptionsValidator(),
-            new EmailOutboxWorkerOptionsValidator());
+        private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
+        public IOutbox Outbox => _outbox.Object;
+        public List<object> Notifications { get; } = [];
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        return evaluator.Evaluate(serviceOptions, workerOptions);
-    }
-
-    private static TPayload Deserialize<TPayload>(string json)
-    {
-        var payload = JsonSerializer.Deserialize<TPayload>(json, MoongladeJsonSerializerOptions.Default);
-        Assert.NotNull(payload);
-        return payload;
-    }
-
-    private sealed class CapturingEmailNotificationQueue : IEmailNotificationQueue
-    {
-        public List<EmailNotification> Notifications { get; } = [];
-
-        public Task<Guid> EnqueueAsync(EmailNotification notification, CancellationToken cancellationToken = default)
+        public CapturingOutbox(bool pause = false)
         {
-            Notifications.Add(notification);
-            return Task.FromResult(Guid.NewGuid());
+            if (!pause) Resume.SetResult();
+            Capture<TestEmailRequested>();
+            Capture<NewCommentEmailRequested>();
+            Capture<CommentReplyEmailRequested>();
+            Capture<WebmentionEmailRequested>();
         }
 
+        private void Capture<T>() where T : notnull =>
+            _outbox.Setup(x => x.EnqueueAsync(It.IsAny<T>(), It.IsAny<CancellationToken>()))
+                .Returns(async (T request, CancellationToken ct) =>
+                {
+                    Notifications.Add(request);
+                    Started.TrySetResult();
+                    await Resume.Task.WaitAsync(ct);
+                    return default(OutboxReceipt<T>);
+                });
     }
 
     private sealed class ProfileReader : IOwnerProfileReader

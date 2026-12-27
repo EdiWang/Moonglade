@@ -38,21 +38,6 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddMoongladeEmail_RegistersOutboxWorkerHostedService()
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<IBlogConfig>(new BlogConfig());
-
-        services.AddMoongladeEmail(CreateConfiguration());
-
-        Assert.Contains(
-            services,
-            descriptor =>
-                descriptor.ServiceType == typeof(IHostedService) &&
-                descriptor.ImplementationType == typeof(EmailOutboxWorker));
-    }
-
-    [Fact]
     public void AddMoongladeEmail_EmailHelperCanLoadReadOnlyMailConfiguration()
     {
         var services = new ServiceCollection();
@@ -87,7 +72,7 @@ public class ServiceCollectionExtensionsTests
             new KeyValuePair<string, string>("Email:SmtpUserName", "resend"),
             new KeyValuePair<string, string>("Email:SmtpSenderAddress", "notifications@example.com"));
         var logs = new CapturingLoggerProvider();
-        using var host = CreateHost(configuration, logs, useIdleProcessor: true);
+        using var host = CreateHost(configuration, logs);
 
         await host.StartAsync(TestContext.Current.CancellationToken);
         try
@@ -136,13 +121,15 @@ public class ServiceCollectionExtensionsTests
         }
     }
 
-    [Fact]
-    public async Task AddMoongladeEmail_InvalidSmtpSettingsStartHostAndLogSafeError()
+    [Theory]
+    [InlineData("0")]
+    [InlineData("invalid-port")]
+    public async Task AddMoongladeEmail_InvalidSmtpSettingsStartHostAndLogSafeError(string port)
     {
         const string secret = "do-not-log-this-password";
         var configuration = CreateConfiguration(
             new KeyValuePair<string, string>("Email:SmtpPassword", secret),
-            new KeyValuePair<string, string>("Email:SmtpPort", "0"),
+            new KeyValuePair<string, string>("Email:SmtpPort", port),
             new KeyValuePair<string, string>("Email:Enabled", "false"));
         var logs = new CapturingLoggerProvider();
         using var host = CreateHost(configuration, logs);
@@ -154,38 +141,14 @@ public class ServiceCollectionExtensionsTests
             var options = host.Services.GetRequiredService<IOptions<EmailServiceOptions>>().Value;
 
             Assert.Equal(EmailCapabilityState.Invalid, status.State);
-            Assert.Equal(0, options.SmtpPort);
+            if (port == "0") Assert.Equal(0, options.SmtpPort);
+            Assert.DoesNotContain(logs.Entries, entry => entry.Message.Contains("invalid-port", StringComparison.Ordinal));
             var error = Assert.Single(logs.Entries, entry =>
                 entry.Level == LogLevel.Error &&
                 entry.Message.Contains("Email notification configuration is invalid", StringComparison.Ordinal));
             Assert.Contains("Email:SmtpPort", error.Message);
             Assert.DoesNotContain(logs.Entries, entry =>
                 entry.Message.Contains(secret, StringComparison.Ordinal));
-        }
-        finally
-        {
-            await host.StopAsync(TestContext.Current.CancellationToken);
-        }
-    }
-
-    [Fact]
-    public async Task AddMoongladeEmail_InvalidWorkerSettingsStartHostAndLogError()
-    {
-        var configuration = CreateConfiguration(
-            new KeyValuePair<string, string>("Email:OutboxWorker:BatchSize", "0"));
-        var logs = new CapturingLoggerProvider();
-        using var host = CreateHost(configuration, logs);
-
-        await host.StartAsync(TestContext.Current.CancellationToken);
-        try
-        {
-            var status = host.Services.GetRequiredService<EmailCapabilityStatus>();
-
-            Assert.Equal(EmailCapabilityState.Invalid, status.State);
-            var error = Assert.Single(logs.Entries, entry =>
-                entry.Level == LogLevel.Error &&
-                entry.Message.Contains("Email notification configuration is invalid", StringComparison.Ordinal));
-            Assert.Contains("Email:OutboxWorker:BatchSize", error.Message);
         }
         finally
         {
@@ -223,7 +186,7 @@ public class ServiceCollectionExtensionsTests
     public async Task AddMoongladeEmail_ValidSettingsStartHostAndResolveEmailServices()
     {
         var logs = new CapturingLoggerProvider();
-        using var host = CreateHost(CreateConfiguration(), logs, useIdleProcessor: true);
+        using var host = CreateHost(CreateConfiguration(), logs);
 
         await host.StartAsync(TestContext.Current.CancellationToken);
         try
@@ -245,8 +208,7 @@ public class ServiceCollectionExtensionsTests
 
     private static IHost CreateHost(
         IConfiguration configuration,
-        CapturingLoggerProvider logs,
-        bool useIdleProcessor = false)
+        CapturingLoggerProvider logs)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddConfiguration(configuration);
@@ -254,11 +216,6 @@ public class ServiceCollectionExtensionsTests
         builder.Logging.AddProvider(logs);
         builder.Services.AddSingleton<IBlogConfig>(new BlogConfig());
         builder.Services.AddMoongladeEmail(builder.Configuration);
-
-        if (useIdleProcessor)
-        {
-            builder.Services.AddScoped<IEmailOutboxMessageProcessor, IdleEmailOutboxMessageProcessor>();
-        }
 
         return builder.Build();
     }
@@ -282,12 +239,6 @@ public class ServiceCollectionExtensionsTests
         return new ConfigurationBuilder()
             .AddInMemoryCollection(values)
             .Build();
-    }
-
-    private sealed class IdleEmailOutboxMessageProcessor : IEmailOutboxMessageProcessor
-    {
-        public Task<bool> ProcessNextAsync(string workerId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(false);
     }
 
     private sealed class CapturingLoggerProvider : ILoggerProvider

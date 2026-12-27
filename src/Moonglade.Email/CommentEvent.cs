@@ -1,9 +1,9 @@
 using LiteBus.Events.Abstractions;
+using LiteBus.Outbox.Abstractions;
 using Moonglade.Auth;
 using Moonglade.Configuration;
 using Moonglade.Email.Core;
 using Moonglade.Utils;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Moonglade.Email;
@@ -17,14 +17,15 @@ public record CommentEvent(
     [property: JsonIgnore] BlogSettingsSnapshot Snapshot) : IEvent;
 
 public class CommentNotificationEventHandler(
-    IEmailNotificationQueue queue,
+    IOutbox outbox,
     EmailCapabilityStatus capabilityStatus,
     IOwnerProfileReader ownerProfiles) : IEventHandler<CommentEvent>
 {
     public async Task HandleAsync(CommentEvent notification, CancellationToken ct)
     {
         var settings = notification.Snapshot;
-        if (!capabilityStatus.IsAvailable || !settings.NotificationSettings.EnableEmailSending)
+        var sender = settings.NotificationSettings.EmailDisplayName;
+        if (!capabilityStatus.CanEnqueue(settings.NotificationSettings))
         {
             return;
         }
@@ -42,11 +43,6 @@ public class CommentNotificationEventHandler(
                 settings.CommentSettings.EnableMarkdownLinks)
         };
 
-        await queue.EnqueueAsync(new EmailNotification
-        {
-            MessageType = MessageTypes.NewCommentNotification,
-            DistributionList = owner.Email,
-            MessageBody = JsonSerializer.Serialize(payload, MoongladeJsonSerializerOptions.Default)
-        }, ct);
+        await outbox.EnqueueAsync(new NewCommentEmailRequested(owner.Email, sender, payload), ct);
     }
 }

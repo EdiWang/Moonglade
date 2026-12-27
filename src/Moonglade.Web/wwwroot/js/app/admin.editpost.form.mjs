@@ -9,18 +9,29 @@ export function createFormMixin() {
                 || this.createPostSnapshot() !== this.lastSavedSnapshot;
         },
 
-        handleSubmit(event) {
-            if (this.isLoading || this.isSaving) return;
-            const action = event?.submitter?.id === 'btn-preview' ? 'preview' : 'save';
-            if (this.isDraftPost()) return this.savePost(action);
-            this.confirmUpdate(action);
+        fillPreview(fields) {
+            // Take a snapshot without committing pending tags or changing the save baseline.
+            this.syncEditorContent();
+            const post = this.formData;
+            for (const key of ['title', 'author', 'languageCode', 'editorContent', 'contentType',
+                'featured', 'isOutdated', 'containsAiAssistedContent']) {
+                fields.set(key, post[key]);
+            }
+            for (const item of this.categoryInput.selected) fields.append('categories', item.displayName);
+            for (const tag of this.tagInput.values) fields.append('tags', tag);
+        },
+
+        handleSubmit() {
+            if (this.isLoading || this.conflict) return;
+            if (this.isDraftPost()) return this.savePost('save');
+            if (!this.isSaving) this.confirmUpdate();
         },
 
         setupKeyboardShortcuts() {
             window.addEventListener('keydown', (event) => {
                 if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
                     event.preventDefault();
-                    if (event.repeat || event.isComposing || document.querySelector('.modal.show')) return;
+                    if (event.repeat || event.isComposing || document.querySelector('.modal.show, dialog[open]')) return;
                     this.handleSubmit();
                 }
             });
@@ -36,7 +47,7 @@ export function createFormMixin() {
 
             window.addEventListener('beforeunload', (event) => {
                 this.syncEditorContent();
-                if (this.hasUnsavedChanges()) {
+                if (!this.leaving && this.hasUnsavedChanges()) {
                     event.preventDefault();
                     const message = getLocalizedString('unsavedChanges');
                     event.returnValue = message;

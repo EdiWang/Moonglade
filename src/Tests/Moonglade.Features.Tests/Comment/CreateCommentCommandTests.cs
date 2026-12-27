@@ -30,6 +30,23 @@ public class CreateCommentCommandTests
         Assert.Empty(await db.Comment.ToListAsync(TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData(PostStatus.Draft, false, true)]
+    [InlineData(PostStatus.Published, true, true)]
+    [InlineData(PostStatus.Published, false, false)]
+    public async Task HandleAsync_IneligiblePost_ReturnsNullAndDoesNotCreateComment(
+        PostStatus status, bool deleted, bool commentEnabled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = CreateDbContext();
+        var postId = await SeedPostAsync(db, DateTime.UtcNow, status, deleted, commentEnabled);
+
+        var result = await CreateHandler(db).HandleAsync(CreateCommand(postId, CreateCommentRequest()), ct);
+
+        Assert.Null(result);
+        Assert.Empty(await db.Comment.ToListAsync(ct));
+    }
+
     [Fact]
     public async Task HandleAsync_NullPayload_ThrowsBeforeSaving()
     {
@@ -107,7 +124,8 @@ public class CreateCommentCommandTests
             }
         });
 
-    private static async Task<Guid> SeedPostAsync(BlogDbContext db, DateTime pubDateUtc)
+    private static async Task<Guid> SeedPostAsync(BlogDbContext db, DateTime pubDateUtc,
+        PostStatus status = PostStatus.Published, bool deleted = false, bool commentEnabled = true)
     {
         var postId = Guid.NewGuid();
         db.Post.Add(new Data.Entities.PostEntity
@@ -115,7 +133,10 @@ public class CreateCommentCommandTests
             Id = postId,
             Title = "Test Post",
             CreateTimeUtc = pubDateUtc,
-            PubDateUtc = pubDateUtc
+            PubDateUtc = pubDateUtc,
+            PostStatus = status,
+            IsDeleted = deleted,
+            CommentEnabled = commentEnabled
         });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return postId;

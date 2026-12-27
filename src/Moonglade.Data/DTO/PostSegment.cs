@@ -10,6 +10,9 @@ public record PostSegment
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string> Tags { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string DraftPreview { get; init; }
+
     public Guid Id { get; init; }
     public string Title { get; init; }
     public string Slug { get; init; }

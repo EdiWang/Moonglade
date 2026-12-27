@@ -126,7 +126,7 @@ Alpine.data('deletedPosts', () => ({
         try {
             const response = await fetch2('/api/post/list/recyclebin', 'GET', null, { rawResponse: true });
             const data = await response.json();
-            this.posts = prepareDeletedPosts(data.posts, getLocalizedString('locale'));
+            this.posts = prepareDeletedPosts(data.posts, getLocalizedString('locale'), getLocalizedString('untitled'));
             const actors = new Map();
             for (const post of this.posts) {
                 post.actorName ||= post.actor === 'unknown' ? this.labels.unknown : this.labels.unknown + ' · ' + post.actor.slice(0, 8);

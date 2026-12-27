@@ -1,5 +1,5 @@
-export function resizeImages(selector) {
-    const images = document.querySelectorAll(selector);
+export function resizeImages(selector, root = document) {
+    const images = root.querySelectorAll(selector);
     images.forEach(img => {
         img.removeAttribute('height');
         img.removeAttribute('width');

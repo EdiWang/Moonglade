@@ -12,27 +12,27 @@ namespace Moonglade.Email;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddMoongladeEmail(this IServiceCollection services, IConfiguration configuration)
+    public static EmailCapabilityStatus AddMoongladeEmail(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(TimeProvider.System);
 
-        services.AddSingleton<EmailServiceOptionsValidator>();
-        services.AddOptions<EmailServiceOptions>()
-            .Bind(configuration.GetSection("Email"));
-
-        services.AddSingleton<EmailOutboxWorkerOptionsValidator>();
-        services.AddOptions<EmailOutboxWorkerOptions>()
-            .Bind(configuration.GetSection(EmailOutboxWorkerOptions.SectionName));
-
-        services.AddSingleton<EmailCapabilityStatusEvaluator>();
-        services.AddSingleton<EmailCapabilityStatus>(sp =>
+        EmailServiceOptions options;
+        EmailCapabilityStatus status;
+        try
         {
-            var evaluator = sp.GetRequiredService<EmailCapabilityStatusEvaluator>();
-            var serviceOptions = sp.GetRequiredService<IOptions<EmailServiceOptions>>().Value;
-            var workerOptions = sp.GetRequiredService<IOptions<EmailOutboxWorkerOptions>>().Value;
+            options = configuration.GetSection("Email").Get<EmailServiceOptions>() ?? new EmailServiceOptions();
+            status = new EmailCapabilityStatusEvaluator(new EmailServiceOptionsValidator()).Evaluate(options);
+        }
+        catch (InvalidOperationException ex) when (ex.InnerException is ArgumentException or FormatException or OverflowException)
+        {
+            // Binding errors can include raw configuration values. Report only the expected types.
+            options = new EmailServiceOptions();
+            status = new(EmailCapabilityState.Invalid,
+                ["Email:SmtpPort must be an integer. Email:Enabled and Email:EnableSsl must be true or false."]);
+        }
 
-            return evaluator.Evaluate(serviceOptions, workerOptions);
-        });
+        services.AddSingleton(Options.Create(options));
+        services.AddSingleton(status);
         services.AddHostedService<EmailCapabilityStatusReporter>();
 
         services.AddSingleton<IEmailHelper>(_ => new EmailHelper(LoadMailConfiguration()));
@@ -56,13 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MessageBuilder>();
         services.AddSingleton<IEmailDispatcher, SmtpEmailSender>();
 
-        services.AddScoped<DbEmailNotificationQueue>();
-        services.AddScoped<IEmailOutboxStore>(sp => sp.GetRequiredService<DbEmailNotificationQueue>());
-        services.AddScoped<IEmailNotificationQueue>(sp => sp.GetRequiredService<DbEmailNotificationQueue>());
-        services.AddScoped<IEmailOutboxMessageProcessor, EmailOutboxMessageProcessor>();
-        services.AddHostedService<EmailOutboxWorker>();
-
-        return services;
+        return status;
     }
 
     private static MailConfiguration LoadMailConfiguration()

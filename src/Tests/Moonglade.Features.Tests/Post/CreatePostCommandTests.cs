@@ -5,6 +5,7 @@ using Moonglade.Data;
 using Moonglade.Data.Entities;
 using Moonglade.Features.Post;
 using Moq;
+using System.ComponentModel.DataAnnotations;
 
 namespace Moonglade.Features.Tests.Post;
 
@@ -21,6 +22,23 @@ public class CreatePostCommandTests
     }
 
     [Fact]
+    public async Task HandleAsync_ScheduleWithoutSummary_RejectsCreation()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = PostSaveAction.Schedule;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        model.Abstract = " ";
+
+        var error = await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+
+        Assert.False(error.IsDraft);
+        Assert.Empty(await db.Post.ToListAsync(ct));
+    }
+
+    [Fact]
     public async Task HandleAsync_PastSchedule_RejectsCreation()
     {
         using var db = CreateDbContext();
@@ -29,6 +47,92 @@ public class CreatePostCommandTests
         model.Action = PostSaveAction.Schedule;
         model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(-1);
         await Assert.ThrowsAsync<InvalidScheduleTimeException>(() =>
+            CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
+        Assert.Empty(await db.Post.ToListAsync(ct));
+    }
+
+    [Theory]
+    [InlineData("Title", null)]
+    [InlineData(null, "<p>Body</p>")]
+    [InlineData("", "<img src='photo.png'>")]
+    public async Task OrdinaryDraft_SavesEitherTitleOrBody(string? title, string? body)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Title = title!;
+        model.EditorContent = body!;
+        model.ContentType = "html";
+        model.Slug = model.Abstract = null!;
+        await CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct);
+
+        var post = await db.Post.SingleAsync(ct);
+        Assert.Equal(title ?? "", post.Title);
+        Assert.Equal(body ?? "", post.PostContent);
+        Assert.Empty(post.ContentAbstract);
+        Assert.Empty(post.Slug);
+        var list = await new ListPostSegmentByStatusQueryHandler(db)
+            .HandleAsync(new ListPostSegmentByStatusQuery(PostListKind.Draft), ct);
+        if (title is null) Assert.Equal("Body", Assert.Single(list).DraftPreview);
+
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            new PublishPostCommandHandler(db, Mock.Of<ILogger<PublishPostCommandHandler>>(), Mock.Of<IEventMediator>())
+                .HandleAsync(new PublishPostCommand(post.Id), ct));
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
+            new ChangeScheduleCommandHandler(db, Mock.Of<IEventMediator>(), TimeProvider.System, Mock.Of<ILogger<ChangeScheduleCommandHandler>>())
+                .HandleAsync(new ChangeScheduleCommand(post.Id, ScheduleAction.Schedule, null, post.LastModifiedUtc, DateTime.UtcNow.AddDays(1)), ct));
+        Assert.False(db.ChangeTracker.HasChanges());
+    }
+
+    [Theory]
+    [InlineData("-post", false)]
+    [InlineData("-", false)]
+    [InlineData("", true)]
+    [InlineData("a", true)]
+    [InlineData("1-post", true)]
+    public void PostEditModel_ValidatesSlugPrefix(string slug, bool valid)
+    {
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = slug;
+        var context = new ValidationContext(model) { MemberName = nameof(PostEditModel.Slug) };
+        Assert.Equal(valid, Validator.TryValidateProperty(model.Slug, context, null));
+    }
+
+    [Fact]
+    public async Task Draft_AllowsEmptySlug()
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Slug = "";
+        await CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct);
+
+        var saved = await db.Post.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PostStatus.Draft, saved.PostStatus);
+        Assert.Equal("", saved.Slug);
+    }
+
+    [Theory]
+    [InlineData(PostSaveAction.Save, "Title", "Body", "-post")]
+    [InlineData(PostSaveAction.Publish, "Title", "Body", "-post")]
+    [InlineData(PostSaveAction.Schedule, "Title", "Body", "-post")]
+    [InlineData(PostSaveAction.Save, " ", "<p><br></p>", "")]
+    [InlineData(PostSaveAction.Save, "", "<p>&nbsp;</p>", "")]
+    [InlineData(PostSaveAction.Save, "Title", "", "bad slug")]
+    [InlineData(PostSaveAction.Schedule, "Title", "Body", "")]
+    [InlineData(PostSaveAction.Publish, "Title", "", "slug")]
+    public async Task InvalidContent_RejectsCreation(PostSaveAction action, string title, string body, string slug)
+    {
+        using var db = CreateDbContext();
+        var ct = TestContext.Current.CancellationToken;
+        var model = CreatePostEditModel(PostStatus.Draft);
+        model.Action = action;
+        model.Title = title;
+        model.EditorContent = body;
+        model.ContentType = "html";
+        model.Slug = slug;
+        model.ScheduledPublishTimeUtc = DateTime.UtcNow.AddDays(1);
+        await Assert.ThrowsAsync<InvalidPostContentException>(() =>
             CreateHandler(db).HandleAsync(new CreatePostCommand(model), ct));
         Assert.Empty(await db.Post.ToListAsync(ct));
     }
@@ -71,6 +175,8 @@ public class CreatePostCommandTests
         Assert.False(result.IsFirstPublication);
 
         var post = await db.Post.SingleAsync(p => p.Id == result.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(post.LastModifiedUtc, result.LastModifiedUtc);
+        Assert.Equal(0, Assert.IsType<DateTime>(result.LastModifiedUtc).Ticks % TimeSpan.TicksPerMicrosecond);
         Assert.Equal(PostStatus.Draft, post.PostStatus);
         Assert.Null(post.PubDateUtc);
         Assert.Null(post.RouteLink);
@@ -300,8 +406,7 @@ public class CreatePostCommandTests
             FeedIncluded = true,
             Tags = string.Empty,
             LanguageCode = "en-us",
-            Abstract = "Abstract",
-            Keywords = string.Empty
+            Abstract = "Abstract"
         };
     }
 

@@ -146,13 +146,12 @@ public static class ContentProcessor
         }
 
         // Reference definitions contain the original URL, so keep them visible too.
-        foreach (var group in document.Descendants<LinkReferenceDefinitionGroup>().ToList())
+        foreach (var definition in document.Descendants<LinkReferenceDefinition>().ToList())
         {
-            var text = string.Join('\n', group.Select(definition =>
-                markdown.Substring(definition.Span.Start, definition.Span.Length)));
+            var text = markdown.Substring(definition.Span.Start, definition.Span.Length);
             var paragraph = new ParagraphBlock { Inline = new ContainerInline() };
             paragraph.Inline.AppendChild(new LiteralInline(text));
-            group.ReplaceBy(paragraph);
+            definition.ReplaceBy(paragraph);
         }
 
         return document.ToHtml(pipeline);
@@ -261,21 +260,6 @@ public static class ContentProcessor
         None = 0,
         Html = 1,
         Text = 2
-    }
-
-    public static string GetKeywords(string rawKeywords)
-    {
-        if (string.IsNullOrWhiteSpace(rawKeywords)) return null;
-
-        var keywords = rawKeywords.Split(',')
-            .Select(k => k.Trim())
-            .Where(k => !string.IsNullOrWhiteSpace(k))
-            .Distinct()
-            .ToArray();
-
-        if (keywords.Length == 0) return null;
-
-        return string.Join(',', keywords);
     }
 
     #region Private Methods

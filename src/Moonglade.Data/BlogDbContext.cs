@@ -1,10 +1,11 @@
+using LiteBus.Outbox.Storage.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Moonglade.Data.Configurations;
 using Moonglade.Data.Entities;
 
 namespace Moonglade.Data;
 
-public class BlogDbContext : DbContext, IDataProtectionKeyContext
+public class BlogDbContext : DbContext, IDataProtectionKeyContext, IOutboxDbContext
 {
     public BlogDbContext()
     {
@@ -32,7 +33,7 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
     public virtual DbSet<BlogConfigurationEntity> BlogConfiguration { get; set; }
     public virtual DbSet<WidgetEntity> Widget { get; set; }
     public virtual DbSet<ActivityLogEntity> ActivityLog { get; set; }
-    public virtual DbSet<EmailOutboxMessageEntity> EmailOutboxMessage { get; set; }
+    public DbSet<OutboxMessageEntity> OutboxMessages => Set<OutboxMessageEntity>();
     public virtual DbSet<SiteVerificationFileEntity> SiteVerificationFile { get; set; }
     public DbSet<OwnerAvatarEntity> OwnerAvatar { get; set; }
     public virtual DbSet<BlogAccountEntity> BlogAccount { get; set; }
@@ -55,7 +56,6 @@ public class BlogDbContext : DbContext, IDataProtectionKeyContext
         modelBuilder.ApplyConfiguration(new PageConfiguration());
         modelBuilder.ApplyConfiguration(new WidgetConfiguration());
         modelBuilder.ApplyConfiguration(new ActivityLogConfiguration());
-        modelBuilder.ApplyConfiguration(new EmailOutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new SiteVerificationFileConfiguration());
         modelBuilder.ApplyConfiguration(new PostViewDailyConfiguration());
         modelBuilder.ApplyConfiguration(new BlogAccountConfiguration());

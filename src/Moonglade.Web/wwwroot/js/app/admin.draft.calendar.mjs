@@ -114,15 +114,9 @@ export function nextRefreshDelay(posts, now) {
     return Math.min(due ? 15000 : minute, future ? future.scheduled - now + 500 : minute);
 }
 
-export function createScheduleFormatter(locale, labels) {
+export function scheduleCountdown(locale, labels) {
     const relative = new Intl.RelativeTimeFormat(locale, { style: 'short' });
-    const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-    const calendar = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
-    const full = new Intl.DateTimeFormat(locale, {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset'
-    });
-
-    function countdown(ms) {
+    return function countdown(ms) {
         if (ms <= 0) return labels.reached;
         if (ms < minute) return labels.soon;
         if (ms >= day) return relative.format(Math.floor(ms / day), 'day');
@@ -131,7 +125,16 @@ export function createScheduleFormatter(locale, labels) {
         const hours = Math.floor(minutes / 60);
         if (minutes % 60 === 0) return relative.format(hours, 'hour');
         return labels.duration.replace('{0}', hours).replace('{1}', minutes % 60);
-    }
+    };
+}
+
+export function createScheduleFormatter(locale, labels) {
+    const countdown = scheduleCountdown(locale, labels);
+    const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+    const calendar = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+    const full = new Intl.DateTimeFormat(locale, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset'
+    });
 
     return function scheduleView(posts, search, now, filters = {}, month = now) {
         const { category, tag, from, to } = filters;

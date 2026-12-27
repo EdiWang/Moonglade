@@ -5,55 +5,26 @@ namespace Moonglade.Email.Tests.Delivery;
 
 public class EmailDeliveryFailureClassifierTests
 {
-    [Fact]
-    public void TryClassify_SmtpMailboxUnavailable_IsPermanent()
-    {
-        var exception = new SmtpCommandException(
-            SmtpErrorCode.RecipientNotAccepted,
-            SmtpStatusCode.MailboxUnavailable,
-            "Mailbox unavailable");
-
-        var classified = EmailDeliveryFailureClassifier.TryClassify(exception, out var kind);
-
-        Assert.True(classified);
-        Assert.Equal(EmailDeliveryFailureKind.Permanent, kind);
-    }
-
-    [Fact]
-    public void TryClassify_SmtpServiceNotAvailable_IsTransient()
-    {
-        var exception = new SmtpCommandException(
-            SmtpErrorCode.MessageNotAccepted,
-            SmtpStatusCode.ServiceNotAvailable,
-            "Service unavailable");
-
-        var classified = EmailDeliveryFailureClassifier.TryClassify(exception, out var kind);
-
-        Assert.True(classified);
-        Assert.Equal(EmailDeliveryFailureKind.Transient, kind);
-    }
-
     [Theory]
-    [InlineData(SmtpStatusCode.MailboxBusy, EmailDeliveryFailureKind.Transient)]
-    [InlineData(SmtpStatusCode.ErrorInProcessing, EmailDeliveryFailureKind.Transient)]
-    [InlineData(SmtpStatusCode.InsufficientStorage, EmailDeliveryFailureKind.Transient)]
-    [InlineData(SmtpStatusCode.TransactionFailed, EmailDeliveryFailureKind.Transient)]
-    [InlineData(SmtpStatusCode.AuthenticationRequired, EmailDeliveryFailureKind.Permanent)]
-    public void TryClassify_SmtpCommandException_UsesStatusCode(SmtpStatusCode statusCode, EmailDeliveryFailureKind expectedKind)
+    [InlineData(SmtpStatusCode.MailboxUnavailable, true)]
+    [InlineData(SmtpStatusCode.AuthenticationRequired, true)]
+    [InlineData(SmtpStatusCode.ServiceNotAvailable, false)]
+    [InlineData(SmtpStatusCode.MailboxBusy, false)]
+    [InlineData(SmtpStatusCode.ErrorInProcessing, false)]
+    [InlineData(SmtpStatusCode.ExceededStorageAllocation, false)]
+    [InlineData(SmtpStatusCode.InsufficientStorage, false)]
+    [InlineData(SmtpStatusCode.TransactionFailed, false)]
+    public void IsPermanentFailure_UsesWrappedSmtpStatus(SmtpStatusCode statusCode, bool expected)
     {
         var exception = new SmtpCommandException(SmtpErrorCode.MessageNotAccepted, statusCode, "SMTP command failed");
 
-        var classified = EmailDeliveryFailureClassifier.TryClassify(exception, out var kind);
-
-        Assert.True(classified);
-        Assert.Equal(expectedKind, kind);
+        Assert.Equal(expected, EmailDeliveryFailureClassifier.IsPermanentFailure(exception));
+        Assert.Equal(expected, EmailDeliveryFailureClassifier.IsPermanentFailure(new Exception("Dispatch failed", exception)));
     }
 
     [Fact]
-    public void TryClassify_UnexpectedException_IsUnknown()
+    public void IsPermanentFailure_UnknownErrorAllowsRetry()
     {
-        var classified = EmailDeliveryFailureClassifier.TryClassify(new InvalidOperationException(), out _);
-
-        Assert.False(classified);
+        Assert.False(EmailDeliveryFailureClassifier.IsPermanentFailure(new InvalidOperationException()));
     }
 }

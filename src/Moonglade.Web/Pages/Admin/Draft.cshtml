@@ -10,6 +10,7 @@
 }
 
 <div id="localizedStrings" hidden
+     data-untitled="@SharedLocalizer["Untitled post"]"
      data-account="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value"
      data-pinned="@SharedLocalizer["Pinned"]"
      data-pin="@SharedLocalizer["Pin draft"]"
@@ -158,7 +159,7 @@
                             <a class="draft-title" :href="'/admin/post/edit/' + post.id" x-on:click="rememberPosition()" x-text="post.title"></a>
                             <span class="badge bg-accent1" x-show="post.scheduled" x-text="label('scheduledFor').replace('{0}', post.scheduleLabel)"></span>
                         </h5>
-                        <p class="draft-abstract mb-2" x-show="post.contentAbstract" x-text="post.contentAbstract"></p>
+                        <p class="draft-abstract mb-2" x-show="post.excerpt" x-text="post.excerpt"></p>
                         <div class="d-flex gap-3 small text-muted mb-3">
                             <time class="text-nowrap" :datetime="post.edited.toISOString()" :title="post.editedLabel">
                                 @SharedLocalizer["Last edited"] <span x-text="post.age"></span>
@@ -205,7 +206,8 @@
                                                     <i class="bi-calendar-event"></i> <span x-text="previewPost ? label('scheduled') : label('scheduledFor').replace('{0}', post.scheduleLabel)"></span>
                                                 </span>
                                             </div>
-                                            <p class="draft-abstract small my-1" x-show="density === 'comfortable' && post.contentAbstract" x-text="post.contentAbstract"></p>
+                                            <p class="draft-abstract small my-1" :class="{ 'text-truncate': density !== 'comfortable' }"
+                                               x-show="post.draftPreview || (density === 'comfortable' && post.excerpt)" x-text="post.excerpt"></p>
                                             <div class="text-muted small text-truncate" x-show="density !== 'compact'" :title="post.metadata" x-text="post.metadata"></div>
                                         </div>
                                         <span class="small text-muted text-end draft-count" :data-count-id="post.id" x-text="wordLabel(post.id)"></span>

@@ -27,6 +27,7 @@ public class CollaboratorAccessHttpTests
     [
         ("GET", "/admin/post"), ("GET", "/admin/post/draft"), ("GET", "/admin/post/scheduled"),
         ("GET", "/admin/post/edit"), ("GET", $"/admin/post/edit/{Id}"), ("GET", $"/admin/post/preview/{Id}"),
+        ("POST", "/admin/post/preview"), ("POST", "/admin/post/preview?handler=Live"),
         ("GET", "/admin/post/recycle-bin"), ("GET", "/admin/page"), ("GET", "/admin/page/edit"),
         ("GET", $"/admin/page/edit/{Id}"), ("GET", $"/admin/page/preview/{Id}"),
         ("GET", "/admin/page/recycle-bin"), ("GET", "/admin/category"), ("GET", "/admin/tags"),
@@ -82,7 +83,7 @@ public class CollaboratorAccessHttpTests
         ("POST", "/api/site-verification-files"), ("PUT", $"/api/site-verification-files/{Id}"),
         ("POST", $"/api/site-verification-files/{Id}/toggle"), ("DELETE", $"/api/site-verification-files/{Id}"),
         ("GET", "/siteicon"), ("POST", "/siteicon"), ("PUT", "/api/account/profile"), ("GET", "/api/account/email"),
-        ("PUT", "/api/account/email"), ("GET", "/api/account/password/generate"), ("PUT", "/api/account/password/local"),
+        ("PUT", "/api/account/email"), ("PUT", "/api/account/password/local"),
         ("PUT", "/api/account/totp/local/reset"), ("POST", "/avatar"), ("POST", "/api/account/avatar"),
         ("PUT", "/api/account/avatar/gravatar"), ("GET", "/auth/me"),
         ("POST", "/api/post/recyclebin/destroy"),
@@ -110,6 +111,66 @@ public class CollaboratorAccessHttpTests
         using var response = await client.GetAsync("/admin/post/scheduled", ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/admin/post/draft?filter=scheduled", response.Headers.Location?.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("markdown", "A **draft**", "<strong>draft</strong>")]
+    [InlineData("html", "<p>Changes</p>", "<p>Changes</p>")]
+    public async Task LivePreview_OnlyRendersCurrentBody(string format, string source, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, includeSettings: true,
+            enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        const string path = "/admin/post/preview?handler=Live";
+        using var content = new FormUrlEncodedContent([new("contentType", format), new("editorContent", source)]);
+        using var rendered = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.OK, rendered.StatusCode);
+        Assert.True(rendered.Headers.CacheControl?.NoStore);
+        Assert.Equal("application/json", rendered.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(expected, await rendered.Content.ReadFromJsonAsync<string>(ct));
+
+        using var invalid = await client.PostAsync(path, new FormUrlEncodedContent([new("contentType", "invalid")]), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        client.DefaultRequestHeaders.Remove("XSRF-TOKEN");
+        using var rejected = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
+    }
+
+    [Fact]
+    public async Task EditorPreview_RequiresAntiforgeryAndRendersWithoutCreatingAPost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await ActivityLogHttpFixture.CreateAsync(0, ct, includeSettings: true,
+            enableAntiforgeryEndpoint: true);
+        using var client = await CreateClientAsync(fixture, "collaborator", ct);
+        const string path = "/admin/post/preview";
+        using var invalid = await client.PostAsync(path, new FormUrlEncodedContent(
+            [new("contentType", "invalid")]), ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent("markdown"), "contentType" },
+            { new StringContent("Unpublished **notes**"), "editorContent" }
+        };
+        using var preview = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.True(preview.Headers.CacheControl?.NoStore);
+        Assert.Contains("frame-ancestors 'none'", preview.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("no-referrer", preview.Headers.GetValues("Referrer-Policy").Single());
+
+        using var shared = await client.GetAsync(path, ct);
+        Assert.Equal(HttpStatusCode.NotFound, shared.StatusCode);
+        client.DefaultRequestHeaders.Remove("XSRF-TOKEN");
+        using var rejected = await client.PostAsync(path, content, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var scope = fixture.App.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Post.AnyAsync(ct));
+        Assert.Empty(await fixture.Store.ReadLogsAsync(ct));
     }
 
     [Fact]
@@ -164,11 +225,29 @@ public class CollaboratorAccessHttpTests
         };
         using var saved = await owner.PostAsJsonAsync("/api/post/createoredit", post, ct);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        var postId = (await saved.Content.ReadFromJsonAsync<SavePostResponse>(ct))!.PostId;
+        var createdPost = (await saved.Content.ReadFromJsonAsync<SavePostResponse>(ct))!;
+        Assert.NotEqual(default, createdPost.CreateTimeUtc);
+        Assert.Equal(createdPost.CreateTimeUtc, createdPost.LastModifiedUtc);
+        Assert.Null(createdPost.PublishDate);
+        var postId = createdPost.PostId;
         post.PostId = postId;
+        post.LastModifiedUtc = createdPost.LastModifiedUtc;
+        post.ContentType = "html";
+        using var conflicting = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
+        Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
+        post.ContentType = "markdown";
         post.Title = "Updated shared draft";
         using var updated = await collaborator.PostAsJsonAsync("/api/post/createoredit", post, ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var savedPost = (await updated.Content.ReadFromJsonAsync<SavePostResponse>(ct))!;
+        post.Title = "Stale owner edit";
+        using var stale = await owner.PostAsJsonAsync("/api/post/createoredit", post, ct);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        post.Title = "Updated shared draft";
+        var details = (await collaborator.GetFromJsonAsync<Moonglade.Data.DTO.PostEditDetail>($"/api/post/{postId}", ct))!;
+        Assert.Equal(createdPost.CreateTimeUtc, savedPost.CreateTimeUtc);
+        Assert.Equal(savedPost.CreateTimeUtc, details.CreateTimeUtc);
+        Assert.Equal(savedPost.LastModifiedUtc, details.LastModifiedUtc);
         using var deniedDestroy = await collaborator.DeleteAsync($"/api/post/{postId}/destroy", ct);
         Assert.Equal(HttpStatusCode.Forbidden, deniedDestroy.StatusCode);
         var category = new CreateCategoryCommand { DisplayName = "Shared category", Slug = "shared", Note = "Description" };

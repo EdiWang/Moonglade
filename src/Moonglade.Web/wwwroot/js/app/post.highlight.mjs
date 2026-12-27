@@ -1,8 +1,8 @@
 import bicep from '../3rd/highlight.bicep.js'
 import kusto from '../3rd/highlight.kusto.js'
 
-export function renderCodeHighlighter() {
-    const pres = document.querySelectorAll('pre');
+export function renderCodeHighlighter(root = document) {
+    const pres = root.querySelectorAll('pre');
     pres.forEach(pre => {
         if (pre.classList.contains('mermaid')) {
             return;
@@ -26,7 +26,7 @@ export function renderCodeHighlighter() {
     hljs.registerLanguage('bicep', bicep);
     hljs.registerLanguage('kusto', kusto);
 
-    const codeBlocks = document.querySelectorAll('pre code');
+    const codeBlocks = root.querySelectorAll('pre code');
     codeBlocks.forEach(block => {
         if (block.classList.contains('language-mermaid') || block.classList.contains('lang-mermaid')) {
             return;
@@ -36,8 +36,8 @@ export function renderCodeHighlighter() {
     });
 }
 
-export function renderLaTeX(selector) {
-    const codeBlocks = document.querySelectorAll(selector);
+export function renderLaTeX(selector, root = document) {
+    const codeBlocks = root.querySelectorAll(selector);
     codeBlocks.forEach(block => {
         const latex = block.textContent.trim();
         const container = document.createElement('div');

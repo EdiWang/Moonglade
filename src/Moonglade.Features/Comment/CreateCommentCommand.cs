@@ -4,6 +4,7 @@ using LiteBus.Commands.Abstractions;
 using Microsoft.Extensions.Logging;
 using Moonglade.Configuration;
 using Moonglade.Data.DTO;
+using Moonglade.Features.Post;
 using System.Text.Json.Serialization;
 
 namespace Moonglade.Features.Comment;
@@ -25,13 +26,14 @@ public class CreateCommentCommandHandler(
 
         var settings = request.Snapshot.CommentSettings;
         var postInfo = await db.Post
-            .Where(p => p.Id == request.PostId)
+            .FilterByStatus(PostStatus.Published)
+            .Where(p => p.Id == request.PostId && p.CommentEnabled)
             .Select(p => new CommentPostInfo(p.Title, p.PubDateUtc))
             .FirstOrDefaultAsync(ct);
 
         if (postInfo is null)
         {
-            logger.LogWarning("Comment target post {PostId} was not found.", request.PostId);
+            logger.LogInformation("Post {PostId} is unavailable for comments.", request.PostId);
             return null;
         }
 

@@ -98,7 +98,7 @@ public partial class SettingsControllerTests
     [InlineData(
         EmailCapabilityState.Invalid,
         StatusCodes.Status503ServiceUnavailable,
-        "Email:OutboxWorker:PollIntervalSeconds")]
+        "Email:SmtpPort")]
     [InlineData(
         EmailCapabilityState.Disabled,
         StatusCodes.Status409Conflict,
@@ -398,7 +398,6 @@ public partial class SettingsControllerTests
             SmtpPassword = "password",
             SmtpPort = 587
         };
-        var workerOptions = new EmailOutboxWorkerOptions();
 
         switch (state)
         {
@@ -407,7 +406,7 @@ public partial class SettingsControllerTests
                 break;
 
             case EmailCapabilityState.Invalid:
-                workerOptions.PollIntervalSeconds = -2;
+                serviceOptions.SmtpPort = 0;
                 break;
 
             case EmailCapabilityState.Disabled:
@@ -416,9 +415,8 @@ public partial class SettingsControllerTests
         }
 
         var evaluator = new EmailCapabilityStatusEvaluator(
-            new EmailServiceOptionsValidator(),
-            new EmailOutboxWorkerOptionsValidator());
-        var status = evaluator.Evaluate(serviceOptions, workerOptions);
+            new EmailServiceOptionsValidator());
+        var status = evaluator.Evaluate(serviceOptions);
         Assert.Equal(state, status.State);
         return status;
     }

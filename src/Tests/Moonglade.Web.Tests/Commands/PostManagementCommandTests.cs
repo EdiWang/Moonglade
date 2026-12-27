@@ -352,8 +352,7 @@ public class PostManagementCommandTests
             FeedIncluded = true,
             Tags = "test",
             LanguageCode = "en-US",
-            Abstract = "Hello",
-            Keywords = "test"
+            Abstract = "Hello"
         };
     }
 

@@ -16,20 +16,14 @@ public class CreatePostCommandHandler(
 {
     public async Task<PostCommandResult> HandleAsync(CreatePostCommand request, CancellationToken ct)
     {
-        var abs = request.Payload.Abstract.Trim();
-
-        var utcNow = DateTime.UtcNow;
+        var utcNow = PostEntityHelper.EditorTimestamp(DateTime.UtcNow);
         var post = new PostEntity
         {
             CommentEnabled = request.Payload.EnableComment,
             Id = Guid.NewGuid(),
-            PostContent = request.Payload.EditorContent,
-            ContentAbstract = abs,
             CreateTimeUtc = utcNow,
             LastModifiedUtc = utcNow, // Fix draft orders
-            Slug = request.Payload.Slug.ToLower().Trim(),
             Author = request.Payload.Author?.Trim(),
-            Title = request.Payload.Title.Trim(),
             ContentLanguageCode = request.Payload.LanguageCode,
             IsFeedIncluded = request.Payload.FeedIncluded,
             IsDeleted = false,
@@ -39,7 +33,6 @@ public class CreatePostCommandHandler(
             ContentType = request.Payload.ContentType,
         };
 
-        post.Keywords = ContentProcessor.GetKeywords(request.Payload.Keywords);
 
         PostEntityHelper.ApplySaveAction(post, request.Payload, utcNow);
 
@@ -59,6 +52,7 @@ public class CreatePostCommandHandler(
             PostContent = post.PostContent,
             PubDateUtc = post.PubDateUtc,
             IsFirstPublication = post.PostStatus == PostStatus.Published,
+            CreateTimeUtc = post.CreateTimeUtc,
             LastModifiedUtc = post.LastModifiedUtc
         };
     }

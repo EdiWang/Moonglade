@@ -104,3 +104,47 @@ This data-only upgrade converts scheduled posts to drafts. Active schedules reta
 Check publication dates, live URLs and deletion metadata. Published posts reserve their UTC day and slug even in the Recycle Bin. For duplicate addresses or stored routes, the live post wins; among recycled copies the lowest canonical GUID wins. Only conflicting recycled copies receive a new slug (up to 119 original characters plus a hyphen and eight hexadecimal characters) and matching `yyyy/M/d/slug` route. Review changed addresses before restarting. Rerun to verify converted rows and later schedule edits remain intact.
 
 A conflicting recycled route without a usable date and slug aborts the transaction. On PostgreSQL, roll back or close the failed session before retrying. The previous application cannot interpret draft schedules correctly. To roll back, stop all hosts and restore the backup and matching application together.
+
+## LiteBus Outbox Storage (19)
+
+After script 18, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 19](PostgreSql/19.litebus-outbox.sql) or [SQL Server script 19](SqlServer/19.litebus-outbox.sql) before starting the storage release. Fresh installations create the table through EF Core.
+
+Verify that `public.litebus_outbox_messages` or `dbo.LitebusOutboxMessages` has 25 columns, a primary key on `message_id` and four secondary indexes. The SQL Server table uses PascalCase. Its columns retain the names used directly by LiteBus lease SQL. Rerunning the script creates missing indexes and preserves existing messages. Stop and inspect any unexpected pre-existing table or index definition. The scripts do not convert an incompatible table. Close a failed PostgreSQL session or roll back before retrying.
+
+SQL Server script 19 creates new tables with the LiteBus 8.3 column widths. Existing tables keep their original widths until script 21.
+
+Script 19 does not move or delete mail. Keep the hosts stopped and continue with script 20 when upgrading to the release without the legacy queue.
+
+## Remove Legacy Email Outbox (20)
+
+After script 19, stop all application instances and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 20](PostgreSql/20.remove-legacy-email-outbox.sql) or [SQL Server script 20](SqlServer/20.remove-legacy-email-outbox.sql) before starting the new Web host. Fresh installations use EF Core and need neither script.
+
+The script requires the LiteBus table and takes an exclusive lock on the old table while checking for rows. It drops only an empty `public.email_outbox_message` or `dbo.EmailOutboxMessage`, including its own indexes. If any row remains, even a sent message, the transaction fails. Roll back or close a failed PostgreSQL session. Review the remaining mail before retrying. There is no automatic migration or purge.
+
+Verify that the old table is gone and that the LiteBus table retains its messages, timestamps and five indexes including the primary key. A rerun with no old table makes no changes. For rollback, stop all instances and restore the pre-upgrade backup before restarting an application that expects the old table. Account for any writes since the backup before restoring.
+
+## LiteBus Outbox Key (21)
+
+After script 20, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [SQL Server script 21](SqlServer/21.litebus-outbox-key.sql) or [PostgreSQL script 21](PostgreSql/21.litebus-outbox-key.sql) before starting Moonglade with LiteBus 8.3. Fresh installations skip this step.
+
+SQL Server narrows `tenant_id` from `nvarchar(450)` to `nvarchar(256)` and keeps `idempotency_key` at `nvarchar(450)`. The filtered unique index now allows at most 1,412 bytes per key, below the 1,700-byte limit reported in [LiteBus #178](https://github.com/litenova/LiteBus/issues/178). The script locks the table during the change and rolls back if any tenant ID exceeds 512 bytes, including trailing spaces. Review affected messages with the query below and resolve oversized IDs with the producer before retrying. Truncation can merge distinct tenants.
+
+```sql
+SELECT message_id, DATALENGTH(tenant_id) AS tenant_bytes
+FROM dbo.LitebusOutboxMessages
+WHERE DATALENGTH(tenant_id) > 512;
+```
+
+PostgreSQL only verifies that both columns remain nullable `text`. On both providers, verify that messages and timestamps are unchanged and the unique index still covers both columns where `idempotency_key IS NOT NULL`. A rerun leaves the target schema and data unchanged. For rollback, restore the backup and matching application together.
+
+## Remove Post Keywords (22)
+
+After script 21, stop all hosts and workers, back up the database and rehearse on a restored copy. Apply [PostgreSQL script 22](PostgreSql/22.remove-post-keywords.sql) or [SQL Server script 22](SqlServer/22.remove-post-keywords.sql) before starting the release without post keywords. Fresh installations skip this script.
+
+**This upgrade permanently deletes all post keywords.** Export posts with the previous version first if you need a separate copy of the search aliases. They are not converted to public tags. Verify that the column is gone and post content, timestamps, tags and category assignments are unchanged. Rerunning the script leaves subsequent edits intact. The previous application requires the column. To roll back, restore the backup and matching application together.
+
+## Remove Legacy Post Abstract Suffix (23)
+
+After script 22 and before starting 17.0, stop all hosts and workers, back up the database and rehearse [PostgreSQL script 23](PostgreSql/23.remove-legacy-abstract-suffix.sql) or [SQL Server script 23](SqlServer/23.remove-legacy-abstract-suffix.sql) on a restored copy. Fresh installations skip this script.
+
+Review matching abstracts first: an intentional ending is indistinguishable from the legacy suffix. The script removes exactly one final non-breaking space plus ellipsis (U+00A0 U+2026) from each matching post, including drafts and recycled posts. Verify that internal occurrences, ordinary spaces, other ellipses and timestamps are unchanged. Keep the `Moonglade:23` marker in the PostgreSQL column comment or SQL Server column extended property so reruns preserve subsequent edits. To undo the cleanup, restore the backup with the matching application.

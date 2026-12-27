@@ -1,0 +1,28 @@
+#publish-panel {
+    width: min(30rem, 95vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+}
+
+#publish-panel[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.issue {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    width: 100%;
+    padding: .45rem .25rem;
+    text-align: start;
+}
+
+.issue:hover, .issue:focus-visible {
+    background: var(--bs-tertiary-bg);
+}
+
+#publish-panel::backdrop {
+    background: rgb(0 0 0 / 35%);
+}
